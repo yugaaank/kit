@@ -30,7 +30,7 @@ Item {
     // a peek shows its point: the time and the status glyph step back to meta
     readonly property bool pointShown: !["idle", "open", "address", "recordSheet"].includes(root.loadedState)
 
-    implicitHeight: 34
+    implicitHeight: 34 * IslandController.notchScale
 
     // At rest the wings still change - music starts, a timer runs, a session begins working -
     // while notchState stays "idle". Those are a state change as far as the header is concerned,

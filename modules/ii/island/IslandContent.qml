@@ -231,7 +231,7 @@ Item {
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
-    implicitHeight: 34 + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
+    implicitHeight: 34 * IslandController.notchScale + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -708,13 +708,13 @@ Item {
             onStatusChanged: IslandController.sandReady = status === Loader.Ready
         }
 
-        // The header: the time in the centre, wings for the state. Always the top 34px.
+        // The header: the time in the centre, wings for the state. Always the top chip-height.
         IslandHeader {
             id: header
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 34
+            height: 34 * IslandController.notchScale
             notchState: root.headerState
             // the window's middle (the screen's), here: the notch moves a whole pixel at a time while its width
             // changes, and the time keeps to this, not to the notch's own middle
