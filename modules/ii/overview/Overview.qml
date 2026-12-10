@@ -517,36 +517,6 @@ Scope {
         }
     }
 
-    // The bottom edge of every screen, under the dock's place: resting the pointer on it raises the
-    // dock on that screen. Not over a fullscreen window, not while the palette or the dock is up.
-    Variants {
-        model: Quickshell.screens
-        PanelWindow {
-            id: dockEdge
-            required property var modelData
-            screen: modelData
-            readonly property bool fullscreenHere: WM.fullscreenOnMonitor(modelData.name)
-            visible: !GlobalStates.screenLocked && !GlobalStates.overviewOpen && !overviewScope.dockShown && !dockEdge.fullscreenHere
-            WlrLayershell.namespace: "quickshell:dockEdge"
-            WlrLayershell.layer: WlrLayer.Top
-            exclusionMode: ExclusionMode.Ignore
-            color: "transparent"
-            anchors.bottom: true
-            implicitWidth: 880
-            implicitHeight: 2
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                onEntered: revealTimer.restart()
-                onExited: revealTimer.stop()
-            }
-            Timer {
-                id: revealTimer
-                interval: 90
-                onTriggered: overviewScope.showDock(dockEdge.modelData)
-            }
-        }
-    }
 
     /**
      * A prefix hotkey: opens the palette on one section, and closes it only when the same
