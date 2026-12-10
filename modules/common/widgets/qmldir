@@ -40,9 +40,6 @@ ContentSubsectionLabel 1.0 ContentSubsectionLabel.qml
 CustomColorSelectionArray 1.0 CustomColorSelectionArray.qml
 DialogButton 1.0 DialogButton.qml
 DirectoryIcon 1.0 DirectoryIcon.qml
-DockAppButton 1.0 DockAppButton.qml
-DockButton 1.0 DockButton.qml
-DockSeparator 1.0 DockSeparator.qml
 DockedRect 1.0 DockedRect.qml
 DragManager 1.0 DragManager.qml
 ErrorShakeAnimation 1.0 ErrorShakeAnimation.qml
