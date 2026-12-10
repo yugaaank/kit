@@ -352,8 +352,6 @@ Item {
             if (root.loadedIdleSub.includes("t"))
                 return timerGlyphWing;
             return null;
-        case "open":
-            return dateWing;
         case "address":
             return addressTaskWing;
         case "volume":
@@ -392,7 +390,7 @@ Item {
             // side of the header (BoringHeader.swift:38-40); the sheet stays put. Every other
             // peek that lands while open shows here too, compactly - it must not be lost.
             if (!IslandController.transientShowing)
-                return batteryWing;
+                return null;
             if (IslandController.transientState === "volume" || IslandController.transientState === "brightness")
                 return meterBarWing;
             return openPeekWing;
@@ -563,57 +561,6 @@ Item {
         }
     }
 
-    // -- open (boring.notch BoringHeader: date where their tabs were, battery right)
-    Component {
-        id: dateWing
-        Item {
-            WingText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: Qt.formatDate(new Date(), "ddd d MMM")
-                color: IslandController.subtextColor
-            }
-        }
-    }
-    Component {
-        id: batteryWing
-        Item {
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 4
-                MaterialSymbol {
-                    visible: Battery.available
-                    anchors.verticalCenter: parent.verticalCenter
-                    // low at the level the low-battery warning uses (Settings: "Warn when the battery falls to")
-                    text: Battery.iconName()
-                    iconSize: 16
-                    color: Battery.isLowAndNotCharging ? Tacit.inkMain : IslandController.subtextColor
-                }
-                WingText {
-                    visible: Battery.available
-                    anchors.verticalCenter: parent.verticalCenter
-                    // Time left, not just percent: a 4 AM session on battery wants to know
-                    // when to plug in. Battery's measured estimate, shown only once it has one; plugged in
-                    // while the pack still drains says so instead of a time to full.
-                    text: {
-                        const pct = `${Math.round(Battery.percentage * 100)}%`;
-                        if (Battery.drainingOnAc)
-                            return `${pct} · not charging`;
-                        const secs = Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty;
-                        if (!(secs > 60))
-                            return pct;
-                        const m = Math.round(secs / 60);
-                        const span = m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
-                        return Battery.isCharging ? `${pct} · ${span} to full` : `${pct} · ${span}`;
-                    }
-                    font.family: Appearance.font.family.numbers
-                    color: IslandController.subtextColor
-                }
-            }
-        }
-    }
 
     // -- address (the browser's Ctrl+L): the task left, its pages right, at the sheet's 28 px edge
     Component {
