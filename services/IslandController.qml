@@ -1460,6 +1460,7 @@ Singleton {
     property var openRecents: []
     // sessions' delegated agents add a 26px sub-row each
     // sub-rows: three per session at most, plus a 20px "and N more" line when there are more
+    property int calendarHeight: 0
     readonly property int openRowsHeight: root.openRecents.length > 0
         ? root.openRecents.length * 34 + 8 : 0
     // What openRowsHeight is allowed to reach. These sheets keep to 440 of the notch window

@@ -9,6 +9,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.ii.sidebarRight.calendar
 
 /**
  * The quiet notch, after boring.notch (ContentView.swift). One 34px header docked into the
@@ -51,6 +52,11 @@ Item {
     // the moment the sheet closes, however it closes.
     property int selected: -1
     readonly property int rowCount: IslandController.openRecents.length
+    Binding {
+        target: IslandController
+        property: "calendarHeight"
+        value: root.view === "home" ? calWidget.implicitHeight : 0
+    }
     // Which screen this notch is on, and whether the keyboard belongs to it: a key-driven open
     // is one sheet on one monitor, and only that one may take the keyboard or give it back.
     property ShellScreen screenData: null
@@ -769,10 +775,19 @@ Item {
                 Drag.supportedActions: Qt.CopyAction
             }
 
+            CalendarWidget {
+                id: calWidget
+                visible: root.view === "home"
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                expandable: true
+            }
+
             Loader {
                 id: sheetLoader
                 anchors.fill: parent
                 anchors.bottomMargin: root.view === "address" || root.view === "record" ? 0 : (root.timerRunning ? 38 : 0) + IslandController.openRowsHeight
+                anchors.topMargin: root.view === "home" ? calWidget.implicitHeight + 8 : 0
                 active: root.open || sheetHolder.opacity > 0
                 // Ask's height follows its item, so an asynchronous load opens the sheet to the
                 // 150px placeholder and re-animates when the item lands. Its component is
