@@ -243,7 +243,6 @@ Scope {
     function applyWindows(list) {
         root.rawWindows = Array.isArray(list) ? list : [];
         root.windowList = root.rawWindows.map(root.normalizeWindow);
-        console.log("[EsBackendDiag] windows:", root.windowList.map(w => `${w.appId}:${w.mode}:${w.mapped ? "m" : "-"}:ws${w.workspaceId}:f${w.focused ? 1 : 0}`).join(" "));
     }
 
     function applyWorkspaces(list) {

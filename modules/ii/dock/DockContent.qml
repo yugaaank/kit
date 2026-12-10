@@ -47,17 +47,6 @@ Item {
 
     readonly property int dockHeight: Config.options.dock.iconSize + 24
 
-    // TEMP-DIAG: remove after smart-hide diagnosis
-    onRevealChanged: {
-        console.log("[DockDiag] reveal:", reveal, "mode:", root.hideMode, "focusedMax:", root.focusedMaximizedHere, "full:", root.fullscreenHere, "here:", root.hereWindows.map(w => `${w.appId}:${w.mode}:${w.mapped ? "m" : "-"}:f${w.focused ? 1 : 0}`).join(" "));
-        settleTimer.restart();
-    }
-    Timer {
-        id: settleTimer
-        interval: 700
-        onTriggered: console.log("[DockGeom] margin:", dockContainer.anchors.bottomMargin, "opacity:", dockContainer.opacity, "containerY:", dockContainer.y, "containerH:", dockContainer.height, "hitH:", hitArea.height, "hitW:", hitArea.width, "rootW:", root.implicitWidth, "rootH:", root.implicitHeight, "rowW:", contentRow.implicitWidth)
-    }
-    Component.onCompleted: console.log("[DockDiag] init reveal:", reveal, "mode:", root.hideMode, "focusedMax:", root.focusedMaximizedHere, "here:", root.hereWindows.map(w => `${w.appId}:${w.mode}:${w.mapped ? "m" : "-"}:f${w.focused ? 1 : 0}`).join(" "))
     readonly property int bottomMargin: Tacit.space.m
 
     implicitWidth: contentRow.implicitWidth + 32
