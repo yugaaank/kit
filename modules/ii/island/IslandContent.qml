@@ -720,6 +720,10 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            // Content (calendar especially) is clipped to the sheet's animated
+            // height, so unfolding reads as the notch extending, not calendar
+            // rows overflowing under a still-growing body.
+            clip: true
             opacity: root.open ? 1 : 0
             // the address's contents rise into place instead (states/IslandAddress.qml)
             scale: root.open || root.view === "address" ? 1 : 0.8

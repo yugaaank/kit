@@ -46,12 +46,10 @@ Item {
     clip: expandable
     // Unfolds with the notch's own extension motion (DefaultSpatial: the sheet's
     // height/spring curve), so expanding from the notch reads as the notch growing.
-    Behavior on implicitHeight {
-        enabled: calendar.expandable
-        Anim {
-            type: Anim.DefaultSpatial
-        }
-    }
+    // No height Behavior here: in the notch the sheet's own height animation (driven
+    // by implicitHeight through IslandController.calendarHeight) is the one motion,
+    // so the calendar unfolds exactly as the notch extends instead of racing ahead
+    // of it. The desktop widget (expandable off) never animated either way.
 
     MouseArea {
         anchors.fill: parent
