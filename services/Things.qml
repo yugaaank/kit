@@ -12,8 +12,8 @@ import qs.modules.common.widgets
  * The one object every surface shows: a file (or folder) as the desktop knows it. Given a
  * path, `describe` says what it is (kind, glyph), what to call it (its origin title over its
  * file name), and what is true of it (origin, age); `actions` lists what can be done with it
- * here, in the same order everywhere: open, open in Graphis, show in Files, park on the shelf,
- * hand to Claude, send to the phone, copy the path, forget where it came from. The notch's rows, a
+ * here, in the same order everywhere: open, open in Graphis, show in Files,
+ * send to the phone, copy the path, forget where it came from. The notch's rows, a
  * notification's file, a palette result and a Files row all ask this, so a download is the
  * same thing with the same actions wherever you meet it.
  */

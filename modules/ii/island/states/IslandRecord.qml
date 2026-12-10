@@ -202,7 +202,7 @@ Item {
                 iconSize: 16
                 color: Tacit.inkMain
             }
-            // a click plays it; a drag hands the file to a window (the shelf tile's way, IslandShelf.qml)
+            // a click plays it; a drag hands the file to a window
             MouseArea {
                 id: stillArea
                 anchors.fill: parent

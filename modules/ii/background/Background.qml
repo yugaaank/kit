@@ -593,8 +593,8 @@ Variants {
                 keys: ["text/uri-list"]
 
                 // A picture held over the desktop for a second previews as the wallpaper and
-                // becomes it when let go (the notch offers Undo). A quick drop parks it on the
-                // shelf like anything else: nothing changes by a slip of the hand.
+                // becomes it when let go (the notch offers Undo). A quick drop opens files
+                // in their default app like anything else.
                 property string picture: ""
                 property bool armed: false
                 Timer {
@@ -695,7 +695,7 @@ Variants {
                             StyledText {
                                 text: wallpaperDropArea.armed ? Translation.tr("Let go to set as wallpaper")
                                     : wallpaperDropArea.picture.length > 0 ? Translation.tr("Drop to park it · hold for wallpaper")
-                                    : Translation.tr("Drop to park it on the shelf")
+                                    : Translation.tr("Drop to open")
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 color: Appearance.colors.colOnLayer1
                             }
