@@ -13,3 +13,8 @@ Bundled third-party material:
   Tacit's own symbol fonts, under this project's GPL-3.0 license.
 - modules/common/widgets/shapes/ — Apache License 2.0; see
   modules/common/widgets/shapes/LICENSE there.
+- vendor/qml/Tacit/Kit and vendor/qml/Tacit/Sand — Tacit's own
+  QML widget library and Sand QML module (GPL-3.0, see LICENSE),
+  vendored so Kit runs without the tacit-* packages installed.
+  The fonts under vendor/qml/Tacit/Kit/fonts/ carry their own
+  OFL texts beside them (OFL-*.txt).

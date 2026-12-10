@@ -8,5 +8,5 @@
 set -u
 cd "$(dirname "$0")"
 export KIT_SHELL="$PWD"
-export QML_IMPORT_PATH="$PWD${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+export QML_IMPORT_PATH="$PWD/vendor/qml:$PWD${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
 exec qs -p "$PWD/shell.qml" "$@"
