@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import Quickshell
 import qs
 import qs.modules.common
@@ -48,6 +49,15 @@ Item {
         size: 18
         color: root.ink
         visible: root.symbol !== ""
+        // readable straight on the wallpaper when the bar surface is off
+        layer.enabled: !Config.options.bar.showBackground
+        layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: Appearance.colors.colShadow
+            shadowBlur: 0.45
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 1
+        }
     }
 
     MouseArea {

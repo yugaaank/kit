@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick.Controls
+import QtQuick.Effects
 
 // The top bar: a full-width strip docked to the top edge, standing in for the notch.
 // It follows Tacit Design (design.tacitos.co):
@@ -249,6 +250,14 @@ Scope {
                                         text: Battery.iconName()
                                         size: 18
                                         color: root.rightInkMain
+                                        layer.enabled: !Config.options.bar.showBackground
+                                        layer.effect: MultiEffect {
+                                            shadowEnabled: true
+                                            shadowColor: Appearance.colors.colShadow
+                                            shadowBlur: 0.45
+                                            shadowHorizontalOffset: 0
+                                            shadowVerticalOffset: 1
+                                        }
                                     }
 
                                     BarText {
