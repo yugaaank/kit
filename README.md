@@ -1,9 +1,10 @@
 # Kit
 
-A standalone Quickshell shell for a plain Hyprland desktop: the Tacit shell
-(notch, bar, panels, lockscreen, trimmed Settings) with the OS integration
-stripped out. No Tacit session, packages, `bin/` helpers or setup flow — it
-runs from this folder against any Hyprland session.
+A standalone Quickshell shell for Hyprland or eswm: notch, bar, floating
+dock, panels, lockscreen and a trimmed Settings app, with every piece of
+session/OS integration stripped out. No Tacit session, packages, `bin/`
+helpers or setup flow — it runs from this folder against either compositor
+(the workspace bar is fed by a compositor backend for each).
 
 ## Run
 
@@ -15,10 +16,11 @@ qs log -p ~/Projects/kit/shell.qml    # logs
 
 Stop uses the `shell.qml` path because that is the config path `run.sh`
 registers; if the folder moves, update the commands (or run
-`qs kill -p "$PWD"` from inside the folder).
+`qs kill -p "$PWD/shell.qml"` from inside the folder).
 
-Requirements: Hyprland, Quickshell (`qs`), and — only for wallpaper colour
-generation — a `python3` with `Pillow` and `materialyoucolor`. `run.sh`
+Requirements: Hyprland or eswm, Quickshell (`qs`), `cliphist` (the clipboard
+manager and history), and — only for wallpaper colour generation — a
+`python3` with `Pillow` and `materialyoucolor`. `run.sh`
 puts this folder on `QML_IMPORT_PATH` and exports `KIT_SHELL`; the QML
 imports `qs.*` modules, registered by the root `qs` symlink plus the
 per-directory `qmldir` files. Regenerate those after adding or removing
@@ -42,13 +44,15 @@ apply `hyprctl keyword`s at runtime instead of editing config files.
 
 ## What's in it
 
-Notch/island, the new bar, desktop background and icons, overview launcher,
-notification centre, control panel (SidebarRight), system drawers (network,
-Bluetooth, battery, brightness, tray), volume/OSD, media controls, on-screen
-keyboard, wallpaper selector, the lockscreen (`WlrLock` + PAM, via
-`qs ipc call lock activate`), session screen, and a trimmed Settings app
-(Quick, General, Notch, Bar, Network, Bluetooth, Desktop, Interface, About —
-full Wi-Fi and Bluetooth pages).
+Notch/island (calendar in the open sheet), the new bar, a floating dock
+(hide modes: always / hover / smart, in Settings > Bar), desktop background
+and icons, overview launcher, control panel (SidebarRight, with a clipboard
+manager section), system drawers (network, Bluetooth, battery, brightness,
+tray), volume/OSD, media controls, on-screen keyboard, wallpaper selector,
+the lockscreen (`WlrLock` + PAM, via `qs ipc call lock activate`), session
+screen, and a trimmed Settings app (Quick, General, Notch, Bar — including
+dock icon size, background and hide mode — Network, Bluetooth, Desktop,
+Interface, About; full Wi-Fi and Bluetooth pages).
 
 IPC, against the `shell.qml` path above:
 
@@ -61,12 +65,14 @@ scripts/settings/open.sh [page]   # or --toggle
 
 ## What's stubbed or gone
 
-- `services/Claude.qml` and `services/AgentSessions.qml` are inert stubs:
-  the island code paths that mention agent sessions compile and simply
-  never trigger. Praxis (the agent app), Pinax/Files, Graphis, Viewer,
-  Activity, the store, setup/welcome/bootlock, the Hyprland/Niri session
-  config, portal pickers, the equalizer, the old bars and the screenshot
-  region selector are deleted outright.
+- AI agents are gone entirely: no Claude/AgentSessions services, no ask
+  sheet, no sign-in flow, no session rows, no hand-offs. Notifications are
+  gone too by design: no toasts, no notification centre, no notch alerts —
+  history lives quietly in the control panel. The file-parking shelf is
+  gone as well (drops open files / copy text instead). Praxis, Pinax/Files,
+  Graphis, Viewer, Activity, the store, setup/welcome/bootlock, the
+  Hyprland/Niri session config, portal pickers, the equalizer, the old bars
+  and the screenshot region selector are deleted outright.
 - Coexistence notes: running this next to an installed Tacit is fine for
   testing (its bar sits below Tacit's reserved zone), but the second
   instance's Polkit agent and notification/tray watchers lose to the first.
