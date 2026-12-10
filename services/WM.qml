@@ -8,15 +8,20 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // Hyprland only: this shell does not support other compositors.
-    readonly property string compositor: "hyprland"
+    // Hyprland, or eswm when the session is eswm (it announces itself as
+    // XDG_CURRENT_DESKTOP=eswm at startup). The backend carries the same
+    // surface either way; the Hyprland-only branches elsewhere key off
+    // this name and turn off correctly under eswm.
+    readonly property bool isEs: (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").indexOf("eswm") !== -1
+    readonly property string compositor: isEs ? "eswm" : "hyprland"
     property QtObject backend: null
 
     function switchWorkspaceRelative(direction) { backend?.switchWorkspaceRelative(direction) }
 
     Component { id: hyprlandComp; HyprlandBackend {} }
+    Component { id: esComp; EsBackend {} }
 
-    Component.onCompleted: backend = hyprlandComp.createObject(root)
+    Component.onCompleted: backend = (root.isEs ? esComp : hyprlandComp).createObject(root)
 
     // Proxies
     readonly property var windowList: backend?.windowList ?? []

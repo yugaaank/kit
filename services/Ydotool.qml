@@ -8,7 +8,11 @@ import Quickshell
 Singleton {
     property var shiftKeys: []
     property int shiftMode: 0
+    // Non-empty shows the OSK's warning instead of pretending to type.
+    property string problem: "Keyboard input unavailable"
+    function check() {}
     function press(keycode) {}
     function release(keycode) {}
+    function releaseAllKeys() {}
     function releaseShiftKeys() {}
 }

@@ -21,6 +21,7 @@ singleton Devices 1.0 Devices.qml
 singleton Dictation 1.0 Dictation.qml
 singleton EasyEffects 1.0 EasyEffects.qml
 singleton Emojis 1.0 Emojis.qml
+EsBackend 1.0 EsBackend.qml
 singleton Faillock 1.0 Faillock.qml
 singleton Files 1.0 Files.qml
 singleton Fonts 1.0 Fonts.qml

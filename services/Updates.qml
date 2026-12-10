@@ -12,7 +12,11 @@ Singleton {
     readonly property bool checking: false
     readonly property bool lastCheckFailed: false
     readonly property int count: 0
+    readonly property bool restartDue: false
+    readonly property bool thyrisStale: false
+    function load() {}
     function refresh() {}
     function tonight() {}
     function restartNow() {}
+    function openNotes() {}
 }

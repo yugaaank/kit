@@ -402,7 +402,7 @@ Scope {
                 // screen the panel will open on. SidebarRight centres its window on this, so the
                 // button is the panel's centre wherever the bar lays out its right-hand zone.
                 function publishAnchor(key, button) {
-                    if (root.screen?.name !== Hyprland.focusedMonitor?.name)
+                    if (root.screen?.name !== WM.focusedMonitor?.name)
                         return;
                     // Before the first layout a button has no size, and mapToGlobal returns a
                     // corner that left the notification popup under the bar's left group.
