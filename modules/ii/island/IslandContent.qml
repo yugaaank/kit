@@ -568,10 +568,10 @@ Item {
         root.openSheet();
     }
 
-    // Files dragged over the notch: open on the shelf (boring.notch onChange(anyDropZoneTargeting)
-    // -> currentView = .shelf; doOpen()). A drag that leaves without dropping closes the notch
+    // Files dragged over the notch: open the home sheet (boring.notch onChange(anyDropZoneTargeting)
+    // -> doOpen()). A drag that leaves without dropping closes the notch
     // 500ms later; a drop keeps it open until the pointer leaves as usual.
-    // Files dropped here park on the shelf. TEXT dropped here (a sentence, a paragraph, a
+    // Files dropped here open in their default app. TEXT dropped here (a sentence, a paragraph, a
     // link dragged out of Zen) becomes the task of a new Claude session: the notch is where
     // work is handed to an agent, not a place to store text.
     property bool textDragOver: false
@@ -608,7 +608,7 @@ Item {
             root.dragOver = files;
             root.textDragOver = text;
             root.droppedThisDrag = false;
-            root.view = files ? "shelf" : "home";
+            root.view = "home";
             // Every other opening path snapshots the rows; without it the drag opens on the
             // rows the last open left behind - sessions that have ended, files that are gone.
             if (!root.open)
@@ -624,7 +624,7 @@ Item {
             // a drop sends no exited, so the drag state ends here, whatever the drop turns out to be
             root.dragOver = false;
             root.textDragOver = false;
-            // A tile dragged off the shelf and let go on the notch itself: nothing to do, and
+            // A row dragged off the sheet and let go on the notch itself: nothing to do, and
             // touching the list here would destroy the tile mid-drop.
             if (root.isOwn(drop.source)) {
                 drop.accepted = false;
@@ -771,7 +771,7 @@ Item {
                 // pre-compiled above, so loading it in place costs nothing visible. The address
                 // takes keys from the first frame, so it loads in place too.
                 asynchronous: root.view !== "address" && root.view !== "record"
-                source: root.view === "shelf" ? "states/IslandShelf.qml" : root.view === "address" ? "states/IslandAddress.qml" : root.view === "record" ? "states/IslandRecord.qml" : "states/IslandSheet.qml"
+                source: root.view === "address" ? "states/IslandAddress.qml" : root.view === "record" ? "states/IslandRecord.qml" : "states/IslandSheet.qml"
                 onLoaded: {
                     if (root.view === "address") {
                         item.close.connect(() => { root.pinnedUntilVisit = false; root.open = false; });
@@ -809,7 +809,7 @@ Item {
                 // Just happened (Recents): type glyph, label, source app, age, one side action.
                 // Click does the obvious thing (open / back on the clipboard) and folds; middle
                 // click goes back to the window it came from; right click drops the row. Every
-                // row drags out (text or file), like a shelf tile.
+                // row drags out (text or file).
                 Repeater {
                     model: IslandController.openRecents
                     delegate: Item {

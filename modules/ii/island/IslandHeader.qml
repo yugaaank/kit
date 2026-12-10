@@ -253,7 +253,7 @@ Item {
             color: root.isDot ? Appearance.colors.colPrimary : statusGlyph.attention && !root.pointShown ? Tacit.inkMain : Tacit.inkMeta
 
             // Breathing: the glyph only, never the container - and only the glyphs that
-            // ask for attention. Passive ones (night light, shelf, caffeine) stay still.
+            // ask for attention. Passive ones (night light, caffeine) stay still.
             // Three breaths when such a state starts or changes, then a steady glyph: an
             // endless animation repaints the notch every frame and the screen never rests.
             readonly property bool attention: ["fiber_manual_record", "mic", "videocam", "battery_alert", "circle", "progress_activity", "back_hand", "rate_review"].includes(root.glyph)
