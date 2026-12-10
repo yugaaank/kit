@@ -18,7 +18,6 @@ import qs.modules.ii.sidebarRight.vpn
 import qs.modules.ii.sidebarRight.nightLight
 import qs.modules.ii.sidebarRight.volumeMixer
 import qs.modules.ii.sidebarRight.wifiNetworks
-import qs.modules.ii.sidebarRight.calendar
 
 /**
  * The control panel, as ygnk rearranged it (ciscobugger/tacit#4, Tacit 1.2).
@@ -27,8 +26,7 @@ import qs.modules.ii.sidebarRight.calendar
  *   - timer and tasks (BottomWidgetGroup) are gone
  *   - Settings and Session are icon buttons on the footer's right (Session is
  *     risk-coloured: it ends the session)
- *   - sliders are horizontal, below the toggles; the calendar lives below them,
- *     always visible
+ *   - sliders are horizontal, below the toggles; the bottom group lives below them
  *   - four primary toggles stacked in a 2×2 square, a row of secondary pills below it
  *     (always full: the drawer's own toggles fill its empty cells), the dots (drawer
  *     opener) as the row's last cell, the rest hidden in a drawer; the user's
@@ -493,7 +491,7 @@ Item {
                 id: column
                 width: body.width
                 // The panel reads in three groups — the toggles (square, row, drawer)
-                // and the sliders with them, the calendar, the bottom row — so inside
+                // and the sliders with them, the bottom row — so inside
                 // a group the gap is space.m and between groups an s more.
                 spacing: Kit.tokens.space.m
 
@@ -774,22 +772,11 @@ Item {
                     }
                 }
 
-                // -------------------------------------- calendar (its own group)
-                // Always with the panel, below the sliders: no opener, no flag — it is
-                // where the clock used to lead you to, kept in place instead. The week
-                // strip is the resting shape: one row, the current week; the header's
-                // button unfolds the full month and folds it back.
-                CalendarWidget {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: Kit.tokens.space.s
-                    expandable: true
-                }
-
                 // The sections (wifi, vpn, bluetooth, mixer...) are not here any more:
                 // with a submenu the toggle opens its floating card over the panel — see
                 // submenuLayer below the body.
 
-                // The hairline opens the bottom row's group: calendar apart, then the
+                // The hairline opens the bottom row's group: the
                 // row and the notice's strip together.
                 Hairline {
                     Layout.topMargin: Kit.tokens.space.s

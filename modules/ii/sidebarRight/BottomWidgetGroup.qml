@@ -185,97 +185,6 @@ Item {
         }
     }
     // One month, seven columns.
-    component MonthGrid: ColumnLayout {
-        id: mg
-        readonly property real cell: width / 7
-        spacing: 0
-        Row {
-            Layout.fillWidth: true
-            Repeater {
-                model: CalendarLayout.weekDays
-                delegate: StyledText {
-                    required property var modelData
-                    width: mg.cell
-                    height: 26
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Translation.tr(modelData.day)
-                    font.pixelSize: 13
-                    color: Appearance.colors.colSubtext
-                }
-            }
-        }
-        Repeater {
-            model: 6
-            delegate: Row {
-                id: weekRow
-                required property int index
-                Layout.fillWidth: true
-                Repeater {
-                    model: 7
-                    delegate: Item {
-                        id: dayCell
-                        required property int index
-                        readonly property var d: root.layout[weekRow.index][index]
-                        width: mg.cell
-                        height: 32
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 28
-                            height: 28
-                            radius: 14
-                            visible: dayCell.d.today === 1
-                            color: Appearance.colors.colLayer2
-                        }
-                        StyledText {
-                            anchors.centerIn: parent
-                            text: dayCell.d.day
-                            font.family: Appearance.font.family.numbers
-                            font.pixelSize: 15
-                            font.weight: dayCell.d.today === 1 ? Font.DemiBold : Font.Normal
-                            color: dayCell.d.today === 1 ? Appearance.colors.colPrimary
-                                : dayCell.d.today === 0 ? Appearance.colors.colOnLayer0 : Appearance.colors.colOutlineVariant
-                        }
-                    }
-                }
-            }
-        }
-    }
-    component MonthHead: RowLayout {
-        Layout.fillWidth: true
-        spacing: 4
-        Row {
-            spacing: 6
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.viewing.toLocaleDateString(Qt.locale(), "MMMM")
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colOnLayer0
-            }
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.viewing.toLocaleDateString(Qt.locale(), "yyyy")
-                font.family: Appearance.font.family.numbers
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtext
-            }
-        }
-        Item {
-            Layout.fillWidth: true
-        }
-        Wash {
-            visible: root.monthShift !== 0
-            label: Translation.tr("Today")
-            onClicked: root.monthShift = 0
-        }
-        IconPill {
-            glyph: "chevron_left"
-            onClicked: root.monthShift--
-        }
-        IconPill {
-            glyph: "chevron_right"
-            onClicked: root.monthShift++
-        }
-    }
     // Pomodoro or stopwatch: the two doors, as text.
     component KindRow: RowLayout {
         Layout.fillWidth: true
@@ -361,19 +270,6 @@ Item {
         }
     }
 
-    Component {
-        id: calA
-        ColumnLayout {
-            spacing: 2
-            Hairline {
-                Layout.bottomMargin: 6
-            }
-            MonthHead {}
-            MonthGrid {
-                Layout.fillWidth: true
-            }
-        }
-    }
     Component {
         id: todoA
         ColumnLayout {
