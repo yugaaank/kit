@@ -102,6 +102,7 @@ Scope {
     property var ctlSock: null
     property var ctlPending: ({})
     property var outbound: []
+    property var staged: ({})
 
     function ctl(cmd, args) {
         const id = ++root.ctlSeq;
@@ -116,6 +117,7 @@ Scope {
             if (!root.ctlSock)
                 root.openCtl();
         }
+        return id;
     }
 
     function openCtl() {
@@ -159,6 +161,7 @@ Scope {
         root.ctlBusy = false;
         root.ctlPending = ({});
         root.outbound = [];
+        root.staged = ({});
         if (root.ctlAgain) {
             root.ctlAgain = false;
             root.refresh();
@@ -171,6 +174,7 @@ Scope {
             return;
         }
         root.ctlBusy = true;
+        root.staged = ({});
         root.ctl("window.list", {});
         root.ctl("workspace.list", {});
         root.ctl("output.list", {});
@@ -183,13 +187,8 @@ Scope {
         id: refreshDone
         interval: 1500
         onTriggered: {
-            if (root.ctlBusy) {
-                root.ctlBusy = false;
-                if (root.ctlAgain) {
-                    root.ctlAgain = false;
-                    root.refresh();
-                }
-            }
+            if (root.ctlBusy)
+                root.applyStaged();
         }
     }
 
@@ -199,26 +198,39 @@ Scope {
         const cmd = root.ctlCmdById(reply.id);
         delete root.ctlPending[reply.id];
         delete root.ctlCmds[reply.id];
-        if (reply.ok === undefined)
+        if (cmd === "window.list" || cmd === "workspace.list" || cmd === "output.list") {
+            // Stage list replies and apply all three together: applying windows
+            // before outputs left reveal computing against the previous
+            // workspace (activeWsId/fullscreen from the old batch) — the dock
+            // flashed or stuck visible after a workspace switch.
+            if (reply.ok !== undefined)
+                root.staged[cmd] = reply.ok;
+            if (root.staged["window.list"] !== undefined
+                    && root.staged["workspace.list"] !== undefined
+                    && root.staged["output.list"] !== undefined)
+                root.applyStaged();
             return;
-        if (cmd === "window.list")
-            root.applyWindows(reply.ok);
-        else if (cmd === "workspace.list")
-            root.applyWorkspaces(reply.ok);
-        else if (cmd === "output.list")
-            root.applyOutputs(reply.ok);
-        else {
+        }
+        if (reply.ok !== undefined)
             // a command reply (focus/close/switch/move): state follows via events
             // anyway, but refresh now so the UI answers the click at once.
             root.scheduleRefresh();
-        }
-        if (Object.keys(root.ctlPending).length === 0 && root.ctlBusy) {
-            root.ctlBusy = false;
-            refreshDone.stop();
-            if (root.ctlAgain) {
-                root.ctlAgain = false;
-                root.refresh();
-            }
+    }
+
+    function applyStaged() {
+        const staged = root.staged;
+        root.staged = ({});
+        if (staged["window.list"] !== undefined)
+            root.applyWindows(staged["window.list"]);
+        if (staged["workspace.list"] !== undefined)
+            root.applyWorkspaces(staged["workspace.list"]);
+        if (staged["output.list"] !== undefined)
+            root.applyOutputs(staged["output.list"]);
+        root.ctlBusy = false;
+        refreshDone.stop();
+        if (root.ctlAgain) {
+            root.ctlAgain = false;
+            root.refresh();
         }
     }
 
@@ -231,6 +243,7 @@ Scope {
     function applyWindows(list) {
         root.rawWindows = Array.isArray(list) ? list : [];
         root.windowList = root.rawWindows.map(root.normalizeWindow);
+        console.log("[EsBackendDiag] windows:", root.windowList.map(w => `${w.appId}:${w.mode}:${w.mapped ? "m" : "-"}:ws${w.workspaceId}:f${w.focused ? 1 : 0}`).join(" "));
     }
 
     function applyWorkspaces(list) {
