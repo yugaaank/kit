@@ -317,82 +317,6 @@ Scope {
                                 onActivated: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
                             }
 
-                            // Notifications last.
-                            Item {
-                                id: notifButton
-                                visible: Config.options.bar.showNotificationsButton
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: 36
-                                implicitHeight: 36
-                                activeFocusOnTab: true
-                                Accessible.role: Accessible.Button
-                                Accessible.name: Notifications.unread > 0 ? Translation.tr("Notifications (%1 unread)").arg(Notifications.unread) : Translation.tr("Notifications")
-                                Keys.onReturnPressed: GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen
-                                Keys.onSpacePressed: GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen
-                                HoverHandler { id: notifHover }
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: height / 2
-                                    color: GlobalStates.notificationCenterOpen
-                                        ? ColorUtils.applyAlpha(root.rightInkMain, Tacit.wash.action)
-                                        : (notifHover.hovered || notifButton.activeFocus) ? ColorUtils.applyAlpha(root.rightInkMain, Tacit.wash.hoverSmall)
-                                        : "transparent"
-                                }
-                                K.Symbol {
-                                    anchors.centerIn: parent
-                                    text: Notifications.unread > 0 ? "bell-ring" : "bell"
-                                    size: 18
-                                    color: root.rightInkMain
-                                }
-
-                                // The button is 36 px but the glyph is 18 px and centred: anchoring
-                                // the badge to the button put it beside the bell like a second icon.
-                                // Anchor it to the glyph's box instead so it reads as a corner badge.
-                                Item {
-                                    id: notifGlyphBox
-                                    anchors.centerIn: parent
-                                    width: 18
-                                    height: 18
-                                }
-                                Rectangle {
-                                    id: notifBadge
-                                    anchors {
-                                        right: notifGlyphBox.right
-                                        top: notifGlyphBox.top
-                                        rightMargin: -2
-                                        topMargin: -2
-                                    }
-                                    // The count sits on the accent fill, so it needs no shadow:
-                                    // BarText's layer effect smeared it inside this small badge.
-                                    implicitWidth: Math.max(13, notifCount.implicitWidth + 4)
-                                    implicitHeight: 13
-                                    width: implicitWidth
-                                    height: implicitHeight
-                                    radius: height / 2
-                                    color: Tacit.accent
-                                    visible: Notifications.unread > 0
-
-                                    StyledText {
-                                        id: notifCount
-                                        anchors.centerIn: parent
-                                        text: Notifications.unread > 99 ? "99+" : String(Notifications.unread)
-                                        color: Tacit.inkOnAccent
-                                        font.family: Tacit.font.main
-                                        font.pixelSize: 8
-                                        font.weight: Font.Medium
-                                    }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen
-                                }
-                                PopupToolTip {
-                                    anchorEdges: root.bottom ? Edges.Top : Edges.Bottom
-                                    extraVisibleCondition: notifHover.hovered || notifButton.activeFocus
-                                    text: Translation.tr("Notifications")
-                                }
-                            }
 
                         }
                     }
@@ -422,10 +346,6 @@ Scope {
                         if (GlobalStates.volumeOpen)
                             root.publishAnchor("volumeAnchor", volumeButton);
                     }
-                    function onNotificationCenterOpenChanged() {
-                        if (GlobalStates.notificationCenterOpen)
-                            root.publishAnchor("notificationAnchor", notifButton);
-                    }
                     function onNetworkOpenChanged() {
                         if (GlobalStates.networkOpen)
                             root.publishAnchor("networkAnchor", networkButton);
@@ -452,20 +372,6 @@ Scope {
                     target: volumeButton
                     function onXChanged() { root.publishAnchor("volumeAnchor", volumeButton) }
                     function onWidthChanged() { root.publishAnchor("volumeAnchor", volumeButton) }
-                }
-                Connections {
-                    target: notifButton
-                    function onXChanged() { root.publishAnchor("notificationAnchor", notifButton) }
-                    function onWidthChanged() { root.publishAnchor("notificationAnchor", notifButton) }
-                }
-                // A transient popup arrives without opening the centre, so refresh the anchor on
-                // arrival too; otherwise the popup lands wherever the last geometry change left it.
-                Connections {
-                    target: Notifications
-                    function onPopupListChanged() {
-                        if (Notifications.popupList.length > 0)
-                            root.publishAnchor("notificationAnchor", notifButton);
-                    }
                 }
                 Connections {
                     target: networkButton

@@ -28,7 +28,7 @@ Item {
     readonly property string glyph: IslandController.ambientGlyph
     readonly property bool isDot: root.glyph === "circle"
     // a peek shows its point: the time and the status glyph step back to meta
-    readonly property bool pointShown: !["idle", "open", "address", "notAnswering", "recordSheet"].includes(root.loadedState)
+    readonly property bool pointShown: !["idle", "open", "address", "recordSheet"].includes(root.loadedState)
 
     implicitHeight: 34
 
@@ -356,8 +356,6 @@ Item {
             return dateWing;
         case "address":
             return addressTaskWing;
-        case "signedIn":
-            return signedInLeftWing;
         case "volume":
         case "brightness":
             return meterLabelWing;
@@ -373,7 +371,6 @@ Item {
             return briefLeftWing;
         case "workspace":
             return workspaceLabelWing;
-        case "notAnswering":    // the prompt under the header says it all
         case "recordSheet":     // the time alone over the recording's choice or card
             return null;
         case "flow":            // with the sand, no words; without it, "Listening"
@@ -425,15 +422,10 @@ Item {
             return undoPillWing;
         case "window":
             return IslandController.payload?.pill ? windowPillWing : messageGlyphWing;
-        case "update":
-            return IslandController.payload?.restarting ? messageGlyphWing : updateAnswerWing;
-        case "updated":
-            return IslandController.payload?.notes ? updatedNotesWing : IslandController.payload?.retry ? updatedRetryWing : messageGlyphWing;
         case "flow":
             if (IslandController.sandReady)     // the sand says it
                 return null;
             return IslandController.payload?.writing ? flowWritingWing : flowLevelWing;
-        case "notAnswering":
         case "recordSheet":
             return null;
         }
@@ -441,13 +433,12 @@ Item {
     }
 
     // A peek's one line as its point (left) and the rest (right): "Merged · Wedding#361", "9%. Plug in.", a text and its
-    // value, or "Buds Pro connected" as the thing and what happened. An agent's "Needs you · menu" turns round, the name
-    // first; an ask and Flow keep their whole line.
+    // value, or "Buds Pro connected" as the thing and what happened. Flow keeps its whole line.
     function parts(state, p) {
         let point = (p?.text ?? "").replace(/\s+/g, " ").trim();
         let rest = (p?.value ?? "") + "";
         const dot = point.indexOf(" · ");
-        if (state === "claudeAsk" || state === "flow") {
+        if (state === "flow") {
             // whole
         } else if (dot > 0) {
             const after = point.slice(dot + 3);
@@ -459,7 +450,7 @@ Item {
                 point = before;
                 rest = rest.length > 0 ? `${after} · ${rest}` : after;
             }
-        } else if (["battery", "charger", "chargerFault", "timerDone"].includes(state)) {
+        } else if (["battery", "timerDone"].includes(state)) {
             const m = point.match(/^(.+?)\. (.+)$/);
             if (m) {
                 point = m[1];
@@ -880,53 +871,8 @@ Item {
         }
     }
 
-    // -- updates downloaded: installed while the computer restarts, now or tonight (Updates.qml)
-    Component {
-        id: updateAnswerWing
-        Item {
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 12
-                StripPill {
-                    text: "Tonight"
-                    action: () => { IslandController.dismiss(); Updates.tonight(); }
-                }
-                StripPill {
-                    text: IslandController.payload?.warning ? "Restart anyway" : "Restart"
-                    ring: true
-                    action: () => Updates.restartNow()
-                }
-            }
-        }
-    }
 
-    // -- updated: what changed, in Settings
-    Component {
-        id: updatedNotesWing
-        Item {
-            StripPill {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: "What's new"
-                action: () => { IslandController.dismiss(); Updates.openNotes(); }
-            }
-        }
-    }
 
-    // -- updated, but it stopped partway: nothing tries again by itself, so the card has the Restart that does
-    Component {
-        id: updatedRetryWing
-        Item {
-            StripPill {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Restart"
-                ring: true
-                action: () => Updates.restartNow()
-            }
-        }
-    }
 
     // -- Flow (dictation): five bars that move with your voice, then the turning shape
     Component {
@@ -1216,19 +1162,6 @@ Item {
                     height: siteIcon.height
                     radius: 5
                 }
-            }
-        }
-    }
-    // the breath out: signed in, and where the keys went back to
-    Component {
-        id: signedInLeftWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                point: true
-                text: IslandController.payload?.text ?? "Signed in"
             }
         }
     }

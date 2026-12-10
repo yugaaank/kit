@@ -8,7 +8,6 @@ import qs.modules.ii.bluetooth
 import qs.modules.ii.island
 import qs.modules.ii.lock
 import qs.modules.ii.mediaControls
-import qs.modules.ii.notificationPopup
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.onScreenKeyboard
 import qs.modules.ii.overview
@@ -116,7 +115,6 @@ Scope {
     // Always loaded: this panel owns the notification centre and the `notifications` IPC as well as
     // the popup, and the shipped defaults (island on, its notification state on) meant a fresh
     // install had no centre at all. The popup itself stands down for the island inside the file.
-    PanelLoader { component: NotificationPopup {} }
     // Always loaded: the bar owns the volume popup the bar's volume button opens (GlobalStates.volumeOpen).
     PanelLoader { component: VolumePopup {} }
     // The bar's other drawers share the same shell and the bar's material: each is always

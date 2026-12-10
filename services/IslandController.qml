@@ -157,20 +157,10 @@ Singleton {
         case "note":        // another program's line (island note): read, not flashed
         case "cantDim":     // a brightness key's answer on a screen with no level: read, not flashed
             return 4000;
-        case "disk":
-        case "pr":
         case "vpn":
             return 4000;
-        case "memory":
-            return 6000;
-        case "notAnswering":    // it waits for an answer; the wrapper ends it when the app answers again
-            return 3600000;
         case "wallpaper":
             return 7000;
-        case "update":      // said once: it stays long enough to answer; "Restarting…" stays while the update is made ready
-            return root.payload?.restarting ? 120000 : 15000;
-        case "updated":     // its What's new is there to be pressed
-            return 10000;
         case "recordSaved":
             return 2600;
         case "window":      // the window band (WindowBand.qml): each line brings its own hold
@@ -179,8 +169,6 @@ Singleton {
             return hold.download;
         case "layout":
             return 1500;
-        case "chargerFault":
-            return 5000;
         }
         return 2000;
     }
@@ -261,13 +249,10 @@ Singleton {
         holdTimer.stop();
         root.transientState = "";
         root.transientPriority = -1;
-        // a peek is news of a moment: one that waited more than 10 s (behind an ask, say) goes rather than arriving
-        // late; an ask and an update's lines wait their turn (said once: "Updated to Tacit 1.0.1" waited
-        // behind the greeting at a start and was dropped unseen, VM 2026-10-20)
+        // a peek is news of a moment: one that waited more than 10 s goes rather than arriving late
         const now = Date.now();
-        const waits = q => q.name === "update" || q.name === "updated";
-        if (root.queue.some(q => !waits(q) && q.at > 0 && now - q.at > 10000))
-            root.queue = root.queue.filter(q => waits(q) || !(q.at > 0) || now - q.at <= 10000);
+        if (root.queue.some(q => q.at > 0 && now - q.at > 10000))
+            root.queue = root.queue.filter(q => !(q.at > 0) || now - q.at <= 10000);
         const at = root.queue.length > 0 ? 0 : -1;
         if (at >= 0) {
             let queued = root.queue.slice();
@@ -428,9 +413,6 @@ Singleton {
             // over" line is centred in that body, and in the 12px the rows leave it lands on
             // top of the header seam and the first row instead.
             return { "w": 560, "h": (root.mediaPresent ? 150 : ((root.openRowsHeight > 0 && !root.textDragOver) ? 12 : 72)) + (root.focusHeld ? 36 : 0) + root.openRowsHeight, "r": 24, "f": 6 };
-        // an app not answering: the prompt drops out of the notch (Activity v7 mock, state 09)
-        if (name === "notAnswering")
-            return { "w": 520, "h": 34, "r": 24, "f": 6 };
         return { "w": root.centreWidth + 2 * root.wingFor(name), "h": 34, "r": 14, "f": 6 };
     }
 
@@ -575,31 +557,16 @@ Singleton {
     // A running timer is a status glyph; the hover strip carries its remaining time and controls.
     readonly property bool timerAmbient: TimerService.pomodoroRunning || TimerService.countdownRunning
     readonly property string ambientGlyph: {
-        // The charger is plugged in but the EC is not charging: this machine's known fault
-        // (see memory book4-charging). Red, and first - it costs a battery.
-        if (root.chargerFault)
-            return "battery_alert";
         // an app holding the mic while it is muted hears nothing: not the live mic's glyph (nor its attention colour)
         if (root.micLive)
             return (Audio.source?.audio?.muted ?? false) ? "mic_off" : "mic";
         // an app with the camera, by the mic's rules; a call with both keeps the mic's, which says whether it is muted
         if (Camera.live)
             return "videocam";
-        // A pull request waits on your review.
-        if (root.prReviews.length > 0)
-            return "rate_review";
-        if (Notifications.silent)
-            return "notifications_off";
         if (Battery.available && Battery.isCharging)
             return "bolt";
         if (root.activityAmbient)
             return "progress_activity";
-        // Disk nearly full: red, like the charger fault - it costs you something.
-        if (root.diskPct >= 95)
-            return "hard_drive";
-        // Memory full: red too, until it clears; Activity says what holds it.
-        if (root.memoryFull)
-            return "memory";
         // A running timer is not a glyph: the idle right wing carries its time left.
         // Things switched on and easy to forget: caffeine, a headset as output.
         if (Vpn.connected)
@@ -611,15 +578,6 @@ Singleton {
         // Files parked on the shelf: the notch says so at rest, no tab needed.
         if (DropShelf.items.length > 0)
             return "stacks";
-        if (Notifications.unread > 0)
-            return "circle";
-        // Apps updated the whole system under the running desktop: a restart finishes it (Updates.restartDue); or
-        // tacit-thyris was updated under a running Thyris, which reopening finishes (Updates.thyrisStale)
-        if (Updates.restartDue || Updates.thyrisStale)
-            return "restart_alt";
-        // Uncommitted work sitting for over an hour: a reminder, so it ranks with night light.
-        if (root.workUnsaved)
-            return "commit";
         // Night light is on a schedule, so it ranks last: a reminder, not an alert.
         if (Hyprsunset.temperatureActive)
             return "bedtime";
@@ -663,18 +621,13 @@ Singleton {
         running: root.enabled
         onTriggered: {
             root.warmedUp = true;
-            diskProc.running = false;
-            diskProc.running = true;
             root.lastWifiConnected = Network.wifiStatus === "connected";
             if (root.afterReload && !root.suppressed) {
                 root.request("reload", {}, 100);
-                root.requestBrief(root.briefParts(), 90);
             } else if (Config.options.island.greeting.enable && !root.suppressed) {
                 root.request("greeting", {
                     "text": root.greetingLine()
                 }, 100);
-                // The restart brief queues behind the greeting: a second beat, not a longer line.
-                root.requestBrief(root.briefParts(), 90);
             }
             // a start on a network that wants its sign-in page: said once the first burst is over
             if (Config.options.island.states.network)
@@ -682,50 +635,6 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------------------------ charger fault
-    // The EC reports the adapter (raw_flags bit 2) independently of whether it charges. On this
-    // machine charging dies silently mid-session; the flags are the only honest signal. Three
-    // consecutive 10s polls of "adapter present, not charging" = a fault: one peek, and a red
-    // glyph at rest until charging resumes.
-    // The two paths are this machine's EC. Anywhere else they do not exist, and the loop leaves
-    // rather than poll two missing files for the whole session.
-    property bool chargerFault: false
-    property int chargerFaultPolls: 0
-    Process {
-        id: chargerWatch
-        running: root.enabled && Config.options.island.states.power
-        command: ["bash", "-c", `f=/sys/bus/i2c/devices/3-0062/raw_flags; s=/sys/class/power_supply/book4-ec-battery/status; [ -r "$f" ] && [ -r "$s" ] || exit 0; while :; do echo "$(cat "$f" 2>/dev/null) $(cat "$s" 2>/dev/null)"; sleep 10; done`]
-        stdout: SplitParser {
-            onRead: line => root.onChargerPoll(line.trim())
-        }
-    }
-
-    function onChargerPoll(line) {
-        const parts = line.split(" ");
-        // Two fields, and the first must be the EC's hex word: a missing sysfs file yields
-        // "Discharging" alone, and parseInt("Discharging", 16) is 13 (a phantom adapter bit).
-        if (parts.length !== 2 || !/^0x[0-9a-f]+$/i.test(parts[0]))
-            return;
-        const flags = parseInt(parts[0], 16);
-        const status = parts[1];
-        const adapter = (flags & 0x04) !== 0;
-        const faulty = adapter && status !== "Charging" && status !== "Full";
-        if (!faulty) {
-            root.chargerFaultPolls = 0;
-            root.chargerFault = false;
-            return;
-        }
-        root.chargerFaultPolls += 1;
-        if (root.chargerFaultPolls < 3 || root.chargerFault)
-            return;
-        root.chargerFault = true;
-        root.request("chargerFault", {
-            "icon": "battery_alert",
-            "text": "Plugged in, not charging",
-            "value": `${root.batteryPercent()}%`,
-            "tone": "error"
-        }, 85);
-    }
 
     // ------------------------------------------------------------------ notices
     // Battery and timer events are told once: by the notch when it can show them, otherwise by one
@@ -1186,10 +1095,6 @@ Singleton {
         description: "Folds the notch's hover strip and sheet back to the resting header"
 
         onPressed: {
-            // the not-answering prompt takes no keys and no click beside its buttons: Esc is its way out, as Wait, which
-            // ends nothing (Hyprland asks again if the app stays stuck)
-            if (root.transientState === "notAnswering")
-                root.answerNotAnswering("wait");
             root.collapseExpansion();
         }
     }
@@ -1519,275 +1424,6 @@ Singleton {
         root.request("copied", { "icon": "undo", "text": "Wallpaper back" }, 70);
     }
 
-    // ------------------------------------------------------------------ pull requests
-    // ~/.local/bin/notch-prs every five minutes over Config island.prRepos. Only TRANSITIONS
-    // speak: open -> merged, checks -> failing, review newly requested. The first poll after
-    // start is silent (it is not news). A pending review request is a glyph at rest.
-    function pollNow() {
-        prProc.command = [Directories.tacitBin + "/notch-prs"].concat(Config.options.island.prRepos);
-        prProc.running = false;
-        prProc.running = true;
-        diskProc.running = false;
-        diskProc.running = true;
-    }
-    property var prs: ({})   // "repo#number" -> the last row seen
-    property bool prsPrimed: false
-    readonly property var prReviews: Object.values(root.prs).filter(p => p.state === "OPEN" && p.review)
-    Timer {
-        running: root.enabled && Config.options.island.prRepos.length > 0
-        interval: 300000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            prProc.command = [Directories.tacitBin + "/notch-prs"].concat(Config.options.island.prRepos);
-            prProc.running = false;
-            prProc.running = true;
-        }
-    }
-    Process {
-        id: prProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const rows = text.split("\n").filter(l => l.startsWith("{")).map(l => {
-                    try {
-                        return JSON.parse(l);
-                    } catch (e) {
-                        return null;
-                    }
-                }).filter(r => r !== null);
-                if (rows.length === 0)
-                    return;   // logged out or offline: keep what we know, say nothing
-                const next = {};
-                for (const r of rows) {
-                    const key = `${r.repo}#${r.number}`;
-                    const prev = root.prs[key];
-                    next[key] = r;
-                    if (!root.prsPrimed || !prev)
-                        continue;
-                    const short = `#${r.number} ${r.title}`;
-                    // independent: one poll can bring a failure and a review request together
-                    if (prev.state === "OPEN" && r.state === "MERGED") {
-                        root.request("pr", { "icon": "merge", "text": `Merged · ${short}`, "tone": "success" }, 65);
-                        Journal.log("pr.merged", { "number": r.number, "title": r.title, "repo": r.repo });
-                    }
-                    if (prev.checks !== "failure" && r.checks === "failure" && r.state === "OPEN") {
-                        root.request("pr", { "icon": "error", "text": `Checks failed · ${short}`, "tone": "error" }, 65);
-                        Journal.log("pr.failed", { "number": r.number, "title": r.title, "repo": r.repo });
-                    }
-                    if (!prev.review && r.review && r.state === "OPEN") {
-                        root.request("pr", { "icon": "rate_review", "text": `Review requested · ${short}`, "tone": "notify" }, 65);
-                        Journal.log("pr.review", { "number": r.number, "title": r.title, "repo": r.repo });
-                    }
-                }
-                root.prs = next;
-                root.prsPrimed = true;
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ disk
-    // The fullest of / and /home, every ten minutes. Crossing 90% peeks once; 95% and up is
-    // the red glyph at rest until it drops.
-    property int diskPct: 0
-    property bool diskWarned: false
-    Timer {
-        running: root.enabled
-        interval: 600000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            diskProc.running = false;
-            diskProc.running = true;
-        }
-    }
-    Process {
-        id: diskProc
-        command: ["bash", "-c", "df --output=pcent,target / /home 2>/dev/null | tail -n +2 | sort -rn | head -1"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const m = text.trim().match(/^(\d+)%\s+(\S+)/);
-                if (!m)
-                    return;
-                const pct = parseInt(m[1]);
-                if (pct >= 90 && !root.diskWarned && root.warmedUp) {
-                    root.request("disk", { "icon": "hard_drive", "text": `Disk ${pct}% full · ${m[2]}`, "tone": "error" }, 80);
-                    Journal.log("fault.disk", { "pct": pct, "mount": m[2] });
-                }
-                // before warm-up the peek is dropped, so the flag stays down and the check after warm-up warns
-                if (root.warmedUp)
-                    root.diskWarned = pct >= 90;
-                root.diskPct = pct;
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ memory
-    // Memory full: one line in the notch when it starts ("Memory full · Zen"; a click opens Activity),
-    // the red memory glyph at rest while it lasts. The thresholds are Activity's (modules/activity/Data.qml):
-    // pressure at 10 % or under a tenth free; it clears under 2 % with more than 15 % free.
-    property bool memoryFull: false
-    Timer {
-        running: root.enabled
-        interval: 10000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            memPressure.reload();
-            memInfo.reload();
-            let psi = "";   // no PSI in the kernel: MemAvailable alone still drives the check
-            try { psi = memPressure.text(); } catch (e) {}
-            let info = "";
-            try { info = memInfo.text(); } catch (e) {}
-            root.onMemory(psi + "\n" + info);
-        }
-    }
-    // read in place, no sh/head/grep every tick; onMemory takes the first avg10 (the "some" line)
-    FileView { id: memPressure; path: "/proc/pressure/memory"; blockLoading: true; printErrors: false }
-    FileView { id: memInfo; path: "/proc/meminfo"; blockLoading: true; printErrors: false }
-    function onMemory(text) {
-        const num = re => parseFloat((re.exec(text) ?? [])[1] ?? "0");
-        const total = num(/MemTotal:\s+(\d+)/);
-        if (total <= 0)
-            return;
-        const psi = num(/avg10=([\d.]+)/);
-        const free = num(/MemAvailable:\s+(\d+)/) / total;
-        const full = root.memoryFull ? !(psi < 2 && free > 0.15) : (psi >= 10 || free < 0.10);
-        if (full && !root.memoryFull && root.warmedUp) {
-            memTop.running = false;
-            memTop.running = true;
-            Journal.log("fault.memory", { "psi": psi, "free": Math.round(free * 100) });
-        }
-        root.memoryFull = full;
-    }
-    // who holds the most, named the way Activity names it
-    Process {
-        id: memTop
-        command: ["python3", "-I", Quickshell.shellPath("scripts/activity/sample.py"), "--top"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const who = text.trim();
-                root.request("memory", { "icon": "memory", "text": who.length > 0 ? `Memory full · ${who}` : "Memory full", "tone": "error" }, 80);
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ an app not answering
-    // Hyprland notices (missed pings) and runs hyprland-dialog; ours (scripts/activity/hyprland-dialog,
-    // in ~/.local/bin) brings that one dialog here. The answer goes back on the wrapper's fifo as the
-    // button's own text and Hyprland acts on it: Terminate kills the app, Wait gives it more time.
-    property var notAnswering: null     // {id, cls, title, pid, fifo, buttons, name, since, key}
-    property int notAnsweringFor: 0     // seconds since Hyprland noticed
-    // The wrapper offers its prompt again every few seconds, as a reload or restart of the shell loses it: one shown
-    // or answered here already is left as it is. A prompt is its id and since together: Thyris asks again under the same
-    // id (its pid) after Wait, with a since of its own, and that one is new.
-    property string notAnsweringDone: ""    // the id and since last answered
-    function showNotAnswering(n) {
-        if (!root.enabled || root.suppressed)
-            return false;
-        const key = `${n.id} ${n.since ?? ""}`;
-        if (n.id === root.notAnswering?.id || key === root.notAnsweringDone)
-            return true;
-        n.key = key;
-        // without a launcher entry, the class's last part: "Org.kde.krita isn't answering" for Krita (2026-10-17)
-        const name = DesktopEntries.heuristicLookup(n.cls)?.name ?? n.cls.split(".").pop();
-        n.name = name.charAt(0).toUpperCase() + name.slice(1);
-        n.since = n.since > 0 ? n.since : Date.now();     // the wrapper's: a prompt shown again still says how long
-        // the earlier app's dialog still waits on its fifo: answer it Wait, it asks again if the app stays stuck
-        const old = root.notAnswering;
-        if (old && old.id !== n.id) {
-            root.notAnsweringDone = old.key;
-            Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$2" > "$1"', "sh", old.fifo, old.buttons[1]]);
-        }
-        root.notAnswering = n;
-        root.notAnsweringFor = 0;
-        root.closeRequested();      // an open sheet would hide it
-        root.activate("notAnswering", n, 95);
-        return true;
-    }
-    function answerNotAnswering(which) {
-        const n = root.notAnswering;
-        if (!n)
-            return;
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$2" > "$1"', "sh", n.fifo, which === "close" ? n.buttons[0] : n.buttons[1]]);
-        // Terminate is Hyprland's to carry out; an app that ignores it is killed 3 s later
-        if (which === "close" && n.pid)
-            Quickshell.execDetached(["sh", "-c", 'sleep 3; kill -0 "$1" 2>/dev/null && kill -KILL "$1"', "sh", String(n.pid)]);
-        root.notAnsweringDone = n.key;
-        root.clearNotAnswering();
-    }
-    function notAnsweringDetails() {
-        const n = root.notAnswering;
-        if (n)
-            Quickshell.execDetached(["activity-open", `stuck:${n.pid}:${root.notAnsweringFor}`]);
-    }
-    function clearNotAnswering() {
-        root.notAnswering = null;
-        root.cancelState("notAnswering");
-    }
-    // The wrapper ends when the app answers again; Hyprland may SIGKILL it, so it cannot always say so.
-    // The app itself going away clears the card too.
-    Timer {
-        running: root.notAnswering !== null
-        interval: 1000
-        repeat: true
-        onTriggered: {
-            root.notAnsweringFor = Math.round((Date.now() - root.notAnswering.since) / 1000);
-            anrAlive.running = false;
-            anrAlive.running = true;
-        }
-    }
-    Process {
-        id: anrAlive
-        command: ["sh", "-c", 'kill -0 "$1" 2>/dev/null && { [ "$2" -gt 0 ] 2>/dev/null || exit 0; kill -0 "$2" 2>/dev/null; }', "sh", String(root.notAnswering?.id ?? "-1"), String(root.notAnswering?.pid ?? 0)]
-        onExited: code => {
-            if (code !== 0 && root.notAnswering !== null)
-                root.clearNotAnswering();
-        }
-    }
-
-    // ------------------------------------------------------------------ uncommitted work
-    // ~/.local/bin/notch-dirty over the configured repos and every session's folder, every
-    // five minutes: {path, count, age}. Work sitting uncommitted past the threshold is a quiet
-    // "commit" glyph at rest and a warning line on the session menu - never a peek.
-    property var dirtyRepos: []
-    readonly property var unsavedRepos: root.dirtyRepos.filter(r => r.age >= Config.options.island.unsavedAfterMinutes)
-    readonly property bool workUnsaved: root.unsavedRepos.length > 0
-    readonly property string unsavedLine: root.unsavedRepos.map(r => {
-        const h = Math.floor(r.age / 60);
-        return `${r.path.split("/").pop()} (${r.count} file${r.count === 1 ? "" : "s"}, ${h >= 1 ? h + "h" : r.age + "m"})`;
-    }).join(", ")
-
-    Timer {
-        running: root.enabled
-        interval: 300000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refreshDirty()
-    }
-    function refreshDirty() {
-        const home = FileUtils.trimFileProtocol(Directories.home);
-        const repos = Config.options.island.unsavedRepos.map(r => (r + "").replace(/^~/, home));
-        dirtyProc.command = [Directories.tacitBin + "/notch-dirty"].concat(repos);
-        dirtyProc.running = false;
-        dirtyProc.running = true;
-    }
-    Process {
-        id: dirtyProc
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.dirtyRepos = text.split("\n").filter(l => l.includes("\t")).map(l => {
-                    const f = l.split("\t");
-                    return { "path": f[0], "count": parseInt(f[1]), "age": parseInt(f[2]) };
-                });
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------ agent sessions
-    // Claude Code sessions report through ~/.local/bin/notch-session (hooks in
-    // ~/.claude/settings.json): which terminal window, and idle / working / waiting / done.
-    // The sheet lists them; one that waits on you is the ambient glyph at rest, and a peek
-    // when its window is not the one in front of you (there the terminal already says so).
     // The rows under the sheet are FROZEN at open (IslandContent.openSheet -> snapshotRows):
     // items arriving or expiring while you look must not reflow under the pointer. Six rows at
     // most; sessions first (they are "now"), recents fill the rest; two with a player showing.
@@ -1853,34 +1489,6 @@ Singleton {
             Recents.markSeen();
     }
 
-    // The restart brief: what the sessions are doing, and what sits uncommitted - one line
-    // after the greeting, so a shell restart never loses your place.
-    // Two wings: sessions on the left, uncommitted repos on the right. Empty when there is
-    // nothing to say.
-    // Two wings only when both sides have something; one side alone is a plain peek (text
-    // left, its glyph right), so the notch never opens an empty wing.
-    function requestBrief(parts, priority) {
-        if (parts.left.length > 0 && parts.right.length > 0) {
-            root.request("brief", parts, priority);
-        } else if (parts.left.length > 0) {
-            root.request("session", { "icon": "progress_activity", "text": parts.left }, priority);
-        } else if (parts.right.length > 0) {
-            root.request("session", { "icon": "commit", "text": parts.right }, priority);
-        }
-    }
-
-    function briefParts() {
-        const left = "";
-        const right = root.unsavedRepos.length > 0
-            ? `${root.unsavedRepos.map(r => r.path.split("/").pop()).join(", ")} uncommitted` : "";
-        return { "left": left, "right": right };
-    }
-
-    // Day record: faults and the lock, from here; sessions from the hooks; files above.
-    onChargerFaultChanged: {
-        if (root.chargerFault && IslandController.warmedUp)
-            Journal.log("fault.charger", {});
-    }
     // `qs -c tacit ipc call island open|toggle|close`: open the sheet from a keybind or a script,
     // pinned until the pointer comes and goes (or 6s), exactly like a desktop drop. `key`: the key
     // whose second press puts away the sheet it opened (IslandContent), "" for an open that only opens.
@@ -2003,21 +1611,9 @@ Singleton {
         // (It used to send at once, which let any program running as the user start an agent.)
 
         // `island poll`: run the pull request and disk checks now (after a push, or a test).
-        function poll(): void {
-            root.pollNow();
-        }
 
         // scripts/activity/hyprland-dialog: an app stopped answering. "shown" when the notch took it;
         // anything else and the wrapper falls back to Hyprland's own dialog.
-        function notAnswering(json: string): string {
-            let n;
-            try {
-                n = JSON.parse(json);
-            } catch (e) {
-                return "no";
-            }
-            return root.showNotAnswering(n) ? "shown" : "no";
-        }
 
         // `island note <icon> "<text>"`: one line in the notch, for other programs
         function note(icon: string, text: string): void {
@@ -2029,10 +1625,6 @@ Singleton {
             root.wifiCycleUntil = Date.now() + 15000;
         }
 
-        function notAnsweringGone(id: string): void {
-            if (root.notAnswering?.id === id)
-                root.clearNotAnswering();
-        }
 
         // `island brief`: the away report for the last N minutes, on demand.
 

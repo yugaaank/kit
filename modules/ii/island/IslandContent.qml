@@ -226,8 +226,7 @@ Item {
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
-    readonly property real promptHeight: root.peekShowing && root.headerState === "notAnswering" ? 108 : 0
-    implicitHeight: 34 + root.promptHeight + (root.open ? (root.view === "shelf" ? 150 + IslandController.openRowsHeight + (root.timerRunning ? 36 : 0) : root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.openGeometry.h) : 0)
+    implicitHeight: 34 + (root.open ? (root.view === "shelf" ? 150 + IslandController.openRowsHeight + (root.timerRunning ? 36 : 0) : root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -566,15 +565,6 @@ Item {
                 Quickshell.execDetached(["xdg-open", path]);
             if (IslandController.transientState === "activity")
                 IslandController.demoteActivity();
-            // the not-answering prompt is answered with its buttons, never by a click beside them
-            if (IslandController.transientState === "notAnswering")
-                return;
-            // memory full: Activity, on what holds it
-            if (IslandController.transientState === "memory") {
-                Quickshell.execDetached(["activity-open", "now"]);
-                IslandController.dismiss();
-                return;
-            }
             if (IslandController.transientState === "wallpaper") {
                 IslandController.wallpaperUndo();
                 return;
@@ -748,77 +738,6 @@ Item {
             windowMid: root.parent ? root.parent.width / 2 - root.x : width / 2
         }
 
-        // An app stopped answering (Hyprland's detection, brought here by scripts/activity/hyprland-dialog):
-        // which, for how long, Wait or Close it, and Details in Activity. Activity v7 mock, state 09.
-        Item {
-            id: promptBody
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 108
-            readonly property var n: IslandController.notAnswering
-            readonly property int secs: IslandController.notAnsweringFor
-            visible: opacity > 0
-            opacity: root.promptHeight > 0 ? 1 : 0
-            Behavior on opacity {
-                Anim {
-                    type: Anim.DefaultEffects
-                }
-            }
-            Column {
-                x: 28
-                y: 6
-                spacing: 4
-                StyledText {
-                    text: `${promptBody.n?.name ?? ""} isn't answering`
-                    font.pixelSize: 17
-                    font.weight: Font.DemiBold
-                    color: IslandController.contentColor
-                }
-                StyledText {
-                    text: {
-                        const s = Math.max(1, promptBody.secs);
-                        if (s < 60)
-                            return s === 1 ? "It stopped 1 second ago." : `It stopped ${s} seconds ago.`;
-                        const m = Math.round(s / 60);
-                        return m === 1 ? "It stopped 1 minute ago." : `It stopped ${m} minutes ago.`;
-                    }
-                    font.pixelSize: 14
-                    color: IslandController.subtextColor
-                }
-            }
-            Row {
-                x: 28
-                y: 58
-                spacing: 10
-                Verb {
-                    text: "Wait"
-                    px: 15
-                    onClicked: IslandController.answerNotAnswering("wait")
-                }
-                Verb {
-                    text: "Close it"
-                    px: 15
-                    onClicked: IslandController.answerNotAnswering("close")
-                }
-            }
-            StyledText {
-                anchors.right: parent.right
-                anchors.rightMargin: 28
-                y: 68
-                text: "Details ›"
-                font.pixelSize: 14
-                color: detailsArea.containsMouse ? IslandController.contentColor : IslandController.subtextColor
-                MouseArea {
-                    id: detailsArea
-                    anchors.fill: parent
-                    anchors.margins: -8
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: IslandController.notAnsweringDetails()
-                }
-            }
-        }
 
         // The sheet, under the header. boring.notch: scale 0.8 from the top + opacity, 350ms.
         Item {
