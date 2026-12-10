@@ -1,25 +1,36 @@
 import QtQuick
 import qs.services
 import qs.modules.common
+import qs.modules.common.widgets
 import Tacit.Kit as K
 
 /**
- * One Desktop file: its tag and the pointer on it. A press selects (Ctrl adds, Shift extends), a drag moves the
- * selection (the window keeps the drag; the tags only shift while it lasts), a double click opens, a right click
- * opens the tag's menu. The tag's place comes from the window: the column it joined, or where it was put.
+ * One Desktop file in its grid cell: a press selects (Ctrl adds, Shift extends), a drag moves
+ * the selection (the cell keeps its slot while the drag lasts; letting go reorders the grid),
+ * a double click opens, a right click opens the tag's menu. The cell's place comes from its
+ * index in the order (the board's slots, animated like Ambxst's).
  */
 Item {
     id: entry
-    required property var info          // DesktopIcons.entries[i]
-    required property Item desk         // the window's root: drag, menu, registry
+    required property var info          // DesktopIcons.displayed[i]
+    required property Item desk         // the board: slots, drag, menu, registry
+    required property int index         // this cell's place in the grid order
     readonly property string name: info.name
-    width: tag.width
-    height: tag.height
+    width: desk.cell
+    height: desk.cell
+    x: desk.slotX(index)
+    y: desk.slotY(index)
+
+    Behavior on x { enabled: !entry.desk.dragging; Anim {} }
+    Behavior on y { enabled: !entry.desk.dragging; Anim {} }
 
     DesktopTag {
         id: tag
+        anchors.fill: parent
         name: entry.name
+        label: entry.info.label ?? ""
         glyph: entry.info.glyph
+        icon: entry.info.icon ?? ""
         picture: entry.info.picture
         selected: DesktopIcons.selected.includes(entry.name)
         hovered: area.containsMouse && !entry.desk.dragging
@@ -53,6 +64,8 @@ Item {
                     return;
                 }
                 pressAt = area.mapToItem(entry.desk, mouse.x, mouse.y);
+                entry.desk.dragX = pressAt.x;
+                entry.desk.dragY = pressAt.y;
                 wasSelected = tag.selected;
                 plain = !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier));
                 if (mouse.modifiers & Qt.ControlModifier)
@@ -68,6 +81,8 @@ Item {
                 if (!(pressedButtons & Qt.LeftButton) || !tag.selected)
                     return;
                 const p = area.mapToItem(entry.desk, mouse.x, mouse.y);
+                entry.desk.dragX = p.x;
+                entry.desk.dragY = p.y;
                 if (!entry.desk.dragging && Math.hypot(p.x - pressAt.x, p.y - pressAt.y) > Tacit.space.s)
                     entry.desk.dragging = true;
                 if (entry.desk.dragging) {
@@ -77,7 +92,7 @@ Item {
             }
             onReleased: mouse => {
                 if (entry.desk.dragging)
-                    entry.desk.commitDrag(entry.name);
+                    entry.desk.commitDrop();
                 else if (plain && wasSelected && mouse.button === Qt.LeftButton)
                     DesktopIcons.selectOnly(entry.name);
             }

@@ -4,16 +4,20 @@ import qs.modules.common
 import Tacit.Kit as K
 
 /**
- * One Desktop file as a tag: the notch's pill, with its kind (a symbol, or a small picture of the file) and
- * the whole name. As wide as the name needs, up to 12 x space.xl; a longer name wraps to a second line
- * inside the same tag, so no name is cut at rest. Selected = the wash Files uses and the accent hairline;
- * renaming turns the name into the line to type in, never narrower than 8 x space.xl. `ghost` is the place a
- * drop will land: frost in the accent ring, saying what letting go does.
+ * One Desktop file as a grid cell (the Ambxst way): a square cell with the kind's icon
+ * on top (the file's picture, else its icon-theme icon, else its glyph) and the name
+ * centred below, shadowed so it reads on any wallpaper. No pill at rest; selected takes
+ * the wash Files uses and the accent hairline, hover the lighter wash. Renaming turns
+ * the label into the line to type in, centred in the cell. `ghost` is the place a drop
+ * will land: the accent ring, saying what letting go does. The cell size is the board's
+ * (DesktopTags.cell); this tag fills whatever cell it is given.
  */
 Item {
     id: tag
     property string name: ""
+    property string label: ""              // shown name (a launcher's Name=); name is the file's own
     property string glyph: "draft"
+    property string icon: ""               // resolved icon file path (GTK theme); "" keeps the glyph
     property url picture: ""
     property bool selected: false
     property bool hovered: false
@@ -23,76 +27,115 @@ Item {
     property bool ghost: false
     signal renamed(string to)
     signal editDone()
-    readonly property real unit: Tacit.space.xl
-    readonly property real pad: Tacit.space.m
-    readonly property real kind: Tacit.height.field - 2 * Tacit.space.xs        // the picture's square
-    readonly property real maxText: 12 * unit - 2 * pad - kind - Tacit.space.s
+    readonly property string shown: ghost ? name : (label.length > 0 ? label : name)
+    readonly property real iconSize: Tacit.size.alarm
+    readonly property real pad: Tacit.space.s
     readonly property real wash: selected ? Tacit.wash.current : hovered ? Tacit.wash.hover : 0
-    readonly property bool showPicture: picture.toString() !== "" && !ghost && thumb.status !== Image.Error
-    K.TacitText { id: measure; visible: false; text: tag.name; size: "fileText"; weight: "medium" }
-    readonly property real textW: Math.min(Math.ceil(measure.implicitWidth), maxText)
-    readonly property bool wraps: measure.implicitWidth > maxText
-    readonly property real inkW: editing ? Math.max(textW, 8 * unit - 2 * pad - kind - Tacit.space.s) : textW
-    width: ghost ? 2 * pad + textW : 2 * pad + kind + Tacit.space.s + inkW
-    height: wraps ? Math.ceil(2 * measure.implicitHeight) + 2 * Tacit.space.s : Tacit.height.field
-    readonly property real corner: wraps ? Tacit.radius.panel : height / 2
+    readonly property bool showPicture: picture.toString() !== "" && !ghost && !editing && pic.status !== Image.Error
+
+    implicitWidth: 96
+    implicitHeight: 96
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: tag.ghost ? tag.name : tag.name + (tag.selected ? ", selected" : "")
+    Accessible.name: tag.ghost ? tag.name : tag.shown + (tag.selected ? ", selected" : "")
 
-    // the notch's frost (the compositor blurs what is under this window; see rules.lua)
     Rectangle {
-        anchors.fill: parent; radius: tag.corner
-        color: Appearance.colors.colPanelFrost
-        border.width: 1
-        border.color: tag.selected ? Qt.alpha(Tacit.accent, 0.85) : Qt.alpha(Tacit.inkMain, 0.10)
-    }
-    Rectangle {
-        anchors.fill: parent; radius: tag.corner
+        anchors.fill: parent
+        radius: Tacit.radius.panel
         color: Qt.alpha(Tacit.inkMain, tag.wash)
         Behavior on color { ColorAnimation { duration: K.Kit.ms(Tacit.motion.hover.ms) } }
     }
     Rectangle {
-        visible: tag.ghost
-        anchors.fill: parent; radius: tag.corner; color: "transparent"
-        border.width: Tacit.state.focusRing; border.color: Tacit.accent
-    }
-    K.FocusRing { shown: tag.ring && K.Kit.focusVisible && !tag.editing; corner: tag.corner }
-
-    K.Symbol {
-        visible: !tag.showPicture && !tag.ghost && !tag.editing
-        x: tag.pad; y: (tag.height - height) / 2
-        text: tag.glyph; size: Tacit.icon.row; color: Tacit.inkMain
-    }
-    Image {
-        id: thumb
-        visible: false
-        source: tag.ghost ? "" : tag.picture
-        sourceSize: Qt.size(2 * tag.kind, 2 * tag.kind)
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        width: tag.kind; height: tag.kind
-    }
-    Rectangle { id: thumbMask; visible: false; width: tag.kind; height: tag.kind; radius: Tacit.radius.art; layer.enabled: true }
-    MultiEffect {
-        visible: tag.showPicture && !tag.editing
-        x: tag.pad - Tacit.space.xs; y: (tag.height - height) / 2; width: tag.kind; height: tag.kind
-        source: thumb; maskEnabled: true; maskSource: thumbMask
-    }
-    K.TacitText {
-        visible: !tag.editing
-        x: tag.ghost ? tag.pad : tag.pad + tag.kind + Tacit.space.s; y: (tag.height - height) / 2; width: tag.textW
-        text: tag.name; size: "fileText"; weight: "medium"
-        wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: 2; elide: Text.ElideRight
+        anchors.fill: parent
+        radius: Tacit.radius.panel
+        color: "transparent"
+        border.width: tag.selected ? 1 : 0
+        border.color: Qt.alpha(Tacit.accent, 0.85)
     }
     Rectangle {
+        visible: tag.ghost
+        anchors.fill: parent; radius: Tacit.radius.panel; color: "transparent"
+        border.width: Tacit.state.focusRing; border.color: Tacit.accent
+    }
+    K.FocusRing { shown: tag.ring && K.Kit.focusVisible && !tag.editing; corner: Tacit.radius.panel }
+
+    // the icon and label, shadowed as one (the source stays hidden; the effect draws it)
+    Item {
+        id: content
+        visible: false
+        anchors.fill: parent
+
+        Column {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: tag.pad
+            width: tag.width
+            spacing: Tacit.space.xs
+
+            Item {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: tag.iconSize
+                height: tag.iconSize
+
+                Image {
+                    id: pic
+                    visible: false
+                    anchors.fill: parent
+                    source: tag.ghost ? "" : tag.picture
+                    sourceSize: Qt.size(2 * tag.iconSize, 2 * tag.iconSize)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                }
+                Rectangle { id: thumbMask; visible: false; anchors.fill: parent; radius: Tacit.radius.art; layer.enabled: true }
+                MultiEffect {
+                    visible: tag.showPicture
+                    anchors.fill: parent
+                    source: pic; maskEnabled: true; maskSource: thumbMask
+                }
+                Image {
+                    id: appIcon
+                    anchors.fill: parent
+                    visible: !tag.showPicture && !tag.ghost && tag.icon.length > 0 && status !== Image.Error && status !== Image.Null
+                    source: tag.icon.length > 0 ? "file://" + tag.icon.split("/").map(encodeURIComponent).join("/") : ""
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                    asynchronous: true
+                }
+                K.Symbol {
+                    anchors.centerIn: parent
+                    visible: !tag.showPicture && !tag.ghost && (tag.icon.length === 0 || appIcon.status === Image.Error || appIcon.status === Image.Null)
+                    text: tag.glyph; size: Tacit.size.headline; color: Tacit.inkMain
+                }
+            }
+            K.TacitText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: tag.width - 2 * tag.pad
+                text: tag.shown; size: "fileText"; weight: "medium"
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: 2; elide: Text.ElideRight
+            }
+        }
+    }
+    MultiEffect {
+        anchors.fill: content
+        source: content
+        shadowEnabled: true
+        shadowBlur: 0.6
+        shadowColor: Qt.rgba(0, 0, 0, 0.55)
+        shadowVerticalOffset: 1
+        shadowHorizontalOffset: 0
+    }
+
+    Rectangle {
         visible: tag.editing
-        anchors.fill: parent; radius: tag.corner; color: Tacit.windowGround
+        anchors.fill: parent; radius: Tacit.radius.panel; color: Tacit.windowGround
         border.width: Tacit.state.focusRing; border.color: tag.taken ? Tacit.kit.risk : Tacit.accent
-        K.Symbol { x: tag.pad; y: (parent.height - height) / 2; text: tag.glyph; size: Tacit.icon.row; color: Tacit.inkMain }
         TextInput {
             id: field
-            x: tag.pad + tag.kind + Tacit.space.s; width: tag.inkW; height: parent.height
+            anchors.centerIn: parent
+            width: parent.width - 2 * tag.pad
+            horizontalAlignment: Text.AlignHCenter
             verticalAlignment: TextInput.AlignVCenter
             wrapMode: TextInput.WrapAtWordBoundaryOrAnywhere
             color: Tacit.inkMain

@@ -6,14 +6,19 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.widgets
 import Tacit.Kit as K
 
 /**
- * The Desktop folder's files as tags on the desktop. A layer of its own just above the wallpaper, so the
- * compositor can frost the tags (rules.lua) the way it frosts the notch; it takes the pointer only where a tag
- * (or the open menu, or the Notice) is, so the wallpaper's right click and drops reach the wallpaper everywhere else.
- * Files that have not been moved join a column down the left edge; a tag that has been moved stays where it
- * was put (DesktopIcons keeps the places). Selection, Enter, F2, Delete, Ctrl+Z and the arrows work from the keyboard.
+ * The Desktop folder's files as a grid of icons on the desktop (the Ambxst way: square
+ * cells filled column-major from the top-left, the order saved as names). A layer of its
+ * own just above the wallpaper: it takes the pointer where a cell is, in the icon field
+ * around them (drag there to rubber-band a selection; a click there clears it, a right
+ * click there opens the desktop menu), on the open menu, and on the Notice — everywhere
+ * else the wallpaper's right click and drops pass through untouched. Dragging cells
+ * reorders the grid (the drop slot is ringed while it lasts); a drop will land shows the
+ * ghost cell it joins. Selection, Enter, F2, Delete, Ctrl+Z and the arrows work from
+ * the keyboard. DesktopIcons keeps the order, the selection and the actions.
  */
 Scope {
     id: root
@@ -40,9 +45,10 @@ Scope {
 
         Connections {
             target: DesktopIcons
-            // Region watches the tag, not the parent that moves when its saved place changes.
-            // Rebuild after the position bindings have followed the new places.
-            function onPlacesChanged() { Qt.callLater(win.mask.changed); }
+            // Region watches the cell, not the parent that moves when its slot changes.
+            // Rebuild after the position bindings have followed the new order.
+            function onOrderChanged() { Qt.callLater(win.mask.changed); }
+            function onDisplayedChanged() { Qt.callLater(win.mask.changed); }
         }
 
         FocusScope {
@@ -53,13 +59,37 @@ Scope {
             readonly property real edgeGap: Tacit.space.xl
             readonly property real topGap: Tacit.space.page
             readonly property real bottomClear: 3 * Tacit.space.xl     // keeps clear of the dock, as the notch's own margin does
+            readonly property int cell: 96                              // Ambxst's square: icon 40 + label + air
+            readonly property int maxRows: Math.max(1, Math.floor((board.height - board.topGap - board.bottomClear) / board.cell))
+            readonly property int maxCols: Math.max(1, Math.floor((board.width - board.edgeGap - Tacit.space.xl) / board.cell))
+            readonly property int iconCount: DesktopIcons.displayed.length + (DesktopIcons.dropShown ? 1 : 0)
+            readonly property int colsInUse: Math.min(board.maxCols, Math.max(1, Math.ceil(board.iconCount / board.maxRows)))
             property bool dragging: false
             property real dragDx: 0
             property real dragDy: 0
+            property real dragX: 0
+            property real dragY: 0
+            // the rubber band: from the press until the release, over the base selection
+            property bool bandOn: false
+            property real bandX0: 0
+            property real bandY0: 0
+            property real bandX1: 0
+            property real bandY1: 0
+            property var bandBase: []
+            readonly property int hoverIndex: board.dragging ? board.gridIndexAt(board.dragX, board.dragY) : -1
             property var tagItems: []
-            // where the pointer lands on this layer: the tags, the open menu (the whole layer, to catch the click away), the Notice
-            readonly property var maskItems: tagItems.concat(menu.visible ? [board] : [], notice.shown ? [notice] : [])
+            // where the pointer lands on this layer: the cells, the icon field (drag-select,
+            // click-away, the desktop menu), the open menu (the whole layer), the Notice
+            readonly property var maskItems: tagItems.concat([gridArea], menu.visible ? [board] : [], notice.shown ? [notice] : [])
             readonly property var byName: ({})
+
+            function slotX(i) { return board.edgeGap + Math.floor(i / board.maxRows) * board.cell; }
+            function slotY(i) { return board.topGap + (i % board.maxRows) * board.cell; }
+            function gridIndexAt(x, y) {
+                const col = Math.max(0, Math.min(board.maxCols - 1, Math.floor((x - board.edgeGap) / board.cell)));
+                const row = Math.max(0, Math.min(board.maxRows - 1, Math.floor((y - board.topGap) / board.cell)));
+                return col * board.maxRows + row;
+            }
 
             function register(name, tag) {
                 board.byName[name] = tag;
@@ -71,38 +101,116 @@ Scope {
                 board.tagItems = board.tagItems.filter(t => t !== tag);
             }
 
-            // ---- a drag ends: the moved tags keep where they were set down, snapped to a neighbour's edge
-            function commitDrag(grabbed) {
-                const names = DesktopIcons.selected.filter(n => board.byName[n]);
-                const lead = board.byName[grabbed];
-                if (!lead || names.length === 0) {
-                    board.dragging = false;
-                    return;
-                }
-                const gap = Tacit.space.s, near = Tacit.space.m;
-                const at = lead.mapToItem(board, 0, 0);
-                let sx = 0, sy = 0, bx = near, by = near;
-                for (const o of board.tagItems) {
-                    if (names.some(n => board.byName[n] === o))
-                        continue;
-                    const p = o.mapToItem(board, 0, 0);
-                    if (Math.abs(at.x - p.x) < bx) { bx = Math.abs(at.x - p.x); sx = p.x - at.x; }
-                    if (at.x < p.x + o.width && at.x + lead.width > p.x) {
-                        const below = p.y + o.height + gap - at.y, above = p.y - gap - lead.height - at.y;
-                        if (Math.abs(below) < by) { by = Math.abs(below); sy = below; }
-                        if (Math.abs(above) < by) { by = Math.abs(above); sy = above; }
-                    }
-                }
-                const map = ({});
-                for (const n of names) {
-                    const t = board.byName[n], p = t.mapToItem(board, 0, 0);
-                    map[n] = [Math.round(Math.max(gap, Math.min(p.x + sx, board.width - t.width - gap))),
-                              Math.round(Math.max(gap, Math.min(p.y + sy, board.height - t.height - gap)))];
-                }
+            // ---- a drag ends: the selection lands as a block at the drop slot
+            function commitDrop() {
+                DesktopIcons.moveTo(DesktopIcons.selected, board.gridIndexAt(board.dragX, board.dragY));
                 board.dragging = false;
                 board.dragDx = 0;
                 board.dragDy = 0;
-                DesktopIcons.place(map);
+                board.dragX = 0;
+                board.dragY = 0;
+            }
+
+            // ---- the icon field: takes the pointer only in the grid's columns
+            // (one spare column past the last icon), so the rest of the
+            // wallpaper keeps its own clicks. Invisible; the mask carries it.
+            Item {
+                id: gridArea
+                x: board.edgeGap
+                y: board.topGap
+                width: Math.min(board.width - board.edgeGap - Tacit.space.xl, board.colsInUse * board.cell)
+                height: Math.max(0, board.height - board.topGap - board.bottomClear)
+                opacity: 0
+            }
+
+            // ---- empty-field pointer work: drag-select, click clears, right click is
+            //      the desktop menu (the same GlobalStates the wallpaper's own area sets)
+            MouseArea {
+                id: boardMouse
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                enabled: !menu.visible
+                property point pressAt
+                property bool plain: true
+                property bool moved: false
+                onPressed: mouse => {
+                    board.forceActiveFocus();
+                    K.Kit.focusVisible = false;
+                    if (mouse.button === Qt.RightButton) {
+                        GlobalStates.desktopMenuScreen = win.screen;
+                        GlobalStates.desktopMenuX = mouse.x;
+                        GlobalStates.desktopMenuY = mouse.y;
+                        GlobalStates.desktopMenuOpen = true;
+                        return;
+                    }
+                    pressAt = Qt.point(mouse.x, mouse.y);
+                    board.bandX0 = mouse.x;
+                    board.bandY0 = mouse.y;
+                    board.bandX1 = mouse.x;
+                    board.bandY1 = mouse.y;
+                    board.bandBase = DesktopIcons.selected.slice();
+                    plain = !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier));
+                    moved = false;
+                }
+                onPositionChanged: mouse => {
+                    if (!(pressedButtons & Qt.LeftButton))
+                        return;
+                    board.bandX1 = mouse.x;
+                    board.bandY1 = mouse.y;
+                    if (!moved && Math.hypot(mouse.x - pressAt.x, mouse.y - pressAt.y) <= Tacit.space.s)
+                        return;
+                    moved = true;
+                    board.bandOn = true;
+                    const x0 = Math.min(board.bandX0, board.bandX1), x1 = Math.max(board.bandX0, board.bandX1);
+                    const y0 = Math.min(board.bandY0, board.bandY1), y1 = Math.max(board.bandY0, board.bandY1);
+                    const hits = [];
+                    DesktopIcons.displayed.forEach((e, i) => {
+                        const cx = board.slotX(i), cy = board.slotY(i);
+                        if (cx < x1 && cx + board.cell > x0 && cy < y1 && cy + board.cell > y0)
+                            hits.push(e.name);
+                    });
+                    DesktopIcons.selected = (mouse.modifiers & Qt.ControlModifier)
+                        ? board.bandBase.concat(hits.filter(n => !board.bandBase.includes(n))) : hits;
+                    if (hits.length > 0)
+                        DesktopIcons.cursor = hits[hits.length - 1];
+                }
+                onReleased: mouse => {
+                    if (mouse.button !== Qt.LeftButton)
+                        return;
+                    board.bandOn = false;
+                    if (!moved && plain)
+                        DesktopIcons.clear();
+                }
+                onCanceled: {
+                    board.bandOn = false;
+                    if (moved)
+                        DesktopIcons.selected = board.bandBase;
+                }
+            }
+
+            Rectangle {
+                visible: board.bandOn
+                x: Math.min(board.bandX0, board.bandX1)
+                y: Math.min(board.bandY0, board.bandY1)
+                width: Math.abs(board.bandX1 - board.bandX0)
+                height: Math.abs(board.bandY1 - board.bandY0)
+                radius: Tacit.radius.row
+                color: Qt.alpha(Tacit.accent, 0.10)
+                border.width: 1
+                border.color: Qt.alpha(Tacit.accent, 0.55)
+            }
+
+            // the slot a drag would land in, ringed while it lasts
+            Rectangle {
+                visible: board.hoverIndex >= 0
+                x: board.slotX(Math.max(0, board.hoverIndex))
+                y: board.slotY(Math.max(0, board.hoverIndex))
+                width: board.cell
+                height: board.cell
+                radius: Tacit.radius.panel
+                color: "transparent"
+                border.width: Tacit.state.focusRing
+                border.color: Tacit.accent
             }
 
             // ---- the tag menu
@@ -183,7 +291,7 @@ Scope {
                 else event.accepted = false;
             }
 
-            // ---- a drop that lands on a tag is a drop on the desktop
+            // ---- a drop that lands on a cell is a drop on the desktop
             DropArea {
                 anchors.fill: parent
                 keys: ["text/uri-list"]
@@ -196,44 +304,32 @@ Scope {
                 }
             }
 
-            // ---- the column the unmoved files join, and the place a drop will land
-            Flow {
-                id: column
-                x: board.edgeGap; y: board.topGap
-                width: board.width - board.edgeGap; height: Math.max(0, board.height - board.topGap - board.bottomClear)
-                flow: Flow.TopToBottom
-                spacing: Tacit.space.s
-                Repeater {
-                    model: DesktopIcons.joined
-                    Item {
-                        required property var modelData
-                        // a column gap of space.xl (Flow has one spacing for rows and columns)
-                        width: joined.width + Tacit.space.l
-                        height: joined.height
-                        DesktopFile { id: joined; info: parent.modelData; desk: board }
-                    }
-                }
-                Item {
-                    visible: DesktopIcons.dropShown
-                    width: ghostTag.width + Tacit.space.l; height: ghostTag.height
-                    DesktopTag {
-                        id: ghostTag
-                        ghost: true
-                        name: DesktopIcons.dropCount === 1 ? Translation.tr("Put 1 file on the Desktop")
-                            : Translation.tr("Put %1 files on the Desktop").arg(DesktopIcons.dropCount)
-                    }
-                }
-            }
-
-            // ---- the tags a person has put somewhere
+            // ---- the grid: every icon in its slot, in order
             Repeater {
-                model: DesktopIcons.placed
+                model: DesktopIcons.displayed
                 DesktopFile {
                     required property var modelData
                     info: modelData
                     desk: board
-                    x: Math.max(0, Math.min(DesktopIcons.places[modelData.name][0], board.width - width))
-                    y: Math.max(0, Math.min(DesktopIcons.places[modelData.name][1], board.height - height))
+                }
+            }
+
+            // ---- the cell a drop will land in
+            Item {
+                visible: DesktopIcons.dropShown
+                x: board.slotX(DesktopIcons.displayed.length)
+                y: board.slotY(DesktopIcons.displayed.length)
+                width: board.cell
+                height: board.cell
+
+                Behavior on x { enabled: !board.dragging; Anim {} }
+                Behavior on y { enabled: !board.dragging; Anim {} }
+
+                DesktopTag {
+                    anchors.fill: parent
+                    ghost: true
+                    name: DesktopIcons.dropCount === 1 ? Translation.tr("Put 1 file on the Desktop")
+                        : Translation.tr("Put %1 files on the Desktop").arg(DesktopIcons.dropCount)
                 }
             }
 
