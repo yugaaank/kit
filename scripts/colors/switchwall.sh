@@ -27,11 +27,10 @@ mkdir -p "$GENERATED"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # A python with PIL + materialyoucolor: the shell's venv if there is one,
-# Tacit's old installed venv, else system python3.
+# else system python3.
 PY=""
 for cand in "${ILLOGICAL_IMPULSE_VIRTUAL_ENV:-}/bin/python3" \
             "$HOME/.local/state/quickshell/.venv/bin/python3" \
-            "/usr/lib/tacit/venv/bin/python3" \
             "$(command -v python3)"; do
   [[ -n "$cand" && -x "$cand" ]] || continue
   if "$cand" -c 'import PIL, materialyoucolor' 2>/dev/null; then PY="$cand"; break; fi
