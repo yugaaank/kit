@@ -253,10 +253,10 @@ Scope {
                                         layer.enabled: !Config.options.bar.showBackground
                                         layer.effect: MultiEffect {
                                             shadowEnabled: true
-                                            shadowColor: Appearance.colors.colShadow
-                                            shadowBlur: 0.45
+                                            shadowColor: Qt.rgba(0, 0, 0, 0.8)
+                                            shadowBlur: 0.75
                                             shadowHorizontalOffset: 0
-                                            shadowVerticalOffset: 1
+                                            shadowVerticalOffset: 2
                                         }
                                     }
 
