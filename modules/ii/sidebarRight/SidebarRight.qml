@@ -119,7 +119,11 @@ Scope {
         // under a fullscreen window the Top layer is buried: the panel took the keyboard unseen. Overlay while open there
         readonly property bool overFullscreen: WM.fullscreenOnMonitor(Hyprland.monitorFor(panelWindow.screen)?.name)
         WlrLayershell.layer: GlobalStates.sidebarRightOpen && panelWindow.overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Exclusive while open, not OnDemand: the panel opens by key or click and must take the
+        // keys at once. OnDemand only focuses after a click on the surface itself, so on a
+        // spec-literal compositor (eswm) typing landed in the window behind; Hyprland's focus
+        // grab masked that. Esc and click-away above are the way out, as taking keys requires.
+        WlrLayershell.keyboardFocus: GlobalStates.sidebarRightOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {

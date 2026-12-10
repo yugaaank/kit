@@ -130,7 +130,11 @@ Scope {
         WlrLayershell.namespace: "quickshell:newbar"
         readonly property bool overFullscreen: WM.fullscreenOnMonitor(Hyprland.monitorFor(panelWindow.screen)?.name)
         WlrLayershell.layer: drawer.open && panelWindow.overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-        WlrLayershell.keyboardFocus: drawer.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Exclusive while open, not OnDemand: drawers open by click and must take the keys at
+        // once (Wi-Fi passwords are typed in here). OnDemand only focuses after a click on the
+        // surface itself, so on a spec-literal compositor (eswm) typing landed in the window
+        // behind; Hyprland's focus grab masked that.
+        WlrLayershell.keyboardFocus: drawer.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {

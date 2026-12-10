@@ -34,7 +34,11 @@ Scope {
         exclusiveZone: 0
         WlrLayershell.namespace: "quickshell:settings"
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: GlobalStates.settingsOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Exclusive while open, not OnDemand: the panel opens by key/click and must take the
+        // keys at once (its Esc/arrow handling below needs them). OnDemand only focuses after
+        // a click on the surface, so on a spec-literal compositor (eswm) typing landed in the
+        // window behind; Hyprland's focus grab masked that.
+        WlrLayershell.keyboardFocus: GlobalStates.settingsOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         color: "transparent"
 
         anchors {

@@ -293,7 +293,11 @@ Scope {
         // notch does for its media
         readonly property bool overFullscreen: WM.fullscreenOnMonitor(panelWindow.monitor?.name)
         WlrLayershell.layer: GlobalStates.overviewOpen && panelWindow.overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
-        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+        // Exclusive while open, not OnDemand: the palette/grid open by key and must take the
+        // keys at once (the dock revealed by hover keeps None, below). OnDemand only focuses
+        // after a click on the surface, so on a spec-literal compositor (eswm) typing landed
+        // in the window behind; Hyprland's focus grab masked that.
+        WlrLayershell.keyboardFocus: GlobalStates.overviewOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
         // The workspace sheet docks into the top edge over the notch, so the window must not start
         // below the notch's reserved band.
         exclusionMode: ExclusionMode.Ignore
