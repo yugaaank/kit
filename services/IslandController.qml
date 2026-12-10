@@ -1459,11 +1459,10 @@ Singleton {
         return 406 - ((shelf || root.mediaPresent) ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
-    // shelf does not - you were not looking at the rows.
-    // `shelf`: the sheet is opening on the shelf, whose tiles take the body's 150.
+    // sheet does not - you were not looking at the rows.
     function snapshotRows(seen) {
         const cap = root.mediaPresent ? 3 : 6;
-        const room = root.rowsRoom(shelf);
+        const room = root.rowsRoom();
         let used = 8;   // the row list's own bottom padding
         let recents = [];
         for (const r of Recents.ranked().slice(0, cap)) {
