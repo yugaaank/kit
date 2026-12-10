@@ -73,7 +73,7 @@ RippleButton {
     }
 
     downAction: () => {
-        Ydotool.press(root.keycode);
+        Ydotool.press(root.keycode, root.keyData);
         if (isShift && Ydotool.shiftMode == 0) Ydotool.shiftMode = 1;
     }
     releaseAction: () => {
