@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import qs.modules.activity
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets

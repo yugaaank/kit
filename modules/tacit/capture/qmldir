@@ -1,0 +1,3 @@
+module qs.modules.tacit.capture
+CaptureStrip 1.0 CaptureStrip.qml
+ScrimHole 1.0 ScrimHole.qml

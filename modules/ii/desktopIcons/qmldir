@@ -1,0 +1,5 @@
+module qs.modules.ii.desktopIcons
+DesktopFile 1.0 DesktopFile.qml
+DesktopNotice 1.0 DesktopNotice.qml
+DesktopTag 1.0 DesktopTag.qml
+DesktopTags 1.0 DesktopTags.qml

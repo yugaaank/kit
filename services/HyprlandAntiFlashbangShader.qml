@@ -3,55 +3,60 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
-import qs.modules.common.models.hyprland
-
+// Anti-flashbang screen shader, runtime only (`hyprctl keyword`); disabling
+// clears the shader keyword. Nothing is written to Hyprland config files
+// (Tacit's version rewrote shellOverrides/main.lua through a Python helper).
 Singleton {
     id: root
 
     readonly property string shaderPath: Quickshell.shellPath("services/hyprlandAntiFlashbangShader/anti-flashbang.glsl")
     readonly property string weakShaderPath: Quickshell.shellPath("services/hyprlandAntiFlashbangShader/anti-flashbang-weak.glsl")
-    property bool enabled: confOpt.value == shaderPath || weak
-    property bool weak: confOpt.value == weakShaderPath
+    property string shaderValue: ""
+    readonly property bool weak: shaderValue === weakShaderPath
+    readonly property bool enabled: shaderValue === shaderPath || weak
+
+    function keyword(key, value) {
+        Quickshell.execDetached(["hyprctl", "keyword", key, value]);
+    }
 
     function enable() {
-        HyprlandConfig.setMany({
-            "decoration:screen_shader": root.shaderPath,
-            "debug:damage_tracking": 1, // Turn off dmg tracking to prevent weird flashes. 1 = monitor only
-        });
+        keyword("decoration:screen_shader", shaderPath);
+        keyword("debug:damage_tracking", "1");
+        shaderValue = shaderPath;
     }
 
     function enableWeak() {
-        HyprlandConfig.setMany({
-            "decoration:screen_shader": root.weakShaderPath,
-            "debug:damage_tracking": 1,
-        });
+        keyword("decoration:screen_shader", weakShaderPath);
+        keyword("debug:damage_tracking", "1");
+        shaderValue = weakShaderPath;
     }
 
     function disable() {
-        HyprlandConfig.resetMany([
-            "decoration:screen_shader",
-            "debug:damage_tracking"
-        ]);
+        keyword("decoration:screen_shader", "");
+        keyword("debug:damage_tracking", "0");
+        shaderValue = "";
     }
 
     function toggle() {
-        if (root.enabled) disable()
-        else enable()
+        if (root.enabled) disable(); else enable();
     }
 
     function cycle() {
-        if (!enabled) {
-            enableWeak();
-        } else if (weak) {
-            enable();
-        } else {
-            disable();
-        }
+        if (!enabled) enableWeak();
+        else if (weak) enable();
+        else disable();
     }
-    
-    HyprlandConfigOption {
-        id: confOpt
-        key: "decoration:screen_shader"
+
+    Process {
+        id: fetchProc
+        command: ["hyprctl", "getoption", "-j", "decoration:screen_shader"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.shaderValue = JSON.parse(text).str ?? ""; } catch (e) {}
+            }
+        }
     }
 }

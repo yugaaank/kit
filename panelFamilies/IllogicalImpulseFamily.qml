@@ -4,11 +4,8 @@ import Quickshell
 import qs.modules.common
 import qs.modules.newbar
 import qs.modules.ii.background
-import qs.modules.ii.bar
 import qs.modules.ii.bluetooth
 import qs.modules.ii.island
-import qs.modules.ii.keyring
-import qs.modules.ii.equalizer
 import qs.modules.ii.lock
 import qs.modules.ii.mediaControls
 import qs.modules.ii.notificationPopup
@@ -17,22 +14,16 @@ import qs.modules.ii.onScreenKeyboard
 import qs.modules.ii.overview
 import qs.modules.ii.polkit
 import qs.modules.ii.settings
-import qs.modules.ii.regionSelector
-import qs.modules.ii.sharePicker
-import qs.modules.ii.openWith
 import qs.modules.ii.screenCorners
-import qs.modules.ii.screenTranslator
 import qs.modules.ii.sessionScreen
 import qs.modules.ii.sidebarRight
 import qs.modules.ii.overlay
 import qs.modules.ii.volumePopup
 import qs.modules.ii.systemDrawer
-import qs.modules.ii.verticalBar
 import qs.modules.ii.wallpaperSelector
 import qs.modules.ii.desktopMenu
 import qs.modules.ii.desktopIcons
 import qs.modules.ii.windowMenu
-import qs.modules.ii.files
 import qs.modules.ii.dropover
 import qs.modules.ii.frame
 
@@ -96,7 +87,6 @@ Scope {
 
     // The bar and the vertical bar have their own switch, bar.enable, off and in no Settings row: the
     // notch replaced them, and turning the notch off used to bring the end-4 bar back.
-    PanelLoader { extraCondition: Config.options.bar.enable && !Config.options.bar.vertical && !(Config.options.island.enable && Config.options.island.hideBar); component: Bar {} }
     // The top strip (Settings > Bar). Off: the shell falls back to the pre-bar layout (no
     // strip, notch standalone, control panel bottom-right, notifications at the top corner).
     // Load order affects layer stacking; NewBar last so Island stacks above it.
@@ -116,8 +106,6 @@ Scope {
         function onShowBackgroundChanged() { family.holdTacit(); }
     }
     PanelLoader { component: Background {} }
-    PanelLoader { component: EqualizerPopup {} }
-    PanelLoader { component: FilesPanel {} }
     PanelLoader { component: Lock {} }
     PanelLoader { component: Dusk {} }
     // Loaded, but no longer the surface SUPER+M reaches: MediaControls.qml hands the toggle and
@@ -149,17 +137,11 @@ Scope {
     // with no agent, the sheet simply never appears and BlueZ refuses the pairing itself.
     PanelLoader { component: BluetoothPairing {} }
     // Keyring unlock / new password / confirm from tacit-keyring-prompter (gcr prompter replacement) through DialogBridge.
-    PanelLoader { component: Keyring {} }
-    PanelLoader { component: RegionSelector {} }
     // Screen-share picker for xdph's custom_picker_binary (tacit-share-picker); also keeps DialogBridge connected.
-    PanelLoader { component: SharePicker {} }
     // "Open with" menu for tacit-portal's AppChooser (DialogBridge kind open.choose).
-    PanelLoader { component: OpenWith {} }
     PanelLoader { component: ScreenCorners {} }
-    PanelLoader { component: ScreenTranslator {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarRight {} }
-    PanelLoader { extraCondition: Config.options.bar.enable && Config.options.bar.vertical; component: VerticalBar {} }
     PanelLoader { component: WallpaperSelector {} }
     PanelLoader { component: Settings {} }
     PanelLoader { component: DesktopMenu {} }

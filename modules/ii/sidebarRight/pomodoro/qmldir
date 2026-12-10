@@ -1,0 +1,3 @@
+module qs.modules.ii.sidebarRight.pomodoro
+PomodoroTimer 1.0 PomodoroTimer.qml
+Stopwatch 1.0 Stopwatch.qml

@@ -1,0 +1,14 @@
+module qs.modules.ii.systemDrawer
+BatteryContent 1.0 BatteryContent.qml
+BatteryDrawer 1.0 BatteryDrawer.qml
+BrightnessContent 1.0 BrightnessContent.qml
+BrightnessDrawer 1.0 BrightnessDrawer.qml
+LineSlider 1.0 LineSlider.qml
+NetworkContent 1.0 NetworkContent.qml
+NetworkDrawer 1.0 NetworkDrawer.qml
+SysTrayItem 1.0 SysTrayItem.qml
+SysTrayMenu 1.0 SysTrayMenu.qml
+SysTrayMenuEntry 1.0 SysTrayMenuEntry.qml
+SystemDrawer 1.0 SystemDrawer.qml
+TrayContent 1.0 TrayContent.qml
+TrayDrawer 1.0 TrayDrawer.qml

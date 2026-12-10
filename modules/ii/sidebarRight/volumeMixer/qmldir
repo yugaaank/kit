@@ -1,0 +1,3 @@
+module qs.modules.ii.sidebarRight.volumeMixer
+AudioSection 1.0 AudioSection.qml
+VolumeMixerEntry 1.0 VolumeMixerEntry.qml

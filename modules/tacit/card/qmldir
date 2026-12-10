@@ -1,0 +1,8 @@
+module qs.modules.tacit.card
+TacitCaption 1.0 TacitCaption.qml
+TacitCard 1.0 TacitCard.qml
+TacitFigure 1.0 TacitFigure.qml
+TacitHair 1.0 TacitHair.qml
+TacitMeter 1.0 TacitMeter.qml
+TacitPicture 1.0 TacitPicture.qml
+TacitRow 1.0 TacitRow.qml

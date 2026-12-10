@@ -1,0 +1,7 @@
+module qs.modules.ii.island.states
+IslandAddress 1.0 IslandAddress.qml
+IslandAsk 1.0 IslandAsk.qml
+IslandRecord 1.0 IslandRecord.qml
+IslandSheet 1.0 IslandSheet.qml
+IslandShelf 1.0 IslandShelf.qml
+IslandSignin 1.0 IslandSignin.qml

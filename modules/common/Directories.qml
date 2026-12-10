@@ -15,8 +15,9 @@ Singleton {
     // ~/.local/bin copies: a path written as ~/.local/bin/... did nothing there (Open in Graphis, Praxis's helpers)
     readonly property string tacitBin: Quickshell.env("TACIT_BIN") || `${Quickshell.env("HOME")}/.local/bin`
     readonly property string config: StandardPaths.standardLocations(StandardPaths.ConfigLocation)[0]
-    readonly property string state: StandardPaths.standardLocations(StandardPaths.StateLocation)[0]
-    readonly property string cache: StandardPaths.standardLocations(StandardPaths.CacheLocation)[0]
+    // This shell's own state/cache, so it never shares folders (or files) with an installed Tacit.
+    readonly property string state: `${StandardPaths.standardLocations(StandardPaths.StateLocation)[0]}/tacit-shell`
+    readonly property string cache: `${StandardPaths.standardLocations(StandardPaths.CacheLocation)[0]}/tacit-shell`
     readonly property string genericCache: StandardPaths.standardLocations(StandardPaths.GenericCacheLocation)[0]
     // $XDG_RUNTIME_DIR: 0700, per user, on tmpfs. What lives here is screen and clipboard
     // content, which sat in /tmp - a directory every account on the machine can read, and whose
@@ -56,7 +57,7 @@ Singleton {
     property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
     property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
     property string tempImages: FileUtils.trimFileProtocol(`${Directories.runtime}/quickshell/media/images`)
-    property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/illogical-impulse`)
+    property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/tacit-shell`)
     property string shellConfigName: "config.json"
     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
 	property string todoPath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo.json`)

@@ -1,0 +1,25 @@
+module qs.modules.settings
+AddApp 1.0 AddApp.qml
+Advanced 1.0 Advanced.qml
+BackLine 1.0 BackLine.qml
+ChoiceRow 1.0 ChoiceRow.qml
+EyeRow 1.0 EyeRow.qml
+FieldRow 1.0 FieldRow.qml
+GlassChoice 1.0 GlassChoice.qml
+Group 1.0 Group.qml
+KeyCaps 1.0 KeyCaps.qml
+KeyCombos 1.0 KeyCombos.qml
+KeyWord 1.0 KeyWord.qml
+Miniature 1.0 Miniature.qml
+OpenRow 1.0 OpenRow.qml
+RowMenu 1.0 RowMenu.qml
+Ruler 1.0 Ruler.qml
+SettingRow 1.0 SettingRow.qml
+ShortcutRow 1.0 ShortcutRow.qml
+ShortcutsPage 1.0 ShortcutsPage.qml
+Signal 1.0 Signal.qml
+StepperRow 1.0 StepperRow.qml
+Summary 1.0 Summary.qml
+SwitchRow 1.0 SwitchRow.qml
+Toggle 1.0 Toggle.qml
+Words 1.0 Words.qml

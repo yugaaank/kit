@@ -1,0 +1,3 @@
+module qs.modules.ii.bluetooth
+BluetoothPairContent 1.0 BluetoothPairContent.qml
+BluetoothPairing 1.0 BluetoothPairing.qml

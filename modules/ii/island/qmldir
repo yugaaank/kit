@@ -1,0 +1,18 @@
+module qs.modules.ii.island
+Ease 1.0 Ease.qml
+singleton Ink 1.0 Ink.qml
+Island 1.0 Island.qml
+IslandContent 1.0 IslandContent.qml
+IslandControlButton 1.0 IslandControlButton.qml
+IslandHeader 1.0 IslandHeader.qml
+PdfFirstPage 1.0 PdfFirstPage.qml
+SandLayer 1.0 SandLayer.qml
+StripArt 1.0 StripArt.qml
+StripBar 1.0 StripBar.qml
+StripClock 1.0 StripClock.qml
+StripDot 1.0 StripDot.qml
+StripNum 1.0 StripNum.qml
+StripPill 1.0 StripPill.qml
+StripWords 1.0 StripWords.qml
+T 1.0 T.qml
+Verb 1.0 Verb.qml

@@ -20,8 +20,6 @@ import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.demo
-import qs.modules.ii.bar
 import qs.services
 import Tacit.Kit as K
 

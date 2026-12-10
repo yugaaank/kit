@@ -177,7 +177,6 @@ Item {
 
                         // handlers, not a MouseArea: they cover the whole row and the layout leaves them alone (an
                         // anchored MouseArea inside the RowLayout warned on every load)
-                        TapHandler { onTapped: root.showingProfile = !root.showingProfile }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                     }
 
@@ -205,10 +204,10 @@ Item {
                         buttonText: justCopied ? Translation.tr("Path copied") : Translation.tr("Config file")
                         expanded: navRail.expanded
                         downAction: () => {
-                            Qt.openUrlExternally(`${Directories.config}/illogical-impulse/config.json`);
+                            Qt.openUrlExternally(`${Directories.config}/tacit-shell/config.json`);
                         }
                         altAction: () => {
-                            Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/illogical-impulse/config.json`);
+                            Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/tacit-shell/config.json`);
                             fab.justCopied = true;
                             revertTextTimer.restart()
                         }
@@ -314,33 +313,6 @@ Item {
                         }
                     }
 
-                    Loader {
-                        id: profileLoader
-                        active: (GlobalStates.settingsOpen && root.showingProfile) || item !== null
-                        anchors.fill: parent
-                        source: Qt.resolvedUrl("pages/Profile.qml")
-
-                        property bool isActive: root.showingProfile
-                        opacity: isActive ? 1 : 0
-                        enabled: isActive
-                        visible: isActive
-                        anchors.topMargin: isActive ? 0 : 12
-
-                        onIsActiveChanged: {
-                            if (isActive && item) {
-                                GlobalStates.currentPageInstance = item;
-                            } else if (!isActive && GlobalStates.currentPageInstance === item) {
-                                GlobalStates.currentPageInstance = null;
-                            }
-                        }
-
-                        Behavior on opacity {
-                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                        }
-                        Behavior on anchors.topMargin {
-                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-                        }
-                    }
                 }
             }
         }

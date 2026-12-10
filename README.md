@@ -1,45 +1,72 @@
-# Tacit
+# tacit-shell
 
-Tacit is an operating system (a Linux distro) for laptops and desktops. Its desktop, apps, browser,
-typefaces and icons are its own and made to fit together. Underneath, it's Arch Linux.
+A standalone Quickshell shell for a plain Hyprland desktop: the Tacit shell
+(notch, bar, panels, lockscreen, trimmed Settings) with the OS integration
+stripped out. No Tacit session, packages, `bin/` helpers or setup flow — it
+runs from this folder against any Hyprland session.
 
-[Download](https://tacitos.co/install) · [tacitos.co](https://tacitos.co) · [Release notes](https://tacitos.co/release-notes) · [Discord](https://discord.gg/Geg72FUhY)
+## Run
 
-![Pinax, Tacit's files app](docs/pinax.webp)
+```sh
+./run.sh -d                                   # start (daemonised)
+qs kill -p ~/Projects/tacit-shell/shell.qml   # stop
+qs log -p ~/Projects/tacit-shell/shell.qml    # logs
+```
+
+Stop uses the `shell.qml` path because that is the config path `run.sh`
+registers; if the folder moves, update the commands (or run
+`qs kill -p "$PWD"` from inside the folder).
+
+Requirements: Hyprland, Quickshell (`qs`), and — only for wallpaper colour
+generation — a `python3` with `Pillow` and `materialyoucolor`. `run.sh`
+puts this folder on `QML_IMPORT_PATH` and exports `TACIT_SHELL`; the QML
+imports `qs.*` modules, registered by the root `qs` symlink plus the
+per-directory `qmldir` files. Regenerate those after adding or removing
+QML files:
+
+```sh
+python3 scripts/gen_qmldirs.py
+```
+
+## Own files, never Tacit's
+
+- Config: `~/.config/tacit-shell/config.json`
+- Generated palette and measurements:
+  `~/.local/state/quickshell/tacit-shell/user/generated/`
+  (`colors.json`, `colors-lock.json`, `seethrough.json`, `bar_luminance.json`)
+
+Wallpaper colours come from the bundled minimal
+`scripts/colors/switchwall.sh` — it writes only those JSON files. Nothing
+rewrites GTK/KDE/Hyprland/terminal themes, and Game Mode / Anti-Flashbang
+apply `hyprctl keyword`s at runtime instead of editing config files.
 
 ## What's in it
 
-- A notch at the top of the screen. When something finishes, it says so in one line, then goes quiet.
-- A search that finds apps, files, settings and sums, and hands anything else to the web or to your agent.
-- **Pinax** for files, **Viewer** for photos, video and PDFs, **Graphis** for code, and **Settings**.
-- **Thyris**, a browser on Chrome's engine that blocks ads and trackers.
-- **Apps**, with more than 1,300 apps. Say what you want to do and it suggests what to use.
-- **Praxis**, for an AI agent if you want one: Claude Code, Codex, opencode or pi, with your own account.
-- Updates download in the background and install while the computer restarts, tonight or right away, without a
-  password.
+Notch/island, the new bar, desktop background and icons, overview launcher,
+notification centre, control panel (SidebarRight), system drawers (network,
+Bluetooth, battery, brightness, tray), volume/OSD, media controls, on-screen
+keyboard, wallpaper selector, the lockscreen (`WlrLock` + PAM, via
+`qs ipc call lock activate`), session screen, and a trimmed Settings app
+(Quick, General, Notch, Bar, Network, Bluetooth, Desktop, Interface, About —
+full Wi-Fi and Bluetooth pages).
 
-![Apps](docs/store.webp)
+IPC, against the `shell.qml` path above:
 
-## Installing
+```sh
+qs -p <path>/shell.qml ipc call sidebarRight open|close
+qs -p <path>/shell.qml ipc call search open|close
+qs -p <path>/shell.qml ipc call lock activate
+scripts/settings/open.sh [page]   # or --toggle
+```
 
-Try Tacit from a USB stick first; nothing on your computer changes until you choose to install. Setup installs it
-next to Windows, shrinking Windows to make room, or instead of it. The [install guide](https://tacitos.co/install)
-goes through it step by step.
+## What's stubbed or gone
 
-## This repository
-
-The desktop and its apps. The browser is in [thyris](https://github.com/tacit-os/thyris), and how Tacit's packages
-and installer are made is in [tacit-build](https://github.com/tacit-os/tacit-build). To build and run the desktop
-yourself, see [DEVELOPING.md](DEVELOPING.md).
-
-## Contributing
-
-Bug reports, fixes, translations and support for more computers are welcome: open an issue, or read
-[CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request. Questions go to [Discord](https://discord.gg/Geg72FUhY).
-
-## Thanks
-
-Tacit is built on Arch Linux, Hyprland and Quickshell. Its desktop began as a fork of
-[end-4's dots-hyprland](https://github.com/end-4/dots-hyprland).
-
-Licence: GPL-3.0
+- `services/Claude.qml` and `services/AgentSessions.qml` are inert stubs:
+  the island code paths that mention agent sessions compile and simply
+  never trigger. Praxis (the agent app), Pinax/Files, Graphis, Viewer,
+  Activity, the store, setup/welcome/bootlock, the Hyprland/Niri session
+  config, portal pickers, the equalizer, the old bars and the screenshot
+  region selector are deleted outright.
+- Coexistence notes: running this next to an installed Tacit is fine for
+  testing (its bar sits below Tacit's reserved zone), but the second
+  instance's Polkit agent and notification/tray watchers lose to the first.

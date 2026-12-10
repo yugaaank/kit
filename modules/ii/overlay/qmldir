@@ -1,0 +1,7 @@
+module qs.modules.ii.overlay
+Overlay 1.0 Overlay.qml
+OverlayBackground 1.0 OverlayBackground.qml
+OverlayContent 1.0 OverlayContent.qml
+singleton OverlayContext 1.0 OverlayContext.qml
+OverlayTaskbar 1.0 OverlayTaskbar.qml
+StyledOverlayWidget 1.0 StyledOverlayWidget.qml

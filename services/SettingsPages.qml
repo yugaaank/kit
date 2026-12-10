@@ -25,13 +25,7 @@ Singleton {
             { key: "Bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth",      iconRotation: 0,   path: "BluetoothConfig.qml" },
             { key: "Desktop",   name: Translation.tr("Desktop"),   icon: "texture",        iconRotation: 0,   path: "BackgroundConfig.qml" },
             { key: "Interface", name: Translation.tr("Interface"), icon: "bottom_app_bar", iconRotation: 0,   path: "InterfaceConfig.qml" },
-            { key: "Services",  name: Translation.tr("Services"),  icon: "settings",       iconRotation: 0,   path: "ServicesConfig.qml" }
         ];
-        // The compositor's own page is the one the machine is running under
-        if (WM.compositor === "hyprland")
-            pages.push({ key: "Hyprland", name: Translation.tr("Hyprland"), icon: "select_window_2", iconRotation: 0, path: "HyprlandConfig.qml" });
-        if (WM.compositor === "niri")
-            pages.push({ key: "Niri", name: Translation.tr("Niri"), icon: "select_window_2", iconRotation: 0, path: "NiriConfig.qml" });
         pages.push({ key: "About", name: Translation.tr("About"), icon: "info", iconRotation: 0, path: "About.qml" });
         return pages;
     }

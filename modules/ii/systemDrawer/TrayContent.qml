@@ -2,7 +2,6 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.ii.bar
 import Tacit.Kit
 import QtQuick
 import QtQuick.Layouts

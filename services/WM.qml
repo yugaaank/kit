@@ -8,45 +8,15 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    // The compositor the shell is actually talking to, not the one the environment named: global
-    // shortcuts, the window/workspace/monitor lists, the layout indicator and the Hyprland settings
-    // page are all gated on this string, and an XDG_CURRENT_DESKTOP that says neither hyprland nor
-    // niri used to leave the Hyprland backend running behind the value "unknown" - a shell that
-    // drew but registered no shortcut and never updated a list, with nothing said about why.
-    property string compositor: detectCompositor()
+    // Hyprland only: this shell does not support other compositors.
+    readonly property string compositor: "hyprland"
     property QtObject backend: null
 
     function switchWorkspaceRelative(direction) { backend?.switchWorkspaceRelative(direction) }
 
-    function detectCompositor() {
-        const desktop = (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").toLowerCase();
-        const session = (Quickshell.env("XDG_SESSION_DESKTOP") ?? "").toLowerCase();
-        const combined = desktop + " " + session;
-
-        if (combined.includes("hyprland")) return "hyprland";
-        if (combined.includes("niri")) return "niri";
-        if (combined.includes("sway")) return "sway";
-        if (combined.includes("mango")) return "mango";
-        return "unknown";
-    }
-
     Component { id: hyprlandComp; HyprlandBackend {} }
-    Component { id: niriComp; NiriBackend {} }
-    // Component { id: swayComp; SwayBackend {} }
-    // Component { id: mangoComp; MangoBackend {} }
 
-    Component.onCompleted: {
-        switch (root.compositor) {
-        case "hyprland": backend = hyprlandComp.createObject(root); break;
-        case "niri":     backend = niriComp.createObject(root); break;
-        // case "sway":  backend = swayComp.createObject(root); break;
-        // case "mango": backend = mangoComp.createObject(root); break;
-        default:
-            console.log("[WM] Unknown compositor: " + root.compositor + ", falling back to Hyprland backend");
-            root.compositor = "hyprland";
-            backend = hyprlandComp.createObject(root);
-        }
-    }
+    Component.onCompleted: backend = hyprlandComp.createObject(root)
 
     // Proxies
     readonly property var windowList: backend?.windowList ?? []

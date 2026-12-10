@@ -16,7 +16,7 @@ Singleton {
     // (/usr/share/tacit/hypr): a fresh account has no ~/.config/hypr, so the picker found no file and answered
     // "No emoji for ..." to every query (2026-10-19). The person's own copy wins when there is one.
     readonly property string ownScriptPath: `${Directories.config}/hypr/hyprland/scripts/fuzzel-emoji.sh`
-    readonly property string shippedScriptPath: `${Quickshell.env("TACIT_HYPR") || "/usr/share/tacit/hypr"}/hyprland/scripts/fuzzel-emoji.sh`
+    readonly property string shippedScriptPath: Quickshell.env("TACIT_HYPR") ? `${Quickshell.env("TACIT_HYPR")}/hyprland/scripts/fuzzel-emoji.sh` : Quickshell.shellPath("scripts/fuzzel-emoji.sh")
     property string emojiScriptPath: root.ownScriptPath
 	property string lineBeforeData: "### DATA ###"
     property list<var> list

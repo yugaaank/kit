@@ -1,0 +1,3 @@
+module qs.modules.tacit.overlay
+OverlayPill 1.0 OverlayPill.qml
+OverlayRoundButton 1.0 OverlayRoundButton.qml

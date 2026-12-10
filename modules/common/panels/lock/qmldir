@@ -1,0 +1,4 @@
+module qs.modules.common.panels.lock
+BootLockContext 1.0 BootLockContext.qml
+LockContext 1.0 LockContext.qml
+LockScreen 1.0 LockScreen.qml

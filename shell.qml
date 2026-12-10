@@ -22,54 +22,23 @@ ShellRoot {
 
     ReloadPopup {}
 
-    // pacman changing the shell's own files: no reload at each one, one once they are all in (ShellUpdate)
-    Binding { target: Quickshell; property: "watchFiles"; value: !ShellUpdate.holding }
-
     // Tacit draws no tray, but Discord, Steam and the like register a tray icon only when some
     // process owns org.kde.StatusNotifierWatcher. Quickshell creates it in the process that first
     // uses SystemTray; a binding on the root is evaluated when the shell starts, so this
     // process always does (Activity reads the items as a host).
     readonly property var trayHost: SystemTray.items
 
-    Process {
-        id: autostartProc
-        command: ["python3", `${Directories.scriptPath}/hyprland/autostart.py`]
-    }
-
-    Connections {
-        target: Config
-        function onReadyChanged() {
-            if (!Config.ready) return
-
-            if (WM.compositor === "niri") {
-                Config.options.background.lockWall = ""
-                Config.options.overview.enable = false
-            }
-
-            if (Config.options.hyprland.autostartApps.enable &&
-                Config.options.hyprland.autostartApps.apps.length > 0) {
-                autostartProc.running = true
-            }
-        }
-    }
-
     Component.onCompleted: {
         // the desktop is the one Tacit program that says config.json cannot be read (Config.reportsProblems)
         Config.reportsProblems = true
         Battery.suspends = true // the desktop alone suspends on a low battery; the lock and apps load Battery too
         Audio.handsOver = true // ... and alone hands the output to a headset and back
-        Updates.says = true // ... and alone says in the notch that updates are ready and how they went
         // ... and alone clears the cache and runtime folders of what the last session left
         Directories.cleanTemporary()
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()
-        FirstRunExperience.load()
-        ConflictKiller.load()
         Cliphist.refresh()
         Wallpapers.load()
-        Updates.load()
-        Files.load() // built now, so a reload hands it the Files windows' folders it kept
-        AppScope.load()
     }
     
     // GlobalStates' shortcuts and IPC, here so only the shell holds them. GlobalStates is also
@@ -91,15 +60,6 @@ ShellRoot {
         target: "background"
         function toggleCenteredWallpaper(): void {
             Config.options.background.centeredWallpaper = !Config.options.background.centeredWallpaper
-        }
-    }
-
-    // Settings' Restart asks the shell whether work is uncommitted (Updates.restartNow): the shell's IslandController
-    // looks every five minutes, a copy made in Settings had looked at nothing
-    IpcHandler {
-        target: "updates"
-        function unsaved(): bool {
-            return IslandController.workUnsaved
         }
     }
 

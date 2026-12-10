@@ -1,0 +1,7 @@
+module qs.modules.ii.lock
+BootSky 1.0 BootSky.qml
+CapsLockNote 1.0 CapsLockNote.qml
+Dusk 1.0 Dusk.qml
+Lock 1.0 Lock.qml
+LockSurface 1.0 LockSurface.qml
+PasswordChars 1.0 PasswordChars.qml

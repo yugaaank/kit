@@ -1,21 +1,30 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.modules.common
-import qs.modules.common.models.hyprland
 import qs.services
 
+// Game mode, runtime only: applies `hyprctl keyword`s, and turning it off
+// reloads the user's own Hyprland config. Nothing is written to any file
+// (Tacit's version rewrote shellOverrides/main.lua through a Python helper).
 QuickToggleModel {
     id: root
     name: Translation.tr("Game mode")
-    // Hyprland's own answer decides, not the click: assigning toggled here would drop this binding for good,
-    // and until the first answer value is undefined, which must not read as animations off. Hyprland 0.56 answers
-    // animations:enabled with a bool ({"bool": false}), older ones with an int
-    toggled: confOpt.value === false || confOpt.value === 0
+    toggled: animEnabled === 0 || animEnabled === false
     icon: "gamepad"
+    tooltipText: Translation.tr("Game mode")
+
+    property var animEnabled: null
+
+    function applyKeywords(map) {
+        for (const k in map)
+            Quickshell.execDetached(["hyprctl", "keyword", k, String(map[k])]);
+        fetchAnim();
+    }
 
     mainAction: () => {
         if (!root.toggled) {
-            HyprlandConfig.setMany({
+            applyKeywords({
                 "animations:enabled": 0,
                 "decoration:shadow:enabled": 0,
                 "decoration:blur:enabled": 0,
@@ -26,27 +35,33 @@ QuickToggleModel {
                 "general:allow_tearing": 1
             });
         } else {
-            // A reset DELETES the lines from shellOverrides/main.lua, which Hyprland loads last,
-            // so these keys fell back to custom/general.lua and the configured look was gone until
-            // each control on the Hyprland page was touched again. Write the stored values back.
-            HyprlandConfig.setMany({
-                "animations:enabled": Config.options.hyprland.animations.enable ? 1 : 0,
-                "decoration:shadow:enabled": Config.options.hyprland.decoration.shadow.enabled ? 1 : 0,
-                "decoration:blur:enabled": Config.options.hyprland.decoration.blur.enabled ? 1 : 0,
-                "general:gaps_in": Config.options.hyprland.general.gapsIn,
-                "general:gaps_out": Config.options.hyprland.general.gapsOut,
-                "general:border_size": Config.options.hyprland.general.borderSize,
-                "decoration:rounding": Config.options.hyprland.decoration.rounding
-            });
-            // Tearing has no setting of its own, so this one key does go back to hyprland/general.lua.
-            HyprlandConfig.reset("general:allow_tearing");
+            Quickshell.execDetached(["hyprctl", "reload"]);
+            fetchTimer.start();
         }
     }
 
-    HyprlandConfigOption {
-        id: confOpt
-        key: "animations:enabled"
+    function fetchAnim() {
+        fetchProc.running = true;
     }
 
-    tooltipText: Translation.tr("Game mode")
+    Timer {
+        id: fetchTimer
+        interval: 400
+        onTriggered: root.fetchAnim()
+    }
+
+    Process {
+        id: fetchProc
+        command: ["hyprctl", "getoption", "-j", "animations:enabled"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const obj = JSON.parse(text);
+                    root.animEnabled = obj.int !== undefined ? obj.int : obj.bool;
+                } catch (e) { /* hyprctl unavailable; toggle stays unlit */ }
+            }
+        }
+    }
+
+    Component.onCompleted: fetchAnim()
 }

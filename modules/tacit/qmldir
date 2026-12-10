@@ -1,0 +1,4 @@
+module qs.modules.tacit
+GlideWheel 1.0 GlideWheel.qml
+PanelSlider 1.0 PanelSlider.qml
+TacitSlider 1.0 TacitSlider.qml

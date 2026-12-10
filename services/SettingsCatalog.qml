@@ -27,7 +27,6 @@ Singleton {
         { key: "palette",  name: "Palette & search", glyph: "search",      cluster: 3, note: "What the palette finds, and its shortcuts", words: "search launcher sections files calculator clipboard emoji symbols actions keyboard shortcuts dictations claude shell commands web search typos prefix" },
         { key: "time",     name: "Language & time", glyph: "translate",    cluster: 3, note: "Language, clock, date format and time zone", words: "language translation locale date time clock 24-hour 12-hour format time zone timezone automatic ntp" },
         { key: "account",  name: "Your account",  glyph: "account_circle", cluster: 3, note: "Your name, picture and password", words: "name user picture avatar photo password" },
-        { key: "accounts", name: "Accounts",      glyph: "key",            cluster: 3, note: "Sign-ins and keys for Claude Code, Codex, pi and opencode", words: "claude anthropic codex openai chatgpt pi opencode openrouter google gemini copilot zen api key sign in log in login subscription plan account work personal provider install agent model keyring" },
         { key: "about",    name: "About",         glyph: "info",           cluster: 3, note: "This machine, this desktop and its updates", words: "version model processor cpu graphics gpu memory ram storage disk system kernel hostname uptime updates check for updates restart tonight what's new" }
     ]
 }

@@ -1,0 +1,4 @@
+module qs.modules.newbar
+BarActionButton 1.0 BarActionButton.qml
+BarText 1.0 BarText.qml
+NewBar 1.0 NewBar.qml

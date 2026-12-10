@@ -42,7 +42,6 @@ Scope {
         active: GlobalStates.sessionOpen
         onActiveChanged: {
             if (sessionLoader.active) {
-                SessionWarnings.refresh();
                 Session.refreshCapabilities();
                 // Opened from the control panel's footer: the panel hands over its corner.
                 GlobalStates.sidebarRightOpen = false;
@@ -308,27 +307,10 @@ Scope {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 4
-                        visible: SessionWarnings.downloadRunning || SessionWarnings.packageManagerRunning || SessionWarnings.agentWorking || IslandController.workUnsaved || sessionRoot.failedText.length > 0
+                        visible: sessionRoot.failedText.length > 0
                         Warning {
                             visible: sessionRoot.failedText.length > 0
                             text: sessionRoot.failedText
-                        }
-                        Warning {
-                            visible: IslandController.workUnsaved
-                            text: Translation.tr("Uncommitted work: %1").arg(IslandController.unsavedLine)
-                        }
-                        Warning {
-                            visible: SessionWarnings.agentWorking
-                            text: (SessionWarnings.agentTitles.length > 1 ? Translation.tr("Agents are still working: %1") : Translation.tr("An agent is still working: %1"))
-                                .arg(SessionWarnings.agentTitles.join(", "))
-                        }
-                        Warning {
-                            visible: SessionWarnings.downloadRunning
-                            text: Translation.tr("A download may be in progress")
-                        }
-                        Warning {
-                            visible: SessionWarnings.packageManagerRunning
-                            text: Translation.tr("The package manager is running")
                         }
                     }
                 }

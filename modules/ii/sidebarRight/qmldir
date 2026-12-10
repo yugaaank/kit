@@ -1,0 +1,4 @@
+module qs.modules.ii.sidebarRight
+BottomWidgetGroup 1.0 BottomWidgetGroup.qml
+SidebarRight 1.0 SidebarRight.qml
+SidebarRightContent 1.0 SidebarRightContent.qml
