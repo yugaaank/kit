@@ -688,13 +688,13 @@ Variants {
                             anchors.centerIn: parent
                             spacing: 9
                             MaterialSymbol {
-                                text: wallpaperDropArea.armed ? "wallpaper" : "stacks"
+                                text: wallpaperDropArea.armed ? "wallpaper" : "file_open"
                                 iconSize: 20
                                 color: Appearance.colors.colPrimary
                             }
                             StyledText {
                                 text: wallpaperDropArea.armed ? Translation.tr("Let go to set as wallpaper")
-                                    : wallpaperDropArea.picture.length > 0 ? Translation.tr("Drop to park it · hold for wallpaper")
+                                    : wallpaperDropArea.picture.length > 0 ? Translation.tr("Drop to open · hold for wallpaper")
                                     : Translation.tr("Drop to open")
                                 font.pixelSize: Appearance.font.pixelSize.normal
                                 color: Appearance.colors.colOnLayer1
