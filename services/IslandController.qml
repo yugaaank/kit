@@ -313,6 +313,9 @@ Singleton {
     // the wings land on it (Discord 2026-10-21: "AM" over the volume bar). A recording keeps room for the Stop its row
     // brings out under the hand - and the gap before it (IslandHeader's liveRow): 34 for the word, 8 for the spacing.
     // Only under the hand: at rest the notch is the clock's box again, so the recording's time keeps the middle.
+    // The notch follows the bar's height setting (Settings > Bar > Height):
+    // at the default pairing (bar 36) the chip is 34, and both grow together.
+    readonly property real notchScale: Math.max(28, Appearance.sizes.baseBarHeight - 2) / 34
     readonly property real centreWidth: 116 + Math.max(0, root.clockWidth - Math.ceil(clock24.advanceWidth)) + (root.ambientGlyph !== "" ? 30 : 0) + (root.coffeeAside ? 26 : 0) + (root.recording && root.notchHovered ? 42 : 0)
     // The clock's box (StripClock): the widest time the format shows, digits as 0 (tabular), so nothing moves as the
     // minutes change. 10:58 gives two hour digits in every format, and AM, the wider of AM and PM.
@@ -400,7 +403,7 @@ Singleton {
     function geometryFor(name) {
         // Flow with the sand: the approved film's notch, 150 x 40 with its 17 px corners (sandwind.py's tank)
         if (name === "flow" && root.sandReady)
-            return { "w": 150, "h": 40, "r": 17, "f": 6 };
+            return { "w": 150 * root.notchScale, "h": 40 * root.notchScale, "r": 17 * root.notchScale, "f": 6 * root.notchScale };
         if (name === "open")
             // boring.notch openNotchSize 640x190 with radii 19/24 (sizing/matters.swift:16-18);
             // ours is scaled to the sheet's contents. The cove stays 6 when open: against this
@@ -413,7 +416,7 @@ Singleton {
             // over" line is centred in that body, and in the 12px the rows leave it lands on
             // top of the header seam and the first row instead.
             return { "w": 560, "h": (root.mediaPresent ? 150 : ((root.openRowsHeight > 0 && !root.textDragOver) ? 12 : 72)) + (root.focusHeld ? 36 : 0) + root.openRowsHeight, "r": 24, "f": 6 };
-        return { "w": root.centreWidth + 2 * root.wingFor(name), "h": 34, "r": 14, "f": 6 };
+        return { "w": (root.centreWidth + 2 * root.wingFor(name)) * root.notchScale, "h": 34 * root.notchScale, "r": 14 * root.notchScale, "f": 6 * root.notchScale };
     }
 
     // ------------------------------------------------------------------ colour
