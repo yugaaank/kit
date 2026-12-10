@@ -208,17 +208,15 @@ Item {
         else if (text !== "")
             addr.finish({ op: "go", text: text, where: where });
     }
-    // Tab, or Enter on Ask Praxis: the question (a ? dropped) goes to the notch's Ask with the
-    // task's pages as its context chip; the browser hears praxis and leaves the keys with the notch
+    // Tab, or Enter on Ask Praxis: the question (a ? dropped) goes to the browser
+    // helper as-is; this standalone shell has no notch chat to hand it to.
     function praxis() {
         if (addr.finished)
             return;
         const question = addr.touched ? input.text.trim().replace(/^\?\s*/, "") : "";
         addr.send({ op: "praxis", text: question });
         addr.finished = true;
-        const chips = addr.praxisChip ? [Object.assign({ kind: "context", glyph: "language", handed: true }, addr.praxisChip)] : [];
-        // after this call: Ask takes the sheet's place, and this item goes with it
-        Qt.callLater(IslandController.openAsk, "browser", chips, question, IslandController.keyboard);
+        addr.fold();
     }
     function finish(message) {
         if (addr.finished)

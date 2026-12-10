@@ -105,11 +105,6 @@ Scope {
                 Region {
                     id: notchMask
                     item: contentLoader
-                    // the sign-in's hole: the page window under it takes the pointer there
-                    Region {
-                        item: islandRoot.islandContent?.holeItem ?? null
-                        intersection: Intersection.Subtract
-                    }
                 }
                 Region {
                     id: emptyMask
@@ -130,15 +125,13 @@ Scope {
                 // no way out (Discord, SrwR16, 2026-11-05). While one is open, a clear window covers the rest of the
                 // screen and a press on it folds the sheet. Not the desktop's click-away grab: Hyprland drops a grab as
                 // soon as the pointer rests outside it, which closed a sheet opened from a key at once, and the grab takes
-                // the keys. Not during a drag, nor the sign-in, which has its own way back (a pill) and a page in use. Ask and
-                // the address hold the keyboard, so a press outside is their only pointer way out besides Esc: it closes them
+                // the keys. Not during a drag. The address holds the keyboard, so a press outside is its only pointer way out besides Esc: it closes it
                 // as Esc does, but a wheel turn over the rest of the screen does not (a draft is not worth losing to a scroll).
                 readonly property bool clickAway: islandContent !== null && islandContent.open && !islandContent.draggingOut
                     && !islandContent.dragOver && !islandContent.textDragOver
-                    && islandContent.view !== "signin"
                 // a press or a wheel turn on a catcher folds the sheet, as Esc does; a wheel turn leaves Ask and the address
                 function away(wheel) {
-                    if (wheel && (islandContent.view === "ask" || islandContent.view === "address"))
+                    if (wheel && islandContent.view === "address")
                         return;
                     islandContent.pinnedUntilVisit = false;
                     islandContent.open = false;

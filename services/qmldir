@@ -1,5 +1,4 @@
 module qs.services
-singleton AgentSessions 1.0 AgentSessions.qml
 singleton AppKeys 1.0 AppKeys.qml
 singleton AppScope 1.0 AppScope.qml
 singleton AppSearch 1.0 AppSearch.qml
@@ -11,7 +10,6 @@ singleton BluetoothAgent 1.0 BluetoothAgent.qml
 singleton BluetoothStatus 1.0 BluetoothStatus.qml
 singleton Brightness 1.0 Brightness.qml
 singleton Camera 1.0 Camera.qml
-singleton Claude 1.0 Claude.qml
 singleton Cliphist 1.0 Cliphist.qml
 CompositorGlobalShortcut 1.0 CompositorGlobalShortcut.qml
 singleton CornerActions 1.0 CornerActions.qml

@@ -671,26 +671,6 @@ Singleton {
             })];
     }
 
-    // What you typed, asked in the notch (IslandAsk): shown where the web search is.
-    readonly property list<var> claudeEntries: {
-        if (!root.live)
-            return [];
-        if (root.query.length === 0 || root.activeSection.length > 0)
-            return [];
-        if (!Config.options.search.prefix.showDefaultActionsWithoutPrefix)
-            return [];
-        const terms = root.body;
-        if (terms.trim().length === 0)
-            return [];
-        return [resultComp.createObject(null, {
-                name: terms,
-                type: root.sectionTitles.claude,
-                verb: Translation.tr("Ask"),
-                iconName: "auto_awesome",
-                iconType: LauncherSearchResult.IconType.Material,
-                execute: () => IslandController.openAsk("palette", [], terms.trim())
-            })];
-    }
 
     /**
      * The untyped palette: the files opened last and the apps started last, newest first, each
@@ -890,10 +870,6 @@ Singleton {
             {
                 key: "command",
                 entries: root.commandFirst ? [] : root.commandEntries
-            },
-            {
-                key: "claude",
-                entries: root.claudeEntries
             },
             {
                 key: "web",

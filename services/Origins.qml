@@ -48,8 +48,6 @@ Singleton {
             return Voice.facts([o.app ? `screenshot of ${root.appName(o.app)}` : "screenshot", o.title]);
         case "phone":
             return `from ${o.device || "your phone"}`;
-        case "agent":
-            return Voice.facts([`${o.app === "codex" ? "written by codex" : "written by claude"}`, o.title]);
         case "clipboard":
             return o.app ? `copied in ${root.appName(o.app)}` : "";
         }
@@ -160,23 +158,8 @@ Singleton {
         root.hints = h;
     }
 
-    // Agent edits arrive through the hook: kind agent, the session's folder as the title.
-    function recordEdit(session, path, app) {
-        // `all`, not `sessions`: the stage exists to keep other work off camera during a demo
-        // take, and a row hidden there is still the session that wrote this file.
-        const s = AgentSessions.all.find(x => x.id === session);
-        const cwd = s?.cwd ?? "";
-        // $HOME as the session's folder says nothing ("written by claude · abdul"), so no
-        // title: the row keeps one line instead of growing a second for it
-        const title = cwd.length > 0 && cwd !== root.home ? cwd.split("/").pop() : "";
-        root.record(path, { "kind": "agent", "app": app || "claude", "session": session, "title": title });
-    }
-
     IpcHandler {
         target: "origins"
-        function edited(session: string, path: string): void {
-            root.recordEdit(session, path, "claude");
-        }
         function forget(path: string): void {
             root.forget(path);
         }
