@@ -67,7 +67,11 @@ import json, re, sys
 colors = {}
 for line in open(sys.argv[1]):
     m = re.match(r'\$(\w+):\s*(#[0-9A-Fa-f]{6,8})\s*;', line.strip())
-    if m:
+    # The *_paletteKeyColor vars are generator internals matugen's m3colors
+    # template never emitted; Appearance declares no m3*PaletteKeyColor
+    # property, and assigning one throws in MaterialThemeLoader, aborting
+    # the rest of the palette loop.
+    if m and 'palettekeycolor' not in m.group(1).lower():
         colors[m.group(1)] = m.group(2)
 with open(sys.argv[2], "w") as f:
     json.dump(colors, f, indent=2, sort_keys=True)
