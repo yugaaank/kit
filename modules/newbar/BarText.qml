@@ -9,7 +9,7 @@ import qs.modules.common.functions
 Text {
     id: root
 
-    layer.enabled: !Config.options.bar.showBackground
+    layer.enabled: !Config.options.bar.showBackground && Config.options.bar.showShadow
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: root.color.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(1, 1, 1, 0.85)

@@ -277,7 +277,7 @@ Scope {
                                         size: 18
                                         color: root.rightInkMain
                                         filled: !Config.options.bar.showBackground
-                                        layer.enabled: !Config.options.bar.showBackground
+                                        layer.enabled: !Config.options.bar.showBackground && Config.options.bar.showShadow
                                         layer.effect: MultiEffect {
                                             shadowEnabled: true
                                             shadowColor: root.rightInkMain.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(1, 1, 1, 0.85)

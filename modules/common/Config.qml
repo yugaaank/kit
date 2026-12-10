@@ -605,6 +605,7 @@ Singleton {
                 // floatStyleShadow and topLeftIcon were declared here and read nowhere.
                 property string borderless: "pills"
                 property bool showBackground: true
+                property bool showShadow: true
                 property bool verbose: true
                 property bool vertical: false
                 // The new top bar (modules/newbar) and its drawers. The older options above

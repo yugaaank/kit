@@ -52,7 +52,7 @@ Item {
         filled: !Config.options.bar.showBackground
         visible: root.symbol !== ""
         // readable straight on the wallpaper when the bar surface is off
-        layer.enabled: !Config.options.bar.showBackground
+        layer.enabled: !Config.options.bar.showBackground && Config.options.bar.showShadow
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: root.ink.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(1, 1, 1, 0.85)

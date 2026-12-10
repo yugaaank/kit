@@ -555,6 +555,7 @@ ApplicationWindow {
                 Layout.topMargin: 10
                 sourceComponent: root.categories[root.current].key === "look" ? lookPage
                     : root.categories[root.current].key === "bar" ? barPage
+                    : root.categories[root.current].key === "dock" ? dockPage
                     : root.categories[root.current].key === "desktop" ? desktopPage
                     : root.categories[root.current].key === "bluetooth" ? bluetoothPage
                     : root.categories[root.current].key === "sound" ? soundPage
@@ -1809,6 +1810,14 @@ ApplicationWindow {
                         if (!value) Config.options.bar.drawerStyle = "floating"
                     }
                 }
+                SwitchRow {
+                    visible: barShown && !Config.options.bar.showBackground
+                    glyph: "layers"
+                    label: "Shadow"
+                    description: "Shadow under the bar's text and icons while its background is hidden"
+                    checked: Config.options.bar.showShadow
+                    onToggled: value => Config.options.bar.showShadow = value
+                }
                 ChoiceRow {
                     visible: barShown
                     glyph: "dock_to_bottom"
@@ -1896,6 +1905,15 @@ ApplicationWindow {
                     onToggled: value => Config.options.bar.showControlButton = value
                 }
             }
+
+        }
+    }
+
+    // ── Dock ─────────────────────────────────────────────────────────────────
+    Component {
+        id: dockPage
+        ColumnLayout {
+            spacing: 0
 
             Group {
                 title: "Dock"
