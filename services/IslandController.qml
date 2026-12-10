@@ -442,7 +442,7 @@ Singleton {
     // ------------------------------------------------------------------ screen recording
     // Super+Shift+R opens the sheet's choice (states/IslandRecord.qml): the whole screen, an area or a window, and the
     // sound. While it records, the time stands where the clock was (IslandHeader) and a click or the key again stops
-    // it; then the sheet shows it on a card and the file waits on the shelf. scripts/videos/record.sh records and
+    // it; then the sheet shows it on a card. scripts/videos/record.sh records and
     // writes the state read here (Persistent.states.record). Approved mock: ~/dev/tacit-site/mocks/record/.
     readonly property bool recording: Persistent.states.record.enable
     property real recordNow: Date.now()
@@ -491,7 +491,7 @@ Singleton {
     property string recordWhat: ""
     property string recordScreen: ""
     // from the choice until it records: the sheet does not open under the pointer left on the notch (IslandContent),
-    // or the whole screen's recording starts with the shelf in it
+    // or the whole screen's recording starts with the notch in it
     property bool recordArming: false
     function chooseRecord(what, screenName) {
         Persistent.states.record.last = what;

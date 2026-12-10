@@ -30,17 +30,16 @@ Item {
     // default true); leaving closes after 100ms (ContentView.swift handleHover). While open,
     // peeks do not touch the header (their sneak peek is suppressed when open).
     property bool open: false
-    // No tabs: the notch decides. A drag over it, or files already parked, and the sheet IS the
-    // shelf; empty the shelf and the next open is the player. The choice is made when the sheet
-    // opens and stays until it closes, so clearing the shelf or a drag leaving never swaps the
-    // content under the pointer.
+    // No tabs: the notch decides. A drag over it opens the sheet on the home view; the choice
+    // is made when the sheet opens and stays until it closes, so a drag leaving never swaps
+    // the content under the pointer.
     property bool dragOver: false
     property bool droppedThisDrag: false
     property string view: "home"
     // the recording's sheet (states/IslandRecord.qml): "choose" from Super+Shift+R, "saved" when one has just ended
     property string recordMode: "choose"
     property bool recordActed: false
-    // A tile being dragged OUT of the shelf keeps the sheet open until the drag ends, and a
+    // A row being dragged OUT keeps the sheet open until the drag ends, and a
     // sheet opened for a drop on the desktop stays until the pointer has visited it.
     property bool rowDragging: false  // a recents row being dragged out
     // the key last pressed to open this sheet (IslandController.openRequested: "space", "media"): pressed again, it
@@ -227,8 +226,8 @@ Item {
         const m = Math.max(0, Math.round((root.now - since) / 60000));
         return m < 1 ? "now" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
     }
-    // The shelf keeps its 150 whole: the session and arrival rows under it (the loader
-    // reserves openRowsHeight) add to the sheet, they do not cut into the tiles.
+    // The media sheet keeps its 150 whole: the arrival rows under it (the loader
+    // reserves openRowsHeight) add to the sheet, they do not cut into it.
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
@@ -269,8 +268,6 @@ Item {
     Component.onCompleted: {
         const c = Qt.createComponent(Qt.resolvedUrl("states/IslandSheet.qml"), Component.Asynchronous);
         root.warmStates.push(c);
-        // The shelf is the heaviest of the three and the one a drag always loads.
-        root.warmStates.push(Qt.createComponent(Qt.resolvedUrl("states/IslandShelf.qml"), Component.Asynchronous));
         const d = Qt.createComponent(Qt.resolvedUrl("states/IslandAddress.qml"), Component.Asynchronous);
         d.statusChanged.connect(() => { if (d.status === Component.Error) console.warn("[Island] Address:", d.errorString()); });
         root.warmStates.push(d);
@@ -395,7 +392,7 @@ Item {
     function openSheet() {
         if (!root.open) {
             root.view = "home";
-            IslandController.snapshotRows(!root.dragOver, root.view === "shelf");
+            IslandController.snapshotRows(!root.dragOver);
         }
         root.open = true;
     }
@@ -407,8 +404,8 @@ Item {
         onTriggered: root.fold()
     }
 
-    // Ask, the address and the recording's choice are held open for what is typed or chosen in them
-    // (fold() keeps them too): a drag over the notch must not swap them for the shelf.
+    // The address and the recording's choice are held open for what is typed or chosen in them
+    // (fold() keeps them too): a drag over the notch must not swap them.
     readonly property bool sheetHeld: root.open && (root.view === "address"
         || (root.view === "record" && root.recordMode === "choose"))
 
@@ -433,7 +430,7 @@ Item {
             if (!root.keyScreen)
                 return;
             // Super+Space or Super+M again: the sheet that key opened goes (the address has its own key)
-            if (key && root.open && root.keySheet === key && (root.view === "home" || root.view === "shelf")) {
+            if (key && root.open && root.keySheet === key && root.view === "home") {
                 pinTimer.stop();
                 root.pinnedUntilVisit = false;
                 root.open = false;
