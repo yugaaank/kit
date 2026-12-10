@@ -214,6 +214,11 @@ hypr_lua() {
     else
         ensure_line "$custom/execs.lua" "hl.exec_cmd(\"$PREFIX/run.sh -d\")"
     fi
+    # skwd-walld is a user service started under the first compositor that
+    # logged in; restart it per session so its wallpaper process inherits
+    # THIS session's WAYLAND_DISPLAY (a stale one never maps on eswm)
+    ensure_line "$custom/execs.lua" \
+        'hl.exec_cmd("systemctl --user restart skwd-walld.service")'
 
     ensure_line "$custom/keybinds.lua" \
         'hl.bind("SUPER + Comma", hl.dsp.exec_cmd("skwd-wall-v2"), { description = "Wallpaper: Skwd-wall picker" })'
@@ -261,6 +266,10 @@ eswm() {
         run mkdir -p "$(dirname "$conf")"
         [[ $DRY_RUN -eq 1 ]] || printf -- '-- eswm config (created by kit install.sh)\n' > "$conf"
     fi
+    # restart skwd-walld so its wallpaper process binds to this session's
+    # display (the user service otherwise keeps the first login's env
+    # across Hyprland <-> eswm session switches and never maps here)
+    ensure_line "$conf" 'es.dsp.exec_cmd("systemctl --user restart skwd-walld.service")'
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -q 'kit/run\.sh\|/run\.sh' "$conf" 2>/dev/null; then
