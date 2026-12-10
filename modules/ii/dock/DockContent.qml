@@ -23,17 +23,20 @@ Item {
     readonly property bool fullscreenHere: WM.fullscreenOnMonitor(screen?.name ?? "")
     readonly property string hideMode: Config.options.dock.hideMode
     readonly property int activeWsId: WM.activeWorkspaceForMonitor(screen?.name ?? "")?.id ?? -1
-    readonly property bool maximizedHere: root.fullscreenHere
-        || WM.windowList.some(w => w.mode === "maximized" && w.workspaceId === root.activeWsId)
+    // Smart hide keys off the window in front, not any maximized window on the
+    // workspace: a maximized window behind a floating focused one must not keep
+    // the dock hidden after the window you were using closes.
+    readonly property bool focusedMaximizedHere: root.fullscreenHere
+        || WM.windowList.some(w => w.focused && w.mode === "maximized" && w.workspaceId === root.activeWsId)
 
     // Hide modes: always (docked, pushes windows up via exclusiveZone), hover (reveal on
-    // hover/pin/empty desktop), smart (visible unless a maximized or fullscreen window
-    // is on this workspace; hover still reveals it then).
+    // hover/pin/empty desktop), smart (visible unless the focused window here is
+    // maximized or fullscreen; hover still reveals it then).
     readonly property bool reveal: {
         if (root.hideMode === "always")
             return true;
         if (root.hideMode === "smart")
-            return (Config.options.dock.hoverToReveal && hitbox.containsMouse) || !root.maximizedHere;
+            return (Config.options.dock.hoverToReveal && hitbox.containsMouse) || !root.focusedMaximizedHere;
         if (root.fullscreenHere)
             return Config.options.dock.hoverToReveal && hitbox.containsMouse;
         return root.pinned || !root.hasWindows
