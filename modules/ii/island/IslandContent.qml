@@ -752,7 +752,8 @@ Item {
                 visible: root.view === "home"
                 anchors.top: parent.top
                 anchors.horizontalCenter: parent.horizontalCenter
-                expandable: true
+                // Always extended: the full month, no week strip to unfold.
+                expandable: false
             }
 
             Loader {
