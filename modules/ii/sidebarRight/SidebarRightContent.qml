@@ -780,6 +780,10 @@ Item {
                 // Recent copies from Cliphist, newest first: click copies again and
                 // closes the panel, × deletes the entry, the header button wipes all.
                 ColumnLayout {
+                    id: clipSection
+                    property string clipQuery: ""
+                    readonly property var shownEntries: clipQuery.trim() === ""
+                        ? Cliphist.entries.slice(0, 6) : Cliphist.fuzzyQuery(clipQuery).slice(0, 6)
                     Layout.fillWidth: true
                     spacing: Kit.tokens.space.xs
 
@@ -797,8 +801,31 @@ Item {
                             font.weight: Font.Medium
                             color: Tacit.inkMain
                         }
-                        Item {
+                        Rectangle {
                             Layout.fillWidth: true
+                            Layout.preferredHeight: 30
+                            radius: Tacit.radius.panel
+                            color: Appearance.colors.colLayer1
+
+                            TextInput {
+                                id: clipSearch
+                                anchors.fill: parent
+                                leftPadding: 10
+                                rightPadding: 10
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Tacit.inkMain
+                                font.pixelSize: Tacit.size.meta
+                                onTextChanged: clipSection.clipQuery = text
+                            }
+                            StyledText {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: clipSearch.text === ""
+                                text: Translation.tr("Search clipboard…")
+                                font.pixelSize: Tacit.size.meta
+                                color: Tacit.inkMeta
+                            }
                         }
                         IconButton {
                             symbol: "delete_sweep"
@@ -809,14 +836,14 @@ Item {
                     }
 
                     StyledText {
-                        visible: Cliphist.entries.length === 0
-                        text: Translation.tr("Nothing copied yet")
+                        visible: clipSection.shownEntries.length === 0
+                        text: clipSection.clipQuery.trim() === "" ? Translation.tr("Nothing copied yet") : Translation.tr("Nothing matches")
                         font.pixelSize: Tacit.size.meta
                         color: Tacit.inkMeta
                     }
 
                     Repeater {
-                        model: Cliphist.entries.slice(0, 6)
+                        model: clipSection.shownEntries
 
                         delegate: RowLayout {
                             id: clipRow
@@ -880,7 +907,7 @@ Item {
                     }
 
                     StyledText {
-                        visible: Cliphist.entries.length > 6
+                        visible: clipSection.clipQuery.trim() === "" && Cliphist.entries.length > 6
                         text: Translation.tr("%1 earlier copies — open the launcher to search them all").arg(Cliphist.entries.length - 6)
                         font.pixelSize: Tacit.size.meta
                         color: Tacit.inkMeta
