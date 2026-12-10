@@ -1468,7 +1468,7 @@ Singleton {
     // that height less the 34px header, and the sheet's body sits above the
     // rows - 150 for the player or the shelf's tiles, 12 when the rows ARE the sheet.
     function rowsRoom(shelf) {
-        return 406 - ((shelf || root.mediaPresent) ? 150 : 12) - (root.focusHeld ? 36 : 0);
+        return 406 - ((shelf || root.mediaPresent) ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
     // shelf does not - you were not looking at the rows.

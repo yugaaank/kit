@@ -232,7 +232,7 @@ Item {
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
-    implicitHeight: 34 + (root.open ? (root.view === "shelf" ? 150 + IslandController.openRowsHeight + (root.timerRunning ? 36 : 0) : root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.openGeometry.h) : 0)
+    implicitHeight: 34 + (root.open ? (root.view === "shelf" ? 150 + IslandController.openRowsHeight + (root.timerRunning ? 36 : 0) : root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -674,7 +674,7 @@ Item {
                 if (rest.length > 0)
                     DropShelf.addItems(rest);
             } else if (drop.hasText && (drop.text + "").trim().length > 0) {
-                Recents.handText(drop.text);
+                Quickshell.clipboardText = (drop.text + "").trim();
                 root.pinnedUntilVisit = false;
                 root.open = false;
             } else {
@@ -957,20 +957,16 @@ Item {
                                     font.pixelSize: 14
                                     color: IslandController.subtextColor
                                 }
-                                // the one side action: a command goes to a terminal prompt,
-                                // everything else can be handed to Claude
+                                // the one side action: a command goes to a terminal prompt
                                 IslandControlButton {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    visible: recentRow.item.kind === "command" || Recents.canHand(recentRow.item)
+                                    visible: recentRow.item.kind === "command"
                                     implicitWidth: 26
                                     implicitHeight: 26
-                                    glyph: recentRow.item.kind === "command" ? "play_arrow" : "smart_toy"
+                                    glyph: "play_arrow"
                                     iconSize: 16
                                     onActivated: {
-                                        if (recentRow.item.kind === "command")
-                                            Recents.run(recentRow.item);
-                                        else
-                                            Recents.hand(recentRow.item);
+                                        Recents.run(recentRow.item);
                                         root.pinnedUntilVisit = false;
                                         root.open = false;
                                     }
@@ -979,7 +975,7 @@ Item {
                             MouseArea {
                                 id: recentArea
                                 anchors.fill: parent
-                                anchors.rightMargin: recentRow.item.kind === "command" || Recents.canHand(recentRow.item) ? 34 : 0
+                                anchors.rightMargin: recentRow.item.kind === "command" ? 34 : 0
                                 hoverEnabled: true
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
