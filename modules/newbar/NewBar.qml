@@ -250,10 +250,11 @@ Scope {
                                         text: Battery.iconName()
                                         size: 18
                                         color: root.rightInkMain
+                                        filled: !Config.options.bar.showBackground
                                         layer.enabled: !Config.options.bar.showBackground
                                         layer.effect: MultiEffect {
                                             shadowEnabled: true
-                                            shadowColor: Qt.rgba(0, 0, 0, 0.8)
+                                            shadowColor: root.rightInkMain.hslLightness > 0.5 ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(1, 1, 1, 0.85)
                                             shadowBlur: 0.75
                                             shadowHorizontalOffset: 0
                                             shadowVerticalOffset: 2
