@@ -44,10 +44,12 @@ Item {
     // emphasized curve; while it moves the surplus rows are clipped, so the same
     // motion reads as unfolding, not as a jump.
     clip: expandable
+    // Unfolds with the notch's own extension motion (DefaultSpatial: the sheet's
+    // height/spring curve), so expanding from the notch reads as the notch growing.
     Behavior on implicitHeight {
         enabled: calendar.expandable
         Anim {
-            type: Anim.Emphasized
+            type: Anim.DefaultSpatial
         }
     }
 
