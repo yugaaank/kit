@@ -364,6 +364,8 @@ Item {
                     root.pinnedUntilVisit = false;
                     pinTimer.stop();
                 }
+                if (root.open && root.view === "home")
+                    calWidget.expanded = true;
                 // boring.notch: hovering a sneak peek does not open the notch. Nor does hovering a recording: the
                 // resting notch is its Stop.
                 if (Config.options.island.hoverExpand && !root.peekShowing && !IslandController.recording)
@@ -380,7 +382,14 @@ Item {
         interval: 300
         repeat: false
         // a window held by its band on the way to the notch must not meet the sheet opening over it
-        onTriggered: if (!IslandController.recording && !IslandController.recordArming && WindowBand.dragAddress === "") root.openSheet()
+        onTriggered: {
+            if (!IslandController.recording && !IslandController.recordArming && WindowBand.dragAddress === "") {
+                root.openSheet();
+                // Hover-opened: show the whole month, not the week strip.
+                if (root.view === "home")
+                    calWidget.expanded = true;
+            }
+        }
     }
 
     function openSheet() {
@@ -463,6 +472,9 @@ Item {
                 return;
             }
             root.openSheet();
+            // Key-opened: back to the week strip (hover unfolds the month).
+            if (root.view === "home")
+                calWidget.expanded = false;
             if (key && root.open)
                 root.keySheet = key;
             root.pinnedUntilVisit = true;
