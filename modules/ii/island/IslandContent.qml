@@ -187,7 +187,7 @@ Item {
         ? (root.sheetSettled ? Appearance.animationCurves.standard : Appearance.animationCurves.expressiveDefaultSpatial)
         : (root.peekShowing ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
 
-    implicitWidth: root.open ? (root.view === "address" ? 680 : root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.openGeometry.w) : root.headerGeometry.w
+    implicitWidth: root.open ? (root.view === "address" ? 680 : root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.view === "home" ? calWidget.width + 40 : root.openGeometry.w) : root.headerGeometry.w
     onViewChanged: { root.addressFollow(); }
     // The browser's address (states/IslandAddress.qml): its height is its item's; it stays opaque
     // (IslandController.addressOut) until the shape has folded back.
