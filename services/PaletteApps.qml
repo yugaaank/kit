@@ -57,12 +57,15 @@ Singleton {
                 iconName: "code",
                 iconType: LauncherSearchResult.IconType.Material,
                 keywords: [path],
-                execute: () => Quickshell.execDetached([`${Directories.tacitBin}/code-open`, path]),
+                // Standalone: no Graphis/Pinax to hand the folder to (the
+                // code-open helper and Files panel went with the strip);
+                // the system file manager opens it instead.
+                execute: () => Quickshell.execDetached(["xdg-open", path]),
                 actions: [resultComp.createObject(null, {
                         name: Translation.tr("Show in Files"),
                         iconName: "folder_open",
                         iconType: LauncherSearchResult.IconType.Material,
-                        execute: () => Files.open(path, "")
+                        execute: () => Quickshell.execDetached(["xdg-open", path])
                     })]
             });
         });
