@@ -1108,8 +1108,8 @@ Singleton {
 
     // ------------------------------------------------------------------ downloads
     // boring.notch DownloadWatcher: a finished browser download is a live activity. Here a new
-    // file in ~/Downloads is a 3s peek and is parked on the shelf, so it can be dragged straight
-    // out of the notch. No inotify-tools on this machine: one bash loop, one `find` every two seconds
+    // file in ~/Downloads is a 3s peek; a click on it opens it. No inotify-tools on this
+    // machine: one bash loop, one `find` every two seconds
     // (the wait is the builtin `read -t`, the time stamp is printf's, so nothing else is started).
     // Partial files (.part, .crdownload, .tmp, dotfiles) are skipped; browsers rename them into place, which is the moment the final name shows up
     // (a rename keeps the file's mtime but changes its ctime, hence -newerct).
@@ -1159,7 +1159,6 @@ Singleton {
         root.request("download", {
             "icon": isShot ? "screenshot_monitor" : "download_done",
             "text": isShot ? "Screenshot" : name,
-            "value": "on the shelf",
             "path": path   // a click on the peek opens it
         }, 55);
     }
@@ -1454,9 +1453,9 @@ Singleton {
     // What openRowsHeight is allowed to reach. These sheets keep to 440 of the notch window
     // (Island.qml), so rows past this are simply not drawn and cannot be scrolled to: 406 is
     // that height less the 34px header, and the sheet's body sits above the
-    // rows - 150 for the player or the shelf's tiles, 12 when the rows ARE the sheet.
+    // rows - 150 for the player, 12 when the rows ARE the sheet.
     function rowsRoom() {
-        return 406 - ((shelf || root.mediaPresent) ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
+        return 406 - (root.mediaPresent ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
     // sheet does not - you were not looking at the rows.
