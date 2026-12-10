@@ -637,7 +637,7 @@ ApplicationWindow {
     function setIdleTime(kind, secs) {
         // a fresh install has only the packaged file: the edited copy becomes the user's own, which hypridle reads first
         const own = idleFile.text() !== "";
-        const lines = (own ? idleFile.text() : idlePackaged.text()).split("\n");
+        const lines = idleFile.text().split("\n");
         let inBlock = false, at = -1, run = "", start = -1;
         for (let i = 0; i < lines.length; i++) {
             const l = lines[i].replace(/^#off /, "");
@@ -688,16 +688,6 @@ ApplicationWindow {
             if (kind && !isNaN(secs) && !(kind in t)) t[kind] = parts[i] !== undefined ? 0 : secs;
         }
         return t;
-    }
-    // XDG_CONFIG_DIRS holds the packaged hypridle.conf; ~/.config/hypr has one only once the times were changed
-    FileView {
-        id: idlePackaged
-        path: "/usr/share/tacit/xdg/hypr/hypridle.conf"
-        printErrors: false
-        onLoaded: {
-            if (idleFile.text() === "")
-                root.idleTimes = root.parseIdle(idlePackaged.text());
-        }
     }
     // the user's copy was just created: read it, so the next change edits it and not the packaged one again
     Timer {
