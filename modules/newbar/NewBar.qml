@@ -83,6 +83,31 @@ Scope {
                     color: Appearance.colors.colBarVeil
                 }
 
+                // No-background readability: a soft gradient behind each zone, dark where
+                // the wallpaper there is dark (light ink), light where it is light (dark
+                // ink) — enough edge for glyphs without bringing the surface back.
+                Repeater {
+                    model: ["left", "center", "right"]
+
+                    delegate: Rectangle {
+                        id: zoneScrim
+                        required property string modelData
+                        required property int index
+                        visible: !Config.options.bar.showBackground
+                        x: parent.width * index / 3
+                        width: parent.width / 3
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+
+                        readonly property color scrim: BarContrast.isLight(modelData) ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(0, 0, 0, 0.5)
+
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: zoneScrim.scrim }
+                            GradientStop { position: 0.75; color: "transparent" }
+                        }
+                    }
+                }
+
                 // Three equal zones. Each takes a third of the width, so the centre stays the
                 // centre of the screen whatever the outer zones carry.
                 RowLayout {
