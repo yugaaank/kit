@@ -40,8 +40,9 @@ Scope {
     // input, until SearchWidget says it is in (its `closed`), and the query is cleared only then,
     // so the results ride down with it instead of vanishing first.
     property bool paletteAlive: false
-    // The dock: up while the bottom edge is touched (dockEdge below), the palette's shape without
-    // its field; dockAlive keeps the window up while it slides back into the edge.
+    // The dock mode of this palette (kept for the search dock IPC): the palette's shape without
+    // its field; dockAlive keeps the window up while it slides back into the edge. The
+    // always-present floating dock is modules/ii/dock, which owns the bottom edge now.
     property bool dockShown: false
     property bool dockAlive: false
     // Super raises the dock holding the keyboard (dockByKeys); the first letter typed turns it into
