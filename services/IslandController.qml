@@ -1137,11 +1137,15 @@ Singleton {
         Origins.recordArrival(path, isShot);   // which page / window / phone it came from, now
         Recents.addFile(path, isShot);
         Journal.log(isShot ? "file.screenshot" : "file.download", { "path": path });
-        root.request("download", {
-            "icon": isShot ? "screenshot_monitor" : "download_done",
-            "text": isShot ? "Screenshot" : name,
-            "path": path   // a click on the peek opens it
-        }, 55);
+        // Screenshots are recorded above (Recents/Journal, for Files' arrival
+        // checks) but surface nowhere in the notch: no peek, no sheet row.
+        // The person just took it; showing it back at them is noise, not news.
+        if (!isShot)
+            root.request("download", {
+                "icon": "download_done",
+                "text": name,
+                "path": path   // a click on the peek opens it
+            }, 55);
     }
 
     // ------------------------------------------------------------------ vpn
@@ -1445,7 +1449,10 @@ Singleton {
         const room = root.rowsRoom();
         let used = 8;   // the row list's own bottom padding
         let recents = [];
-        for (const r of Recents.ranked().slice(0, cap)) {
+        // Screenshots never row in the sheet (see onDownloaded): the stream
+        // worth surfacing is downloads and copies, not their own snaps.
+        const ranked = Recents.ranked().filter(r => r.kind !== "screenshot");
+        for (const r of ranked.slice(0, cap)) {
             const cost = 34;
             if (used + cost > room)
                 break;
