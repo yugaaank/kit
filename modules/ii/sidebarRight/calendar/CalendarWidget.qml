@@ -23,6 +23,12 @@ Item {
         return new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
     property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift, today)
+    // Weeks the viewed month actually spans (4-6): no trailing next-month row.
+    readonly property int neededRows: {
+        const first = (new Date(viewingDate.getFullYear(), viewingDate.getMonth(), 1).getDay() + 6) % 7;
+        const days = CalendarLayout.getMonthDays(viewingDate.getMonth() + 1, viewingDate.getFullYear());
+        return Math.ceil((first + days) / 7);
+    }
     property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
     // The row of the grid that carries today: the week strip is that one row.
     readonly property int todayRow: {
@@ -146,7 +152,7 @@ Item {
         // another month keeps the ordinary ink — the week, not the month, is the unit.
         Repeater {
             id: calendarRows
-            model: expanded || !expandable ? 6 : 1
+            model: expanded || !expandable ? calendar.neededRows : 1
             delegate: RowLayout {
                 readonly property int row: expanded || !expandable ? modelData : calendar.todayRow
                 Layout.alignment: Qt.AlignHCenter
