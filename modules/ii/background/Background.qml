@@ -84,13 +84,10 @@ Variants {
             left: true
             right: true
         }
-        color: {
-            // The wallpaper is skwd-wall's surface above this one's ground.
-            return Appearance.m3colors.m3background;
-        }
-        Behavior on color {
-            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-        }
+        // Transparent: skwd-wall draws the wallpaper on its own Background-layer
+        // surface, and same-layer stacking is creation order, so any opaque
+        // ground here would paint over it whenever Kit starts later.
+        color: "transparent"
 
         Connections {
             target: mediaLoader
