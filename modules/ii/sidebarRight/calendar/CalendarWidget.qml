@@ -7,8 +7,6 @@ import QtQuick.Layouts
 
 Item {
     id: calendar
-    // Layout.topMargin: 10
-    anchors.topMargin: 10
     property int monthShift: 0
     // The week strip: an optional one-row calendar (the current week alone) with an
     // expand button in the header that unfolds the full month. Off by default, so the
@@ -38,8 +36,13 @@ Item {
                     return r;
         return 0;
     }
-    width: calendarColumn.width
-    implicitHeight: calendarColumn.height + 10 * 2
+    // Day-rail geometry: header, hairline and grid share one width (the rail),
+    // so the block aligns edge-to-edge instead of floating as a fixed-size blob.
+    // The notch's home width is this width plus its own padding.
+    readonly property int cellW: 44
+    readonly property int cellH: 38
+    implicitWidth: cellW * 7
+    implicitHeight: calendarColumn.implicitHeight + Tacit.space.m * 2
     // The fold: the week strip unfolds to the month and folds back with the
     // emphasized curve; while it moves the surplus rows are clipped, so the same
     // motion reads as unfolding, not as a jump.
@@ -68,102 +71,157 @@ Item {
         id: calendarColumn
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: 10
-        spacing: 5
+        anchors.topMargin: Tacit.space.m
+        width: calendar.implicitWidth
+        spacing: Tacit.space.s
 
-        // Calendar header
+        // Header: the month as plain ink text (no pill), ghost icon buttons
+        // at the right. Clicking the month jumps back to the current month;
+        // the dot and the secondary ink mark a shifted month.
         RowLayout {
             Layout.fillWidth: true
-            spacing: 5
-            CalendarHeaderButton {
-                clip: true
-                buttonText: `${monthShift != 0 ? "• " : ""}${viewingDate.toLocaleDateString(Qt.locale(), "MMMM yyyy")}`
-                tooltipText: (monthShift === 0) ? "" : Translation.tr("Jump to current month")
-                downAction: () => {
-                    monthShift = 0;
+            spacing: Tacit.space.xs
+
+            RippleButton {
+                id: monthButton
+                implicitHeight: 30
+                implicitWidth: monthLabel.implicitWidth + Tacit.space.s * 2
+                buttonRadius: implicitHeight / 2
+                colBackgroundHover: Tacit.raisedHot
+                colRipple: Tacit.raisedHot
+                downAction: () => calendar.monthShift = 0
+
+                contentItem: StyledText {
+                    id: monthLabel
+                    text: `${calendar.monthShift != 0 ? "• " : ""}${calendar.viewingDate.toLocaleDateString(Qt.locale(), "MMMM yyyy")}`
+                    font.pixelSize: Tacit.size.row
+                    font.weight: Font.Medium
+                    color: calendar.monthShift != 0 ? Tacit.inkSec : Tacit.inkMain
+                }
+
+                StyledToolTip {
+                    text: calendar.monthShift === 0 ? "" : Translation.tr("Jump to current month")
+                    extraVisibleCondition: calendar.monthShift !== 0
                 }
             }
             Item {
                 Layout.fillWidth: true
-                Layout.fillHeight: false
             }
-            CalendarHeaderButton {
-                visible: expanded || !expandable
-                forceCircle: true
-                downAction: () => {
-                    monthShift--;
-                }
+            RippleButton {
+                visible: calendar.expanded || !calendar.expandable
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: 15
+                colBackgroundHover: Tacit.raisedHot
+                colRipple: Tacit.raisedHot
+                downAction: () => calendar.monthShift--
                 contentItem: MaterialSymbol {
                     text: "chevron_left"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Tacit.inkSec
                 }
             }
-            CalendarHeaderButton {
-                visible: expanded || !expandable
-                forceCircle: true
-                downAction: () => {
-                    monthShift++;
-                }
+            RippleButton {
+                visible: calendar.expanded || !calendar.expandable
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: 15
+                colBackgroundHover: Tacit.raisedHot
+                colRipple: Tacit.raisedHot
+                downAction: () => calendar.monthShift++
                 contentItem: MaterialSymbol {
                     text: "chevron_right"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Tacit.inkSec
                 }
             }
             // The week strip's toggle: fold the month out, fold it back in.
-            CalendarHeaderButton {
-                visible: expandable
-                forceCircle: true
+            RippleButton {
+                visible: calendar.expandable
+                implicitWidth: 30
+                implicitHeight: 30
+                buttonRadius: 15
+                colBackgroundHover: Tacit.raisedHot
+                colRipple: Tacit.raisedHot
                 downAction: () => {
-                    monthShift = 0;
-                    expanded = !expanded;
+                    calendar.monthShift = 0;
+                    calendar.expanded = !calendar.expanded;
                 }
                 contentItem: MaterialSymbol {
-                    text: expanded ? "expand_less" : "expand_more"
+                    text: calendar.expanded ? "expand_less" : "expand_more"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
-                    color: Appearance.colors.colOnLayer1
+                    color: Tacit.inkSec
                 }
             }
         }
 
-        // Week days row
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: Tacit.hairline
+        }
+
+        // Weekday labels, one over each rail column.
         RowLayout {
-            id: weekDaysRow
-            Layout.alignment: Qt.AlignHCenter
-            Layout.fillHeight: false
-            spacing: 5
+            Layout.fillWidth: true
+            spacing: 0
             Repeater {
                 model: CalendarLayout.weekDays
-                delegate: CalendarDayButton {
-                    day: Translation.tr(modelData.day)
-                    isToday: modelData.today
-                    bold: true
-                    enabled: false
+                delegate: Item {
+                    Layout.fillWidth: true
+                    implicitHeight: 18
+
+                    StyledText {
+                        anchors.fill: parent
+                        text: Translation.tr(modelData.day).toUpperCase()
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Tacit.size.meta
+                        font.weight: Font.Medium
+                        color: Tacit.inkMeta
+                    }
                 }
             }
         }
 
-        // Real week rows: the whole month, or the strip's one row (the week carrying
-        // today). In the strip the week is the user's place, so a day that falls in
-        // another month keeps the ordinary ink — the week, not the month, is the unit.
+        // Day rows: the whole month, or the strip's one row (the week carrying
+        // today). Today is an ink capsule (paper ink on paper), not a borrowed
+        // accent block; weekends step down to inkSec, and in the full month the
+        // neighbouring months' days fade to inkFaint. In the strip they keep the
+        // ordinary ink — the week, not the month, is the unit there.
         Repeater {
             id: calendarRows
-            model: expanded || !expandable ? calendar.neededRows : 1
+            model: calendar.expanded || !calendar.expandable ? calendar.neededRows : 1
             delegate: RowLayout {
-                readonly property int row: expanded || !expandable ? modelData : calendar.todayRow
-                Layout.alignment: Qt.AlignHCenter
-                Layout.fillHeight: false
-                spacing: 5
+                readonly property int row: calendar.expanded || !calendar.expandable ? modelData : calendar.todayRow
+                Layout.fillWidth: true
+                spacing: 0
                 Repeater {
                     model: Array(7).fill(row)
-                    delegate: CalendarDayButton {
-                        day: calendarLayout[modelData][index].day
-                        isToday: expanded || !expandable ? calendarLayout[modelData][index].today
-                            : (calendarLayout[modelData][index].today === 1 ? 1 : 0)
+                    delegate: Item {
+                        readonly property var cell: calendar.calendarLayout[modelData][index]
+                        Layout.fillWidth: true
+                        implicitHeight: calendar.cellH
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            radius: 17
+                            visible: cell.today === 1
+                            color: Tacit.paper
+                        }
+                        StyledText {
+                            anchors.centerIn: parent
+                            text: cell.day
+                            font.pixelSize: Tacit.size.row
+                            font.weight: cell.today === 1 ? Font.DemiBold : Font.Normal
+                            color: cell.today === 1 ? Tacit.paperInk
+                                : cell.today === -1 && (calendar.expanded || !calendar.expandable) ? Tacit.inkFaint
+                                : index >= 5 ? Tacit.inkSec : Tacit.inkMain
+                        }
                     }
                 }
             }
