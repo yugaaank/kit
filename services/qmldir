@@ -1,6 +1,7 @@
 module qs.services
 singleton AgentSessions 1.0 AgentSessions.qml
 singleton AppKeys 1.0 AppKeys.qml
+singleton AppScope 1.0 AppScope.qml
 singleton AppSearch 1.0 AppSearch.qml
 singleton Attention 1.0 Attention.qml
 singleton Audio 1.0 Audio.qml
