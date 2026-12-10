@@ -122,7 +122,7 @@ Item {
                     expanded = !expanded;
                 }
                 contentItem: MaterialSymbol {
-                    text: expanded ? "expand_more" : "expand_less"
+                    text: expanded ? "expand_less" : "expand_more"
                     iconSize: Appearance.font.pixelSize.larger
                     horizontalAlignment: Text.AlignHCenter
                     color: Appearance.colors.colOnLayer1
