@@ -844,6 +844,7 @@ Singleton {
                 property real height: 60
                 property real hoverRegionHeight: 10
                 property bool pinnedOnStartup: false
+                property string hideMode: "hover" // always: docked, pushes windows up | hover: reveal on hover | smart: hidden only while a maximized window is on this workspace
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
                 // Pinned in the dock by default: the terminal, the browser, Settings. Apps not
                 // installed show their initial instead of a broken icon.
