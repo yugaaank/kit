@@ -60,7 +60,6 @@ Singleton {
             windows: PaletteWindows.sectionTitle,
             apps: Translation.tr("Applications"),
             projects: PaletteApps.projectsTitle,
-            sessions: PaletteApps.sessionsTitle,
             places: PaletteApps.placesTitle,
             files: Translation.tr("Files"),
             system: Translation.tr("System"),
@@ -387,12 +386,6 @@ Singleton {
         if (!root.wants("projects"))
             return [];
         return PaletteApps.projectQuery(root.body, root.sectionLimit);
-    }
-
-    readonly property list<var> sessionEntries: {
-        if (!root.wants("sessions"))
-            return [];
-        return PaletteApps.sessionQuery(root.body, root.sectionLimit);
     }
 
     readonly property list<var> placeEntries: {
@@ -817,10 +810,6 @@ Singleton {
             {
                 key: "projects",
                 entries: root.projectEntries
-            },
-            {
-                key: "sessions",
-                entries: root.sessionEntries
             },
             {
                 key: "places",

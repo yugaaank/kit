@@ -22,7 +22,6 @@ Singleton {
     id: root
 
     readonly property string projectsTitle: Translation.tr("Projects")
-    readonly property string sessionsTitle: Translation.tr("Sessions")
     readonly property string placesTitle: Translation.tr("Places")
 
     readonly property string home: FileUtils.trimFileProtocol(Directories.home)
@@ -71,34 +70,6 @@ Singleton {
         });
     }
 
-    // Live sessions, as the notch knows them. Enter goes to the terminal the session runs in, or
-    // hands it to Praxis when it has no window of its own (AgentSessions.focus).
-    function sessionQuery(search: string, limit: int): var {
-        const needle = (search ?? "").trim().toLowerCase();
-        return AgentSessions.sessions.map(session => ({
-            session: session,
-            label: AgentSessions.label(session)
-        })).filter(row => needle.length === 0
-            || row.label.toLowerCase().includes(needle)
-            || ((row.session.cwd ?? "") + "").toLowerCase().includes(needle)).slice(0, limit).map(row => {
-            const session = row.session;
-            return resultComp.createObject(null, {
-                name: row.label,
-                comment: Voice.facts([session.state ?? "", root.short((session.cwd ?? "") + "")]),
-                type: root.sessionsTitle,
-                verb: Translation.tr("Go"),
-                iconName: "smart_toy",
-                iconType: LauncherSearchResult.IconType.Material,
-                execute: () => AgentSessions.focus(session),
-                actions: [resultComp.createObject(null, {
-                        name: Translation.tr("Open in Praxis"),
-                        iconName: "smart_toy",
-                        iconType: LauncherSearchResult.IconType.Material,
-                        execute: () => Claude.openSession(session.id)
-                    })]
-            });
-        });
-    }
 
     // Files' own rail: the standard places, then the folders pinned to it (a pinned place once),
     // each under the name you gave it (Files.placeName).
