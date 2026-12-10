@@ -10,6 +10,7 @@ import qs.modules.ii.lock
 import qs.modules.ii.mediaControls
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.onScreenKeyboard
+import qs.modules.ii.dock
 import qs.modules.ii.overview
 import qs.modules.ii.polkit
 import qs.modules.ii.settings
@@ -130,6 +131,7 @@ Scope {
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }
     PanelLoader { component: Overview {} }
+    PanelLoader { extraCondition: Config.options.dock.enable; component: Dock {} }
     PanelLoader { component: Polkit {} }
     // Pairing questions from BlueZ, in the polkit window's shape. Needs quiet-btagent running;
     // with no agent, the sheet simply never appears and BlueZ refuses the pairing itself.

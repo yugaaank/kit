@@ -835,19 +835,19 @@ Singleton {
             }
 
             property JsonObject dock: JsonObject {
-                property bool enable: false
+                property bool enable: true
                 property bool showBackground: true
                 property bool showPinButton: true
                 property bool showAppsButton: true
                 property bool showMedia: true
                 property bool monochromeIcons: true
                 property real height: 60
-                property real hoverRegionHeight: 2
+                property real hoverRegionHeight: 10
                 property bool pinnedOnStartup: false
                 property bool hoverToReveal: true // When false, only reveals on empty workspace
-                // Tacit's own apps, all shipped by its packages, in the owner's order (2026-10-16): Praxis, Files,
-                // the terminal, Thyris, Graphis, Settings. A default naming apps it does not ship shows broken icons.
-                property list<string> pinnedApps: ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"] // IDs of pinned entries
+                // Pinned in the dock by default: the terminal, the browser, Settings. Apps not
+                // installed show their initial instead of a broken icon.
+                property list<string> pinnedApps: ["foot", "thyris", "settings"] // IDs of pinned entries
                 property list<string> ignoredAppRegexes: []
             }
 
