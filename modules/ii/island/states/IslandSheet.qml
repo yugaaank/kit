@@ -256,24 +256,4 @@ Item {
         }
     }
 
-    // boring.notch EmptyState: nothing playing.
-    Row {
-        anchors.centerIn: parent
-        // only when the sheet has nothing else: with rows under it the line is noise
-        visible: !root.hasPlayer && (IslandController.openRowsHeight === 0 || root.textDragOver)
-        spacing: 8
-        MaterialSymbol {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.textDragOver ? "content_copy" : "file_open"
-            iconSize: 20
-            color: root.textDragOver ? Appearance.colors.colPrimary : IslandController.subtextColor
-        }
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.textDragOver ? "Drop to copy it" : "Drop a file to open it"
-            font.family: Appearance.font.family.main
-            font.pixelSize: 15
-            color: IslandController.subtextColor
-        }
-    }
 }
