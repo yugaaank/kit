@@ -738,7 +738,7 @@ Singleton {
                     property bool workspace: true
                     property bool focus: true
                     property bool activity: true // long jobs pushed in over IPC
-                    property bool download: true // a new file in ~/Downloads peeks and is parked on the shelf
+                    property bool download: true // a new file in ~/Downloads peeks in the notch
                 }
                 property JsonObject hold: JsonObject { // milliseconds
                     property int greeting: 4200

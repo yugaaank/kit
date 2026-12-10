@@ -55,13 +55,7 @@ Singleton {
     // reachable from a script or a bind.
     signal actRequested(string name)
     signal searchRequested(string query)   // `files search <q>`: a deep search in the newest window
-    signal shelfRequested()                // `files shelf`: the parked files as a list
     signal saveRequested(string folder)    // `files save` / `savefolder`: the Save As window
-    function openShelf() {
-        if (root.windows > 0) { root.shelfRequested(); root.focusRequested(); }
-        else { root.newRequested(root.lastFolder || root.home, "", ""); shelfAfterOpen.restart(); }
-    }
-    Timer { id: shelfAfterOpen; interval: 500; onTriggered: root.shelfRequested() }
 
     property int windows: 0
     // Each window takes its own Hyprland address once (see FilesWindow.client): they all share
@@ -421,7 +415,6 @@ Singleton {
         function dragstart(): void { root.dragStartRequested(); }
         function act(name: string): void { root.actRequested(name); }
         function search(query: string): void { root.searchRequested(query); }
-        function shelf(): void { root.openShelf(); }
         function pick(folder: string, shell: string, target: string, label: string): void { root.pick(folder, shell, target, label, false); }
         function pickdir(folder: string, shell: string, target: string, label: string): void { root.pick(folder, shell, target, label, true); }
         // The asker is closing with its pick open: end it, so no Choose is left that answers nobody
