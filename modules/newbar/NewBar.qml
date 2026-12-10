@@ -103,7 +103,8 @@ Scope {
 
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: zoneScrim.scrim }
-                            GradientStop { position: 0.75; color: "transparent" }
+                            GradientStop { position: 0.6; color: Qt.rgba(zoneScrim.scrim.r, zoneScrim.scrim.g, zoneScrim.scrim.b, zoneScrim.scrim.a * 0.55) }
+                            GradientStop { position: 1.0; color: "transparent" }
                         }
                     }
                 }
