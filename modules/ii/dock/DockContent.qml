@@ -27,14 +27,14 @@ Item {
         || WM.windowList.some(w => w.mode === "maximized" && w.workspaceId === root.activeWsId)
 
     // Hide modes: always (docked, pushes windows up via exclusiveZone), hover (reveal on
-    // hover/pin/empty desktop), smart (like hover, but a maximized window on this
-    // workspace hides it even when nothing is hovered). Fullscreen always hides to hover.
+    // hover/pin/empty desktop), smart (visible unless a maximized or fullscreen window
+    // is on this workspace; hover still reveals it then).
     readonly property bool reveal: {
         if (root.hideMode === "always")
             return true;
+        if (root.hideMode === "smart")
+            return (Config.options.dock.hoverToReveal && hitbox.containsMouse) || !root.maximizedHere;
         if (root.fullscreenHere)
-            return Config.options.dock.hoverToReveal && hitbox.containsMouse;
-        if (root.hideMode === "smart" && root.maximizedHere)
             return Config.options.dock.hoverToReveal && hitbox.containsMouse;
         return root.pinned || !root.hasWindows
             || (Config.options.dock.hoverToReveal && hitbox.containsMouse);
