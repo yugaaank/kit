@@ -23,7 +23,12 @@ Scope {
             title: w.title,
             appId: w.class,
             workspaceId: w.workspace?.id ?? -1,
-            focused: w.address === HyprlandData.activeWorkspace?.lastwindow
+            focused: w.address === HyprlandData.activeWorkspace?.lastwindow,
+            // Same mode/mapped surface EsBackend provides, so WM consumers
+            // (dock smart hide) read one shape on either compositor:
+            // fullscreen bitmask 2 = fullscreen, 1 = maximized.
+            mode: (w.fullscreen & 2) !== 0 ? "fullscreen" : (w.fullscreen & 1) !== 0 ? "maximized" : "floating",
+            mapped: w.mapped !== false
         };
     }
 
