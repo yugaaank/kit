@@ -533,7 +533,6 @@ Singleton {
         const file = Persistent.states.record.file;
         if (root.recording || file === "")
             return;
-        DropShelf.addItems(["file://" + encodeURI(file)]);
         root.recordSaved();
     }
     // A logout, crash or power loss mid-recording leaves record.enable true with no wf-recorder: the notch would
@@ -575,9 +574,6 @@ Singleton {
             return "coffee";
         if (((Audio.sink?.name ?? "") + "").startsWith("bluez"))
             return "headphones";
-        // Files parked on the shelf: the notch says so at rest, no tab needed.
-        if (DropShelf.items.length > 0)
-            return "stacks";
         // Night light is on a schedule, so it ranks last: a reminder, not an alert.
         if (Hyprsunset.temperatureActive)
             return "bedtime";
@@ -1158,7 +1154,6 @@ Singleton {
         const name = path.split("/").pop();
         const isShot = root.screenshotDir.length > 0 && path.startsWith(root.screenshotDir + "/");
         Origins.recordArrival(path, isShot);   // which page / window / phone it came from, now
-        DropShelf.addItems(["file://" + encodeURI(path)]);
         Recents.addFile(path, isShot);
         Journal.log(isShot ? "file.screenshot" : "file.download", { "path": path });
         root.request("download", {
@@ -1169,13 +1164,6 @@ Singleton {
         }, 55);
     }
 
-    // ------------------------------------------------------------------ the shelf's Copy
-    Connections {
-        target: DropShelf
-        function onCopied(words) { root.request("copied", { "icon": "content_copy", "text": words }, 70); }
-        function onCopyFailed() { root.request("copied", { "icon": "error", "text": "Couldn't copy" }, 70); }
-    }
-
     // ------------------------------------------------------------------ vpn
     Connections {
         target: Vpn
@@ -1183,10 +1171,10 @@ Singleton {
             root.request("download", { "icon": "vpn_key", "text": Translation.tr("Added VPN %1").arg(name) }, 55);
         }
         function onImportFailed(path, reason, notVpn) {
-            // not a VPN after all: it is a file, and files dropped here park on the shelf
+            // not a VPN after all: it is a file, opened as a file would be
             if (notVpn) {
-                DropShelf.addItems(["file://" + encodeURI(path)]);
-                root.request("download", { "icon": "vpn_key_off", "text": Translation.tr("Not a VPN file · parked") }, 55);
+                Quickshell.execDetached(["xdg-open", path]);
+                root.request("download", { "icon": "vpn_key_off", "text": Translation.tr("Not a VPN file") }, 55);
                 return;
             }
             // a VPN file nmcli refused: it stays where it is, and the notch says why
@@ -1467,13 +1455,13 @@ Singleton {
     // (Island.qml), so rows past this are simply not drawn and cannot be scrolled to: 406 is
     // that height less the 34px header, and the sheet's body sits above the
     // rows - 150 for the player or the shelf's tiles, 12 when the rows ARE the sheet.
-    function rowsRoom(shelf) {
+    function rowsRoom() {
         return 406 - ((shelf || root.mediaPresent) ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
     // shelf does not - you were not looking at the rows.
     // `shelf`: the sheet is opening on the shelf, whose tiles take the body's 150.
-    function snapshotRows(seen, shelf) {
+    function snapshotRows(seen) {
         const cap = root.mediaPresent ? 3 : 6;
         const room = root.rowsRoom(shelf);
         let used = 8;   // the row list's own bottom padding

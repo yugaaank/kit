@@ -68,11 +68,6 @@ Singleton {
     property real desktopMenuX: 0
     property real desktopMenuY: 0
     property string wallpaperSelectorTarget: "wallpaper"
-    property bool dropShelfOpen: false
-    property real dropShelfX: 0
-    property real dropShelfY: 0
-    // the monitor dropShelfX/Y are local to; null: the first notch that hears it
-    property var dropShelfScreen: null
     // the notch's recording choice for the area picker: "area" or "window", a pulse RegionSelector clears
     property string recordPick: ""
 
@@ -134,7 +129,6 @@ Singleton {
             root.searchOpen = false;
             root.overlayOpen = false;
             root.desktopMenuOpen = false;
-            root.dropShelfOpen = false;
             root.wallpaperSelectorOpen = false;
         }
         Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1",

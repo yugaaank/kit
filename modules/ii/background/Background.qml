@@ -642,8 +642,8 @@ Variants {
                         // files dropped on the desktop are put in the Desktop folder, where the tags show them
                         DesktopIcons.put(drop.urls, drop.keyboardModifiers, drop.source !== null)
                     } else {
-                        const globalPos = wallpaperDropArea.mapToGlobal(drop.x, drop.y)
-                        DropShelf.show(drop.urls, globalPos.x, globalPos.y, bgRoot.screen)
+                        for (const u of drop.urls)
+                            Quickshell.execDetached(["xdg-open", u])
                     }
                     drop.accept()
                     wallpaperDropArea.settle()

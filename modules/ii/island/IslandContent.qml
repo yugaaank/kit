@@ -232,7 +232,7 @@ Item {
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
-    implicitHeight: 34 + (root.open ? (root.view === "shelf" ? 150 + IslandController.openRowsHeight + (root.timerRunning ? 36 : 0) : root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
+    implicitHeight: 34 + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -394,7 +394,7 @@ Item {
 
     function openSheet() {
         if (!root.open) {
-            root.view = (root.dragOver || DropShelf.items.length > 0) ? "shelf" : "home";
+            root.view = "home";
             IslandController.snapshotRows(!root.dragOver, root.view === "shelf");
         }
         root.open = true;
@@ -424,38 +424,6 @@ Item {
         root.open = false;
     }
 
-    // Files dropped on the desktop used to open a floating shelf window at the drop point; the
-    // notch is the shelf now. Open here, pinned until the pointer comes and goes, or 6s.
-    // The flag is a pulse, not a state: it is cleared here the moment it arrives. The old window
-    // (dropover/DropShelfPanel) binds its visibility to the same flag, so the panel family loads
-    // it only when the notch is off.
-    Connections {
-        target: GlobalStates
-
-        function onDropShelfOpenChanged() {
-            if (!GlobalStates.dropShelfOpen)
-                return;
-            // only the notch of the screen the files were dropped on opens, and it clears the flag. A screen Settings >
-            // Notch leaves without a notch has nobody to clear it, so any notch does, opening nothing: left set, no later
-            // drop could set it again and the shelf never opened until the next lock.
-            if (GlobalStates.dropShelfScreen && root.screenData && GlobalStates.dropShelfScreen.name !== root.screenData.name) {
-                const list = Config.options.island.screenList;
-                if (list && list.length > 0 && !list.includes(GlobalStates.dropShelfScreen.name))
-                    GlobalStates.dropShelfOpen = false;
-                return;
-            }
-            GlobalStates.dropShelfOpen = false;
-            // the files are on the shelf; the address and the recording's choice keep the sheet
-            if (root.sheetHeld)
-                return;
-            root.view = "shelf";
-            if (!root.open)
-                IslandController.snapshotRows(false, true);
-            root.open = true;
-            root.pinnedUntilVisit = true;
-            pinTimer.restart();
-        }
-    }
 
     Connections {
         id: requests
@@ -632,7 +600,7 @@ Item {
                 return;
             }
             // a link or a picture dragged out of a browser comes as its https address beside its text: only file
-            // addresses are files for the shelf (DropShelf.addItems parks nothing else), the rest is text for Praxis
+            // file addresses are files (opened on drop), the rest is text (copied on drop)
             const files = root.hasFiles(drag);
             const text = !files && drag.hasText;
             drag.accepted = files || text;
@@ -671,8 +639,8 @@ Item {
                 for (const u of vpnFiles)
                     Vpn.importFile(u);
                 const rest = drop.urls.filter(u => !vpnFiles.includes(u));
-                if (rest.length > 0)
-                    DropShelf.addItems(rest);
+                for (const u of rest)
+                    Quickshell.execDetached(["xdg-open", u]);
             } else if (drop.hasText && (drop.text + "").trim().length > 0) {
                 Quickshell.clipboardText = (drop.text + "").trim();
                 root.pinnedUntilVisit = false;
@@ -822,17 +790,6 @@ Item {
                     if (root.view === "home") {
                         item.raise.connect(() => root.fold());
                         item.textDragOver = Qt.binding(() => root.textDragOver);
-                    }
-                    if (root.view === "shelf") {
-                        item.dragProxy = dragProxy;
-                        item.dragOver = Qt.binding(() => root.dragOver);
-                        item.openFile.connect(path => {
-                            if (path.length > 0)
-                                Quickshell.execDetached(["xdg-open", path]);
-                            root.pinnedUntilVisit = false;
-                            root.open = false;
-                        });
-                        DropShelf.prune();
                     }
                 }
             }

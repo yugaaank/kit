@@ -175,9 +175,6 @@ Singleton {
     function addFile(path, isShot) {
         if (isShot)
             root.lastShotAt = Date.now();
-        // The shelf is that file's place; a row as well would be the same thing twice.
-        if (DropShelf.items.includes(path))
-            return;
         root.add({
             "key": "file:" + path,
             "kind": isShot ? "screenshot" : "download",

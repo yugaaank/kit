@@ -24,7 +24,6 @@ import qs.modules.ii.wallpaperSelector
 import qs.modules.ii.desktopMenu
 import qs.modules.ii.desktopIcons
 import qs.modules.ii.windowMenu
-import qs.modules.ii.dropover
 import qs.modules.ii.frame
 
 Scope {
@@ -150,11 +149,6 @@ Scope {
     // the window band's menu (a right click on a window's top edge); loading it also starts WindowBand, which
     // listens for the band's events from the moment the shell starts
     PanelLoader { component: WindowMenu {} }
-    // The notch is the shelf: IslandContent catches GlobalStates.dropShelfOpen and opens on its
-    // shelf view. This floating panel is the pre-notch surface, kept only for a machine running
-    // without the notch, where nothing else consumes that flag - two consumers at once meant the
-    // notch cleared the flag while this window was also bound to it.
-    PanelLoader { extraCondition: !Config.options.island.enable; component: DropShelfPanel {} }
     PanelLoader { component: NiriBackdrop {} }
     PanelLoader { component: ScreenFrame {} }
 }

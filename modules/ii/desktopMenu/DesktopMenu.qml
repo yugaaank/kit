@@ -264,19 +264,6 @@ Scope {
                         }
                     }
 
-                    MenuRow {
-                        glyph: "stacks"
-                        label: Translation.tr("Shelf")
-                        hint: DropShelf.items.length > 0 ? String(DropShelf.items.length) : ""
-                        trail: DropShelf.items.length > 0 ? "" : "chevron_right"
-                        onClicked: {
-                            GlobalStates.desktopMenuOpen = false
-                            GlobalStates.dropShelfX = GlobalStates.desktopMenuX
-                            GlobalStates.dropShelfY = GlobalStates.desktopMenuY
-                            GlobalStates.dropShelfScreen = GlobalStates.desktopMenuScreen
-                            GlobalStates.dropShelfOpen = true
-                        }
-                    }
 
                     MenuRow {
                         glyph: "video_template"

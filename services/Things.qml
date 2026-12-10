@@ -6,7 +6,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
-import qs.modules.common.widgets   // DropShelf
+import qs.modules.common.widgets
 
 /**
  * The one object every surface shows: a file (or folder) as the desktop knows it. Given a
@@ -98,8 +98,6 @@ Singleton {
         // Not a folder: the daemon sends files. Before a phone is connected it leads to the phone's page in Files.
         if (t.kind !== "folder")
             list.push({ "id": "phone", "label": PhoneLink.menuWords, "glyph": "smartphone", "run": () => root.toPhone(path) });
-        if (!DropShelf.items.includes(path))
-            list.push({ "id": "park", "label": "Park on the shelf", "glyph": "stacks", "run": () => DropShelf.addItems(["file://" + encodeURI(path)]) });
         if (t.kind === "image")
             list.push({ "id": "wallpaper", "label": "Set as wallpaper", "glyph": "wallpaper", "run": () => Wallpapers.apply(path) });
         list.push({ "id": "path", "label": "Copy path", "glyph": "content_copy", "run": () => root.copyPath(path) });

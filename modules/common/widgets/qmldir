@@ -45,7 +45,6 @@ DockButton 1.0 DockButton.qml
 DockSeparator 1.0 DockSeparator.qml
 DockedRect 1.0 DockedRect.qml
 DragManager 1.0 DragManager.qml
-singleton DropShelf 1.0 DropShelf.qml
 ErrorShakeAnimation 1.0 ErrorShakeAnimation.qml
 FadeLoader 1.0 FadeLoader.qml
 FastBlurred 1.0 FastBlurred.qml
