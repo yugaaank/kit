@@ -101,13 +101,19 @@ Item {
                 }
             }
 
+            // The notch's own surface: same ground (bar material when the bar is
+            // shown, dock material otherwise), same 14px corners, no outline.
             Rectangle {
                 anchors.fill: parent
-                radius: Tacit.radius.panel
+                radius: IslandController.geometryFor("idle").r
                 visible: Config.options.dock.showBackground
-                color: ColorUtils.applyAlpha(Appearance.m3colors.m3surfaceContainerHigh, 0.92)
-                border.width: 1
-                border.color: Tacit.hairline
+                color: IslandController.bodyColor
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: Appearance.animationCurves.expressiveDefaultEffectsDuration
+                    }
+                }
             }
 
             RowLayout {
