@@ -1,6 +1,0 @@
-module qs.modules.ii.wallpaperSelector
-LocalWallpaperGrid 1.0 LocalWallpaperGrid.qml
-OnlineWallpaperGrid 1.0 OnlineWallpaperGrid.qml
-WallpaperDirectoryItem 1.0 WallpaperDirectoryItem.qml
-WallpaperSelector 1.0 WallpaperSelector.qml
-WallpaperStrip 1.0 WallpaperStrip.qml

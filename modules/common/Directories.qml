@@ -71,7 +71,6 @@ Singleton {
     property string screenshotTemp: FileUtils.trimFileProtocol(`${Directories.runtime}/quickshell/media/screenshot`)
     // Screen crops handed to Praxis (agent-host reads them back), so shared with ~/dev/agent-host
     property string agentHostRegion: FileUtils.trimFileProtocol(`${Directories.genericCache}/agent-host/region`)
-    property string wallpaperSwitchScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/colors/switchwall.sh`)
     property string userActions: FileUtils.trimFileProtocol(`${Directories.shellConfig}/actions`)
     property string recordScriptPath: FileUtils.trimFileProtocol(`${Directories.scriptPath}/videos/record.sh`)
     property string userAvatarPathAccountsService: FileUtils.trimFileProtocol(`/var/lib/AccountsService/icons/${SystemInfo.username}`)

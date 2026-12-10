@@ -89,10 +89,6 @@ Singleton {
         // v0 (no stamp at all): the left sidebar and its corner action were removed.
         if (from < 1 && root.options.sidebar.cornerOpen.bottomLeftAction === "sidebarLeftOpen")
             root.options.sidebar.cornerOpen.bottomLeftAction = "overviewOpen";
-        // v2: the wallpaper is no longer blurred unless asked for (Settings > Wallpaper). Everyone who had it came
-        // from the old default, and turned it off by editing this file (Discord, 2026-10-19/20)
-        if (from < 2)
-            root.options.background.showBlur = false;
         // v3: the apps' see-through follows Settings > Appearance (Tacit.windowSeeThrough). It never did: every app was
         // Frosted while Settings showed Solid, the default (Discord, 2026-10-20: "I'm choosing solid"). A Solid that
         // never worked becomes what was on screen, Frosted; Clear is kept.
@@ -304,22 +300,6 @@ Singleton {
                     property real backgroundTransparency: 0.4
                     property real contentTransparency: 0.55
                 }
-                property JsonObject wallpaperTheming: JsonObject {
-                    property bool enableAppsAndShell: true
-                    property bool enableQtApps: true
-                    property bool enableTerminal: true
-                    property JsonObject terminalGenerationProps: JsonObject {
-                        property real harmony: 0.6
-                        property real harmonizeThreshold: 100
-                        property real termFgBoost: 0.35
-                        property bool forceDarkMode: false
-                    }
-                }
-                property JsonObject palette: JsonObject {
-                    // scheme-content: the owner's (2026-10-16), which Tacit's calm palette was made with from dusk.jpg
-                    property string type: "scheme-content" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
-                    property string accentColor: ""
-                }
             }
 
             property JsonObject audio: JsonObject {
@@ -413,12 +393,8 @@ Singleton {
             }
 
             property JsonObject background: JsonObject {
-                property string lockWall: ""
                 property bool widgetsLocked: false
                 property bool showGrid: true
-                property bool showBlur: false
-                property string splitRatio: "100" // 25 50 100
-                property string splitSide: "left"
                 property bool showSnapLines: true
                 property JsonObject widgets: JsonObject {
                     property bool blurWidgets: false
@@ -567,16 +543,9 @@ Singleton {
                     }
                 }
                 property list<string> screenList: [] 
+                // frozen picture the frost sampler and palette were generated from;
+                // the wallpaper itself is skwd-wall's now (no longer changed here)
                 property string wallpaperPath: ""
-                // which part of a picture the desktop shows, per picture: { "/path.jpg": [x, y] }, 0..1 (0.5 = the middle)
-                property var wallpaperFocus: ({})
-                property bool centeredWallpaper: false
-                property string centeredWallpaperShape: "Cookie7Sided"
-                property int centeredWallpaperSize: 400
-                property string centeredWallpaperColor: "primaryContainer"
-                property bool centeredWallpaperOnlyWhenLocked: false
-                property string wallpaperAnimation: "magic"
-                property bool enableWallpaperPreview: false
                 property bool hideWhenFullscreen: true
                 // background.parallax.* was declared here and read nowhere - the whole feature
                 // it described was never implemented.
@@ -1073,17 +1042,6 @@ Singleton {
                 property int stronglyAdviseUpdateThreshold: 200 // packages
             }
             
-            property JsonObject wallpaperSelector: JsonObject {
-                property bool useSystemFileDialog: false
-                property bool showBlurBackground: false
-                property bool showHomePath: true
-                property string userPath: "" // This can be set to any path and it will show up as a quick access in the wallpaper selector"
-                property bool showSearchbar: true
-                property int columns: 4
-                property bool closeAfterSelection: true
-                property int changeInterval: 0 
-            }
-
             property JsonObject windows: JsonObject {
                 property bool showTitlebar: true // Client-side decoration for shell apps
                 property bool centerTitle: true

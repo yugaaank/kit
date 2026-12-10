@@ -352,10 +352,8 @@ Item {
         ["screenRecord", screenRecordComp, ""],
         ["screenSnip", screenSnipComp, ""],
         ["colorPicker", colorPickerComp, ""],
-        ["darkMode", darkModeComp, ""],
         ["powerProfiles", powerProfilesComp, ""],
         ["osk", oskComp, ""],
-        ["wallpaper", wallpaperComp, ""]
     ]
     function catalogEntry(id) {
         return root.toggleCatalog.find(e => e[0] === id) ?? null;
@@ -1590,10 +1588,6 @@ Item {
         ColorPickerToggle {}
     }
     Component {
-        id: darkModeComp
-        DarkModeToggle {}
-    }
-    Component {
         id: powerProfilesComp
         PowerProfilesToggle {}
     }
@@ -1601,11 +1595,6 @@ Item {
         id: oskComp
         OnScreenKeyboardToggle {}
     }
-    Component {
-        id: wallpaperComp
-        WallpaperToggle {}
-    }
-
     Component.onCompleted: {
         root.loadArrangement();
         root.takeSection();

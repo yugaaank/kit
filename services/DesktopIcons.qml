@@ -36,8 +36,7 @@ Singleton {
     property string cursor: ""         // the keyboard's tag
     property string editing: ""        // the tag whose name is a field
     property int dropCount: 0          // files held over the desktop (the ghost tag says what letting go does)
-    property bool dropArmed: false     // a picture held long enough to become the wallpaper: no ghost then
-    readonly property bool dropShown: root.dropCount > 0 && !root.dropArmed && !root.hidden
+    readonly property bool dropShown: root.dropCount > 0 && !root.hidden
     property string undoJob: ""        // the last finished job of ours that has an undo
     signal said(string text, string words)   // the line for the Notice; words "Undo" or ""
 

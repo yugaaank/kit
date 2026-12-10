@@ -26,8 +26,7 @@ MouseArea {
     // What came since the screen was locked. Notifications.unread is every arrival since the centre was last opened, so
     // popups seen and answered all day were "23 notifications while you were away".
     readonly property int awayCount: Math.max(0, Notifications.unread - root.context.unreadAtLock)
-    readonly property string wallpaper: Config.options.background.lockWall !== ""
-        ? Config.options.background.lockWall : Config.options.background.wallpaperPath
+    readonly property string wallpaper: Config.options.background.wallpaperPath
     // What the notch may say while the screen is locked. IslandController.ambientGlyph also
     // reports the mic, a recording, an agent waiting on a question and a review request --
     // none of it a passer-by's business. Only faults that cost something get through, which
@@ -97,22 +96,20 @@ MouseArea {
     // ------------------------------------------------------------ the ground
     // The pre-rendered lock ground (mkassets.sh --ground): the exact pixels the boot splash
     // held and swaybg shows, so the lock appearing changes nothing but the clock. Live blur
-    // below as the fallback when the file is missing -- and when a lock wallpaper is set, since
-    // tacit-boot-ground bakes the ground from background.wallpaperPath alone and the blur is the only
-    // path that honours lockWall.
+    // below as the fallback when the file is missing.
     readonly property string groundPath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/tacit-boot/lock-ground.png"
     readonly property bool groundReady: ground.status === Image.Ready
     Image {
         id: ground
         anchors.fill: parent
-        source: Config.options.background.lockWall === "" ? "file://" + root.groundPath : ""
+        source: "file://" + root.groundPath
         fillMode: Image.PreserveAspectCrop
         cache: true
         visible: root.groundReady
     }
     // misc:session_lock_xray means the compositor paints nothing under this surface, so
     // whatever it does not cover opaquely IS the live desktop. The blur below can come out
-    // empty (no lockWall, an unreadable wallpaper): this is the floor under it.
+    // empty (an unreadable wallpaper): this is the floor under it.
     Rectangle {
         anchors.fill: parent
         color: Appearance.m3colors.m3background

@@ -58,7 +58,6 @@ Singleton {
     property int sessionArm: -1
     property bool superDown: false
     property bool superReleaseMightTrigger: true
-    property bool wallpaperSelectorOpen: false
     property string settingsPage: ""
     property Item currentPageInstance: null
     property list<real> visualizerPoints: []
@@ -67,7 +66,6 @@ Singleton {
     property var desktopMenuScreen: null
     property real desktopMenuX: 0
     property real desktopMenuY: 0
-    property string wallpaperSelectorTarget: "wallpaper"
     // the notch's recording choice for the area picker: "area" or "window", a pulse RegionSelector clears
     property string recordPick: ""
 
@@ -129,7 +127,6 @@ Singleton {
             root.searchOpen = false;
             root.overlayOpen = false;
             root.desktopMenuOpen = false;
-            root.wallpaperSelectorOpen = false;
         }
         Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1",
             "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session",
