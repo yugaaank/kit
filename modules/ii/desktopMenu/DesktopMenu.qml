@@ -171,7 +171,7 @@ Scope {
                 y: Math.min(Math.max(GlobalStates.desktopMenuY - implicitHeight / 2, 8), menuWindow.height - implicitHeight - 8)
                 radius: Appearance.rounding.verylarge
                 // near-opaque: the desktop behind is often bright
-                color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.04)
+                color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, Appearance.glassLook === "solid" ? 0 : 0.04)
 
                 scale: 0.85
                 opacity: 0

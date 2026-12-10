@@ -56,7 +56,7 @@ Singleton {
     }
     property real autoContentTransparency: 0.9
     property real backgroundTransparency: Config?.options.appearance.transparency.enable ? Config?.options.appearance.transparency.automatic ? autoBackgroundTransparency : Config?.options.appearance.transparency.backgroundTransparency : 0
-    property real contentTransparency: Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
+    property real contentTransparency: !Config?.options.appearance.transparency.enable ? 0 : Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
     // Settings > Appearance's see-through as three looks, read the same way the setting's pictures read
     // them (tacit-settings.qml, look.glass): Solid is the setting off, Frosted decides per wallpaper,
     // Clear is the hand-set amount (and never less than Frosted, so it always reads clearer).
@@ -329,7 +329,7 @@ Singleton {
             colBarVeil)
         // The dock's ground (SearchWidget): surfaceContainerHigh at 8 % transparency. The notch's
         // dark body wears this token, so the chip and the dock are literally the same material.
-        property color colDockSurface: ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, 0.08)
+        property color colDockSurface: ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, root.glassLook === "solid" ? 0 : 0.08)
         property color colSurfaceContainerLow: ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency)
         property color colSurfaceContainer: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency)
         property color colSurfaceContainerHigh: ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency)

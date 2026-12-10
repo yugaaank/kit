@@ -416,7 +416,7 @@ Item {
             edge: "bottom"
             cornerRadius: Appearance.rounding.verylarge
             fillet: strip.fillet
-            color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.04)
+            color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, Appearance.glassLook === "solid" ? 0 : 0.04)
         }
 
         Item {
