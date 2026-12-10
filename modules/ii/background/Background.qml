@@ -93,7 +93,6 @@ Variants {
         required property var modelData
         property string currentWallpaperSource: Config.options.background.wallpaperPath
         property string previousWallpaperSource: Config.options.background.wallpaperPath
-        property bool videoRevealed: false
 
         readonly property real splitFraction: {
             switch (Config.options.background.splitRatio) {
@@ -103,9 +102,7 @@ Variants {
             }
         }
         readonly property bool overviewBlurActive: Config.options.overview.style === "niri" && GlobalStates.overviewOpen && Config.options.overview.enable
-        // A video is played by mpvpaper on its own surface, not drawn here, so this glass has nothing
-        // to sample: switchwall.sh hands mpv the blur instead, and it follows the same setting.
-        readonly property bool userBlurActive: Config.options.background.showBlur && !bgRoot.wallpaperIsVideo
+        readonly property bool userBlurActive: Config.options.background.showBlur
         readonly property bool blurFullScreen: bgRoot.overviewBlurActive || bgRoot.splitFraction >= 1.0
 
         //centered Wallpaper
@@ -153,11 +150,8 @@ Variants {
             return Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath;
         }
 
-        // any case, as switchwall.sh starts mpvpaper for it: a phone's IMG_0001.MP4 was taken for a picture
-        property bool wallpaperIsVideo: /\.(mp4|webm|mkv|avi|mov)$/i.test(bgRoot.effectiveWallpaperPath)
-        property string wallpaperPath: wallpaperIsVideo ? Config.options.background.thumbnailPath : bgRoot.effectiveWallpaperPath
-        readonly property bool widgetsAboveVideo: bgRoot.wallpaperIsVideo && !GlobalStates.screenLocked
-        readonly property Item widgetWallpaper: bgRoot.widgetsAboveVideo ? videoWidgetWallpaper : wallpaper
+        property string wallpaperPath: bgRoot.effectiveWallpaperPath
+        readonly property Item widgetWallpaper: wallpaper
         property bool wallpaperSafetyTriggered: Wallpapers.hiddenByWorkSafety(wallpaperPath)
 
         property bool shouldBlur: (GlobalStates.screenLocked && Config.options.lock.blur.enable)
@@ -188,10 +182,8 @@ Variants {
             right: true
         }
         color: {
-            // A video is drawn under this window, so it stays clear; a picture that is late or
-            // cannot load shows the palette's ground, not the compositor's background.
-            if (bgRoot.wallpaperIsVideo)
-                return "transparent";
+            // A picture that is late or cannot load shows the palette's ground, not the
+            // compositor's background.
             if (!bgRoot.wallpaperSafetyTriggered)
                 return Appearance.m3colors.m3background;
             return CF.ColorUtils.mix(Appearance.colors.colLayer0, Appearance.colors.colPrimary, 0.75);
@@ -211,7 +203,6 @@ Variants {
                     ? bgRoot.shaderList[Math.floor(Math.random() * bgRoot.shaderList.length)]
                     : bgRoot.wallpaperAnimation
             }
-            bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
         }
 
         // The hiding follows the network as well as the picture: joining a flagged network hides a
@@ -227,7 +218,6 @@ Variants {
         }
 
         onWallpaperPathChanged: {
-            bgRoot.videoRevealed = false
             if (wallpaperSafetyTriggered) {
                 previousWallpaper.target = ""
                 wallpaper.target = ""
@@ -237,8 +227,6 @@ Variants {
             if (bgRoot.wallpaperAnimation === "") {
                 wallpaper.target = bgRoot.pictureOf(wallpaperPath)
                 bgRoot.currentWallpaperSource = bgRoot.pictureOf(wallpaperPath)
-                if (!bgRoot.wallpaperIsVideo) return
-                bgRoot.videoRevealed = true
                 return
             }
 
@@ -312,7 +300,6 @@ Variants {
                 previousWallpaper.target = ""
                 bgRoot.previousWallpaperSource = ""
                 bgRoot.transitionProgress = 1.0
-                bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
             }
         }
 
@@ -330,7 +317,6 @@ Variants {
             target: GlobalStates
             function onScreenLockedChanged() {
                 if (!GlobalStates.screenLocked) {
-                    bgRoot.videoRevealed = bgRoot.wallpaperIsVideo
                     // A crossfade that was under way when the screen locked holds its animation (animations
                     // run on the window's frame clock, which stops with it) and keeps the picture hidden
                     // behind it meanwhile: the change it was showing is finished here instead of resumed.
@@ -399,7 +385,7 @@ Variants {
                 mipmap: true
                 asynchronous: true
                 layer.enabled: blurLoader.active
-                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled && !bgRoot.videoRevealed
+                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && (bgRoot.wallpaperAnimation === "" || bgRoot.transitionProgress >= 1.0)
                 view: bgRoot.panelPixels
                 onStatusChanged: {
@@ -415,7 +401,7 @@ Variants {
                 id: transitionEffect
                 anchors.fill: parent
                 layer.enabled: blurLoader.active
-                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled && !bgRoot.videoRevealed
+                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0
 
                 property var fromImage: previousWallpaper
@@ -704,58 +690,9 @@ Variants {
                 }
             }
 
-            // The video is a separate Background surface. Only the widgets go above it: raising
-            // the whole wallpaper would cover the desktop tags and take their pointer input.
-            PanelWindow {
-                id: videoWidgets
-                screen: bgRoot.screen
-                visible: bgRoot.widgetsAboveVideo
-                color: "transparent"
-                exclusionMode: ExclusionMode.Ignore
-                anchors { top: true; bottom: true; left: true; right: true }
-                WlrLayershell.layer: WlrLayer.Bottom
-                WlrLayershell.namespace: "quickshell:desktopWidgets"
-                WlrLayershell.keyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
-                    ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-                contentItem.opacity: backgroundContent.opacity
-                contentItem.enabled: backgroundContent.enabled
-                mask: Region { regions: widgetMasks.instances }
-
-                Variants {
-                    id: widgetMasks
-                    model: widgetCanvas.registeredWidgets
-                    Region {
-                        required property var modelData
-                        item: modelData.visible && modelData.enabled ? modelData : null
-                    }
-                }
-
-                // Shader sources cannot cross windows. Sample the video's still in this window
-                // for widgets that frost the wallpaper, without drawing it over the live frames.
-                WallpaperImage {
-                    id: videoWidgetWallpaper
-                    anchors.fill: parent
-                    target: bgRoot.widgetsAboveVideo ? bgRoot.wallpaperPath : ""
-                    visible: false
-                    view: wallpaper.view
-                }
-            }
-
-            // Empty-desktop selection still starts on the background, outside the widget mask.
-            MouseArea {
-                anchors.fill: parent
-                enabled: bgRoot.widgetsAboveVideo
-                onPressed: mouse => widgetCanvas.beginSelection(mouse.x, mouse.y, mouse.modifiers)
-                onPositionChanged: mouse => widgetCanvas.updateSelection(mouse.x, mouse.y)
-                onReleased: widgetCanvas.selecting = false
-                onCanceled: widgetCanvas.selecting = false
-                // it takes the left button before desktopRightClickArea can, so it lets go of the desktop's files too
-                onClicked: DesktopIcons.clear()
-            }
-
             WidgetCanvas {
                 id: widgetCanvas
-                parent: bgRoot.widgetsAboveVideo ? videoWidgets.contentItem : backgroundContent
+                parent: backgroundContent
                 anchors.fill: parent
                 // the canvas takes every left press on the empty desktop (the rubber band), above desktopRightClickArea,
                 // so a click there lets go of the desktop's files here

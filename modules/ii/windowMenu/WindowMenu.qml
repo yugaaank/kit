@@ -216,11 +216,7 @@ Scope {
                     Image {
                         anchors.fill: parent
                         readonly property string wallpaper: Config.options.background.wallpaperPath ?? ""
-                        readonly property string thumbnail: Config.options.background.thumbnailPath ?? ""
-                        // Image cannot decode a live wallpaper (an .mp4, .webm, ...); the still made for the wallpaper
-                        // strip can. Without it the map was a black card.
-                        readonly property string path: /\.(mp4|webm|mkv|mov|m4v|gif)$/i.test(wallpaper) && thumbnail.length > 0
-                            ? thumbnail : wallpaper
+                        readonly property string path: wallpaper
                         // nothing while work safety hides the wallpaper on the desktop; a path made a url segment by
                         // segment, as the desktop's (Background.qml), or a "#" or "?" in a name cut it short
                         source: path.length === 0 || Wallpapers.hiddenByWorkSafety(wallpaper) ? "" : path.startsWith("/") ? FileUtils.fileUrl(path) : path

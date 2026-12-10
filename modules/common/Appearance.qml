@@ -36,9 +36,8 @@ Singleton {
     ColorQuantizer {
         id: wallColorQuant
         property string wallpaperPath: Config.options.background.wallpaperPath
-        property bool wallpaperIsVideo: /\.(mp4|webm|mkv|avi|mov)$/i.test(wallpaperPath)
         // a file URL with each part encoded: Qt.resolvedUrl would read a '#' or '?' in the name as a fragment or query
-        property string samplePath: FileUtils.trimFileProtocol(wallpaperIsVideo ? Config.options.background.thumbnailPath : wallpaperPath)
+        property string samplePath: FileUtils.trimFileProtocol(wallpaperPath)
         source: samplePath.length > 0 ? "file://" + samplePath.split("/").map(encodeURIComponent).join("/") : ""
         depth: 0 // 2^0 = 1 color
         rescaleSize: 10

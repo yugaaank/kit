@@ -30,10 +30,7 @@ Scope {
     }
 
     function displayPathFor(path) {
-        if (!path) return path
-        return /\.(mp4|webm|mkv|avi|mov)$/i.test(path)
-            ? Config.options.background.thumbnailPath
-            : path
+        return path
     }
 
     // Wallpaper folder images
@@ -211,10 +208,7 @@ Scope {
                         Layout.fillWidth: true
                         model: root.carouselModel
                         onPicked: (path, index) => {
-                            // The current wallpaper's card shows a live wallpaper as its thumbnail: apply the wallpaper
-                            // itself. Not known by its place: work safety can leave it out.
-                            const current = FileUtils.trimFileProtocol(Config.options.background.wallpaperPath)
-                            Wallpapers.select(current && path === root.displayPathFor(current) ? current : path, Appearance.m3colors.darkmode)
+                            Wallpapers.select(path, Appearance.m3colors.darkmode)
                             GlobalStates.desktopMenuOpen = false
                         }
                     }
@@ -264,18 +258,6 @@ Scope {
                         }
                     }
 
-
-                    MenuRow {
-                        glyph: "video_template"
-                        label: Translation.tr("Live wallpaper")
-                        onClicked: {
-                            GlobalStates.desktopMenuOpen = false
-                            Wallpapers.openFallbackPicker(
-                                Appearance.m3colors.darkmode,
-                                Config.options.wallpaperSelector.liveWallpapersPath ?? ""
-                            )
-                        }
-                    }
 
                     MenuHairline {}
 
