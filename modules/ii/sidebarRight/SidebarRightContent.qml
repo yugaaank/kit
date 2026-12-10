@@ -776,6 +776,117 @@ Item {
                 // with a submenu the toggle opens its floating card over the panel — see
                 // submenuLayer below the body.
 
+                // -------------------------------------- clipboard (manager)
+                // Recent copies from Cliphist, newest first: click copies again and
+                // closes the panel, × deletes the entry, the header button wipes all.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kit.tokens.space.xs
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        MaterialSymbol {
+                            text: "content_copy"
+                            iconSize: 18
+                            color: Tacit.inkSec
+                        }
+                        StyledText {
+                            text: Translation.tr("Clipboard")
+                            font.pixelSize: Tacit.size.row
+                            font.weight: Font.Medium
+                            color: Tacit.inkMain
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        IconButton {
+                            symbol: "delete_sweep"
+                            tip: Translation.tr("Clear clipboard history")
+                            enabled: Cliphist.entries.length > 0
+                            onActivated: Cliphist.wipe()
+                        }
+                    }
+
+                    StyledText {
+                        visible: Cliphist.entries.length === 0
+                        text: Translation.tr("Nothing copied yet")
+                        font.pixelSize: Tacit.size.meta
+                        color: Tacit.inkMeta
+                    }
+
+                    Repeater {
+                        model: Cliphist.entries.slice(0, 6)
+
+                        delegate: RowLayout {
+                            id: clipRow
+                            required property string modelData
+                            readonly property bool isImage: Cliphist.entryIsImage(modelData)
+                            Layout.fillWidth: true
+                            spacing: Kit.tokens.space.s
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Tacit.radius.panel
+                                color: clipHover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hover) : "transparent"
+                            }
+                            HoverHandler {
+                                id: clipHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+
+                            Item {
+                                Layout.preferredWidth: 34
+                                Layout.preferredHeight: 34
+
+                                CliphistImage {
+                                    anchors.centerIn: parent
+                                    visible: clipRow.isImage
+                                    entry: clipRow.modelData
+                                    maxWidth: 34
+                                    maxHeight: 34
+                                }
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    visible: !clipRow.isImage
+                                    text: "text_fields"
+                                    iconSize: 20
+                                    color: Tacit.inkSec
+                                }
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: clipRow.isImage ? Translation.tr("Image") : StringUtils.cleanCliphistEntry(clipRow.modelData)
+                                font.pixelSize: Tacit.size.meta
+                                color: Tacit.inkMain
+                                elide: Text.ElideRight
+                                maximumLineCount: 1
+                            }
+
+                            IconButton {
+                                symbol: "close"
+                                tip: Translation.tr("Delete entry")
+                                onActivated: Cliphist.deleteEntry(clipRow.modelData)
+                            }
+
+                            TapHandler {
+                                onTapped: {
+                                    Cliphist.copy(clipRow.modelData);
+                                    GlobalStates.sidebarRightOpen = false;
+                                }
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        visible: Cliphist.entries.length > 6
+                        text: Translation.tr("%1 earlier copies — open the launcher to search them all").arg(Cliphist.entries.length - 6)
+                        font.pixelSize: Tacit.size.meta
+                        color: Tacit.inkMeta
+                    }
+                }
+
                 // The hairline opens the bottom row's group: the
                 // row and the notice's strip together.
                 Hairline {
