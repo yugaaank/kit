@@ -16,8 +16,8 @@ Singleton {
     readonly property string tacitBin: Quickshell.env("TACIT_BIN") || `${Quickshell.env("HOME")}/.local/bin`
     readonly property string config: StandardPaths.standardLocations(StandardPaths.ConfigLocation)[0]
     // This shell's own state/cache, so it never shares folders (or files) with an installed Tacit.
-    readonly property string state: `${StandardPaths.standardLocations(StandardPaths.StateLocation)[0]}/tacit-shell`
-    readonly property string cache: `${StandardPaths.standardLocations(StandardPaths.CacheLocation)[0]}/tacit-shell`
+    readonly property string state: `${StandardPaths.standardLocations(StandardPaths.StateLocation)[0]}/kit`
+    readonly property string cache: `${StandardPaths.standardLocations(StandardPaths.CacheLocation)[0]}/kit`
     readonly property string genericCache: StandardPaths.standardLocations(StandardPaths.GenericCacheLocation)[0]
     // $XDG_RUNTIME_DIR: 0700, per user, on tmpfs. What lives here is screen and clipboard
     // content, which sat in /tmp - a directory every account on the machine can read, and whose
@@ -32,16 +32,16 @@ Singleton {
 
     // The shell's entry point, so `qs -p $shellFile ipc call ...` reaches the running shell.
     // ipc matches an instance by the config file path it was started with, and the session starts
-    // qs by path (execs.lua: qs -p $TACIT_SHELL; the packaged supervisor repeats it), which is
+    // qs by path (execs.lua: qs -p $KIT_SHELL; the packaged supervisor repeats it), which is
     // this file. `qs -c tacit` resolves through /etc/xdg/quickshell/tacit to a different path, so
     // on an installed system it reaches no instance at all.
-    // It has to be $TACIT_SHELL's: a process's own shellPath is the root it was started with, and
+    // It has to be $KIT_SHELL's: a process's own shellPath is the root it was started with, and
     // the apps are not started with the shell's - scripts/settings/open.sh resolves its link, so
     // Settings' path and the shell's were two spellings of one file, `qs -p` matched neither, and
     // every call Settings makes to the shell (a folder, a wallpaper, night light) answered
-    // "No running instances". A shell run by hand has no $TACIT_SHELL and its own root answers.
+    // "No running instances". A shell run by hand has no $KIT_SHELL and its own root answers.
     property string shellFile: {
-        const root = Quickshell.env("TACIT_SHELL") ?? "";
+        const root = Quickshell.env("KIT_SHELL") ?? "";
         return FileUtils.trimFileProtocol(root.length > 0 ? `${root}/shell.qml` : Quickshell.shellPath("shell.qml"));
     }
 
@@ -57,7 +57,7 @@ Singleton {
     property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
     property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
     property string tempImages: FileUtils.trimFileProtocol(`${Directories.runtime}/quickshell/media/images`)
-    property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/tacit-shell`)
+    property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/kit`)
     property string shellConfigName: "config.json"
     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`
 	property string todoPath: FileUtils.trimFileProtocol(`${Directories.state}/user/todo.json`)

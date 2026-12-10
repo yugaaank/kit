@@ -1,4 +1,4 @@
-# tacit-shell
+# Kit
 
 A standalone Quickshell shell for a plain Hyprland desktop: the Tacit shell
 (notch, bar, panels, lockscreen, trimmed Settings) with the OS integration
@@ -9,8 +9,8 @@ runs from this folder against any Hyprland session.
 
 ```sh
 ./run.sh -d                                   # start (daemonised)
-qs kill -p ~/Projects/tacit-shell/shell.qml   # stop
-qs log -p ~/Projects/tacit-shell/shell.qml    # logs
+qs kill -p ~/Projects/kit/shell.qml   # stop
+qs log -p ~/Projects/kit/shell.qml    # logs
 ```
 
 Stop uses the `shell.qml` path because that is the config path `run.sh`
@@ -19,7 +19,7 @@ registers; if the folder moves, update the commands (or run
 
 Requirements: Hyprland, Quickshell (`qs`), and — only for wallpaper colour
 generation — a `python3` with `Pillow` and `materialyoucolor`. `run.sh`
-puts this folder on `QML_IMPORT_PATH` and exports `TACIT_SHELL`; the QML
+puts this folder on `QML_IMPORT_PATH` and exports `KIT_SHELL`; the QML
 imports `qs.*` modules, registered by the root `qs` symlink plus the
 per-directory `qmldir` files. Regenerate those after adding or removing
 QML files:
@@ -30,9 +30,9 @@ python3 scripts/gen_qmldirs.py
 
 ## Own files, never Tacit's
 
-- Config: `~/.config/tacit-shell/config.json`
+- Config: `~/.config/kit/config.json`
 - Generated palette and measurements:
-  `~/.local/state/quickshell/tacit-shell/user/generated/`
+  `~/.local/state/quickshell/kit/user/generated/`
   (`colors.json`, `colors-lock.json`, `seethrough.json`, `bar_luminance.json`)
 
 Wallpaper colours come from the bundled minimal

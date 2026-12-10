@@ -21,7 +21,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/tacit-shell"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/kit"
 GENERATED="$STATE_DIR/user/generated"
 mkdir -p "$GENERATED"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,7 +44,7 @@ fi
 # No image (a colour-only call): keep the current wallpaper from our config.
 if [[ -z "$IMAGE" || ! -f "$IMAGE" ]]; then
   IMAGE="$(python3 -c 'import json,os
-p=os.path.expanduser("~/.config/tacit-shell/config.json")
+p=os.path.expanduser("~/.config/kit/config.json")
 try: print(json.load(open(p)).get("background",{}).get("wallpaperPath",""))
 except Exception: pass' 2>/dev/null)"
 fi

@@ -8,7 +8,7 @@ import json, os, sys
 from PIL import Image, ImageFilter
 
 STATE = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-GENERATED = os.path.join(STATE, "quickshell/tacit-shell/user/generated")
+GENERATED = os.path.join(STATE, "quickshell/kit/user/generated")
 
 
 def linear(v):

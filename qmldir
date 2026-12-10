@@ -2,5 +2,5 @@ module qs
 singleton GlobalStates 1.0 GlobalStates.qml
 ReloadPopup 1.0 ReloadPopup.qml
 killDialog 1.0 killDialog.qml
+kit-settings 1.0 kit-settings.qml
 shell 1.0 shell.qml
-tacit-settings 1.0 tacit-settings.qml

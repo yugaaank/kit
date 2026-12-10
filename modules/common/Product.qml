@@ -7,7 +7,7 @@ import Quickshell
 // JsonAdapter: none of this belongs in the user's config.json, where a stale copy would
 // outlive the build that wrote it.
 Singleton {
-    readonly property string name: "Tacit"
+    readonly property string name: "Kit"
     readonly property string version: "0.1.0"
     readonly property string nameAndVersion: `${Product.name} ${Product.version}`
 }

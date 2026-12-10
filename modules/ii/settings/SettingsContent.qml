@@ -204,10 +204,10 @@ Item {
                         buttonText: justCopied ? Translation.tr("Path copied") : Translation.tr("Config file")
                         expanded: navRail.expanded
                         downAction: () => {
-                            Qt.openUrlExternally(`${Directories.config}/tacit-shell/config.json`);
+                            Qt.openUrlExternally(`${Directories.config}/kit/config.json`);
                         }
                         altAction: () => {
-                            Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/tacit-shell/config.json`);
+                            Quickshell.clipboardText = CF.FileUtils.trimFileProtocol(`${Directories.config}/kit/config.json`);
                             fab.justCopied = true;
                             revertTextTimer.restart()
                         }

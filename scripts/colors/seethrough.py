@@ -12,7 +12,7 @@ import json, os, sys
 from PIL import Image, ImageFilter
 
 STATE = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-GENERATED = os.path.join(STATE, "quickshell/tacit-shell/user/generated")
+GENERATED = os.path.join(STATE, "quickshell/kit/user/generated")
 
 # the designed see-through: foot.ini alpha 0.85, inactive_opacity 0.82, the frost (Appearance.colPanelFrost) at 0.76
 WINDOW, UNFOCUSED, FROST = 0.15, 0.18, 0.24

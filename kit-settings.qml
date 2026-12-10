@@ -872,7 +872,7 @@ ApplicationWindow {
     // through `settingsApp picked`. The callback gets the first path; Cancel calls nothing.
     // A folder is `pickdir`: Choose with nothing selected takes the folder the window shows, where
     // `pick` waits for a file to be selected and would hand back a picture for a wallpaper folder.
-    readonly property string selfPath: FileUtils.trimFileProtocol(Quickshell.shellPath("tacit-settings.qml"))
+    readonly property string selfPath: FileUtils.trimFileProtocol(Quickshell.shellPath("kit-settings.qml"))
     property var pickDone: null
     property bool pickImages: false
     function startPick(folder, label, images, dir, done) {

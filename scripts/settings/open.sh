@@ -5,7 +5,7 @@
 # forward, and -n stops a second start from making a second window.
 # (Trimmed from Tacit's opener: plain `hyprctl dispatch focuswindow`
 # instead of the hl.dsp Lua call, which needs Tacit's session config.)
-app="$(dirname "$(readlink -f "$0")")/../../tacit-settings.qml"
+app="$(dirname "$(readlink -f "$0")")/../../kit-settings.qml"
 page="${1:-}"
 
 if [ "$page" = "--toggle" ]; then
