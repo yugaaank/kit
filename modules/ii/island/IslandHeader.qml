@@ -361,8 +361,6 @@ Item {
             return trackTitleWing;
         case "activity":
             return activityNameWing;
-        case "greeting":
-            return greetingWing;
         case "reload":
             return reloadMarkWing;
         case "brief":
@@ -408,8 +406,6 @@ Item {
             return trackArtistWing;
         case "activity":
             return activityBarWing;
-        case "greeting":
-            return greetingDateWing;
         case "reload":
             return reloadWordWing;
         case "brief":
@@ -620,8 +616,6 @@ Item {
                     return "grid_view";
                 if (state === "activity")
                     return "progress_activity";
-                if (state === "greeting")
-                    return "waving_hand";
                 return wingItem.p?.icon ?? "info";
             }
             WingText {
@@ -1004,19 +998,6 @@ Item {
         }
     }
 
-    // -- greeting
-    Component {
-        id: greetingWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                point: true
-                text: (IslandController.payload?.text ?? "").replace(/\.$/, "")
-            }
-        }
-    }
 
     // The restart brief: sessions left, uncommitted repos right, text only.
     Component {
@@ -1040,18 +1021,6 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignRight
                 text: IslandController.payload?.right ?? ""
-            }
-        }
-    }
-    Component {
-        id: greetingDateWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: Qt.formatDate(new Date(), "ddd d MMM")
             }
         }
     }

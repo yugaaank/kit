@@ -723,11 +723,6 @@ Singleton {
                 // Pull requests watched (owner/name): merged, failing checks, review requested
                 // peek once each and go into the day record. Needs `gh auth login`.
                 property list<string> prRepos: []
-                property JsonObject greeting: JsonObject {
-                    property bool enable: true
-                    // Empty falls through to profile.displayName, and then to no name at all.
-                    property string name: ""
-                }
                 // no notification: notifications are the pop-ups' and the centre's, never the notch's; a saved
                 // one is not read (the adapter reads only what it declares) and goes at the next save
                 property JsonObject states: JsonObject {
@@ -741,7 +736,6 @@ Singleton {
                     property bool download: true // a new file in ~/Downloads peeks in the notch
                 }
                 property JsonObject hold: JsonObject { // milliseconds
-                    property int greeting: 4200
                     property int power: 2600
                     property int battery: 4000
                     property int meter: 1300

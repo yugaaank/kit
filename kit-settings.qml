@@ -2010,12 +2010,6 @@ ApplicationWindow {
                     checked: Config.options.island.showInFullscreenWhilePlaying
                     onToggled: value => Config.options.island.showInFullscreenWhilePlaying = value
                 }
-                SwitchRow {
-                    label: "Say hello when you log in"
-                    enabled: Config.options.island.enable
-                    checked: Config.options.island.greeting.enable
-                    onToggled: value => Config.options.island.greeting.enable = value
-                }
             }
 
             Group {
@@ -3513,13 +3507,11 @@ ApplicationWindow {
                 FieldRow {
                     glyph: "badge"
                     label: "Your name"
-                    description: "The notch uses it to say hello"
+                    description: "Used by apps that show who is signed in"
                     placeholder: SystemInfo.username
                     text: Config.options.profile.displayName
-                    // the notch says hello by the first word of it: Setup's first name was kept on its own and won
                     onCommitted: value => {
                         Config.options.profile.displayName = value;
-                        Config.options.island.greeting.name = value.trim().split(/\s+/)[0] ?? "";
                     }
                 }
                 SettingRow {

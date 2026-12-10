@@ -98,25 +98,6 @@ ContentPage {
             }
         }
 
-        ContentSubsection {
-            title: Translation.tr("Greeting")
-            GroupedList {
-                ConfigSwitch {
-                    buttonIcon: "waving_hand"
-                    text: Translation.tr("Greet at startup")
-                    checked: Config.options.island.greeting.enable
-                    onSwitched: (value) => { Config.options.island.greeting.enable = value }
-                }
-                ConfigTextArea {
-                    Layout.fillWidth: true
-                    buttonIcon: "person"
-                    text: Translation.tr("Name in the greeting")
-                    placeholderText: Translation.tr("Leave empty to use your profile name")
-                    value: Config.options.island.greeting.name
-                    onValueChanged: { Config.options.island.greeting.name = value }
-                }
-            }
-        }
     }
 
     ContentSection {

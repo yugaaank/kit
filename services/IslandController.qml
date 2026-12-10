@@ -121,9 +121,8 @@ Singleton {
     function holdFor(name) {
         const hold = Config.options.island.hold;
         switch (name) {
-        case "greeting":
         case "reload":
-            return hold.greeting;
+            return 4200;
         case "battery":
             return hold.battery;
         case "timerDone":
@@ -184,7 +183,7 @@ Singleton {
     function request(name, data, priority) {
         if (!root.enabled || root.suppressed)
             return;
-        if (!root.warmedUp && name !== "greeting")
+        if (!root.warmedUp)
             return;
         if (root.transientShowing && root.transientState === name) {
             root.payload = data ?? ({});
@@ -358,7 +357,6 @@ Singleton {
             return 140;
         case "activity":
             return 150;
-        case "greeting":
         case "reload":
             return 118;
         case "brief":
@@ -584,22 +582,6 @@ Singleton {
     }
 
     // ------------------------------------------------------------------ voice
-    function greetingLine() {
-        const name = (Config.options.island.greeting.name || Config.options.profile.displayName || "").trim();
-        const hour = DateTime.hour24;
-        let line;
-        if (hour < 5)
-            line = "Still up";
-        else if (hour < 12)
-            line = "Morning";
-        else if (hour < 17)
-            line = "Afternoon";
-        else if (hour < 21)
-            line = "Evening";
-        else
-            line = "Late one";
-        return name.length > 0 ? `${line}, ${name}.` : `${line}.`;
-    }
 
     function batteryPercent() {
         return Math.round(Battery.percentage * 100);
@@ -607,7 +589,7 @@ Singleton {
 
     // ------------------------------------------------------------------ startup
     // Set by ReloadPopup when this shell came from a reload: the first word is then the reload's,
-    // not a greeting (it used to greet on every reload).
+    // (there is no greeting peak on reload anymore).
     property bool afterReload: false
     function noteReload() {
         root.afterReload = true;
@@ -623,10 +605,6 @@ Singleton {
             root.lastWifiConnected = Network.wifiStatus === "connected";
             if (root.afterReload && !root.suppressed) {
                 root.request("reload", {}, 100);
-            } else if (Config.options.island.greeting.enable && !root.suppressed) {
-                root.request("greeting", {
-                    "text": root.greetingLine()
-                }, 100);
             }
             // a start on a network that wants its sign-in page: said once the first burst is over
             if (Config.options.island.states.network)
