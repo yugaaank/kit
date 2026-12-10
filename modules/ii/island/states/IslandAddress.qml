@@ -13,11 +13,11 @@ import qs.modules.common.functions
  * tacit-render-2026-09-30/notchfloat.qml). The notch draws; the browser answers over its socket
  * (IslandController.addressSocket), one JSON object a line: hello brings the page, the keys
  * typed before the sheet had them, the rows under the line before anything is typed (`where`,
- * and { where } again when they change) and what Ask Praxis hands over; each change of the text
+ * and { where } again when they change) and what Ask hands over; each change of the text
  * asks for rows ({ query, text, seq }, answered { rows, seq, dest }), and Enter, Alt+Enter,
  * Shift+Enter and Esc say go, go new (Ctrl+T: background), reload and close. Ctrl+L opens with
  * the link all selected and Where next under it; Ctrl+T ("new") with an empty line, Recent and
- * Earlier under it. Tab, or Enter on Ask Praxis, hands the question to the notch's Ask.
+ * Earlier under it. Tab, or Enter on Ask, hands the question to the notch's Ask.
  */
 Item {
     id: addr
@@ -192,7 +192,7 @@ Item {
             rowList.contentY = top + 40 - rowList.height;
     }
     // Enter: the row picked for the text as it is, else the text; untouched, the where row picked,
-    // else the link. Ask Praxis asks.
+    // else the link. Ask asks.
     function go(where) {
         const text = input.text.trim();
         const row = addr.rows[addr.current];
@@ -208,7 +208,7 @@ Item {
         else if (text !== "")
             addr.finish({ op: "go", text: text, where: where });
     }
-    // Tab, or Enter on Ask Praxis: the question (a ? dropped) goes to the browser
+    // Tab, or Enter on Ask: the question (a ? dropped) goes to the browser
     // helper as-is; this standalone shell has no notch chat to hand it to.
     function praxis() {
         if (addr.finished)
@@ -444,7 +444,7 @@ Item {
         }
 
         // the rows: Where next (or Recent and Earlier) before anything is typed; then Search the web,
-        // Ask Praxis, Open and Been here, as the browser's card lists them
+        // Ask, Open and Been here, as the browser's card lists them
         Flickable {
             id: rowList
             x: 8
@@ -499,7 +499,7 @@ Item {
                             mipmap: true
                             asynchronous: true
                         }
-                        // Ask Praxis's diamond, filled in the accent (the render's)
+                        // Ask's diamond, filled in the accent (the render's)
                         MaterialSymbol {
                             readonly property bool praxis: row.modelData.kind === "praxis"
                             visible: !row.label && !face.visible

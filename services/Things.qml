@@ -100,7 +100,6 @@ Singleton {
             list.push({ "id": "phone", "label": PhoneLink.menuWords, "glyph": "smartphone", "run": () => root.toPhone(path) });
         if (!DropShelf.items.includes(path))
             list.push({ "id": "park", "label": "Park on the shelf", "glyph": "stacks", "run": () => DropShelf.addItems(["file://" + encodeURI(path)]) });
-        list.push({ "id": "hand", "label": "Hand to Praxis", "glyph": "smart_toy", "run": () => root.hand(path) });
         if (t.kind === "image")
             list.push({ "id": "wallpaper", "label": "Set as wallpaper", "glyph": "wallpaper", "run": () => Wallpapers.apply(path) });
         list.push({ "id": "path", "label": "Copy path", "glyph": "content_copy", "run": () => root.copyPath(path) });
@@ -169,14 +168,6 @@ Singleton {
     function openInCode(path, asProject) {
         Quickshell.execDetached(asProject ? [`${Directories.tacitBin}/code-open`, path.replace(/\/$/, "")]
             : [`${Directories.tacitBin}/code-file`, path, "0"]);
-    }
-    function hand(path) {
-        // A new session, opened where the file actually is: a tarball in Downloads is not a
-        // question about whichever repo happened to be open last. The notch says it started,
-        // and the session's own row appears there a moment later through the hook.
-        const dir = path.replace(/\/[^/]*$/, "") || FileUtils.trimFileProtocol(Directories.home);
-        Recents.launch(dir, `Look at ${path}. What is this, and what should I do about it?`);
-        IslandController.request("copied", { "icon": "smart_toy", "text": `Handed to Praxis · ${path.split("/").pop()}` }, 70);
     }
     function toPhone(path) {
         PhoneLink.send([path]);
