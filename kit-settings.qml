@@ -1814,7 +1814,7 @@ ApplicationWindow {
                     visible: barShown && !Config.options.bar.showBackground
                     glyph: "layers"
                     label: "Shadow"
-                    description: "Shadow under the bar's text and icons while its background is hidden"
+                    description: "Backing shadow behind the bar's text and icons while its background is hidden"
                     checked: Config.options.bar.showShadow
                     onToggled: value => Config.options.bar.showShadow = value
                 }

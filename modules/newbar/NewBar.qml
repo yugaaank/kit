@@ -93,7 +93,7 @@ Scope {
                         id: zoneScrim
                         required property string modelData
                         required property int index
-                        visible: !Config.options.bar.showBackground
+                        visible: !Config.options.bar.showBackground && Config.options.bar.showShadow
                         x: parent.width * index / 3
                         width: parent.width / 3
                         anchors.top: parent.top
