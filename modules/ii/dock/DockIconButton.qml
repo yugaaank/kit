@@ -29,7 +29,7 @@ Item {
     readonly property bool appIsActive: toplevels.some(t => t.activated === true)
     readonly property var known: ({ "settings": "tune", "foot": "terminal", "thyris": "public", "browser": "public", "browser-cef": "public" })
     readonly property string symbol: known[appToplevel?.appId ?? ""] ?? ""
-    readonly property int iconSize: Math.max(24, Config.options.dock.height - 24)
+    readonly property int iconSize: Config.options.dock.iconSize
 
     property var entry: null
     property int entriesRead: 0

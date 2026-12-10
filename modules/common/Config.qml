@@ -842,6 +842,7 @@ Singleton {
                 property bool showMedia: true
                 property bool monochromeIcons: true
                 property real height: 60
+                property real iconSize: 36
                 property real hoverRegionHeight: 10
                 property bool pinnedOnStartup: false
                 property string hideMode: "hover" // always: docked, pushes windows up | hover: reveal on hover | smart: hidden only while a maximized window is on this workspace

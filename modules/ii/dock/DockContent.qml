@@ -40,7 +40,7 @@ Item {
             || (Config.options.dock.hoverToReveal && hitbox.containsMouse);
     }
 
-    readonly property int dockHeight: Config.options.dock.height
+    readonly property int dockHeight: Config.options.dock.iconSize + 24
     readonly property int bottomMargin: Tacit.space.m
 
     implicitWidth: contentRow.implicitWidth + 32
@@ -109,52 +109,6 @@ Item {
                 anchors.centerIn: parent
                 spacing: Tacit.space.xs
 
-                // Pin the dock open (the rotated pin is Ambxst's cue, kept)
-                Item {
-                    visible: Config.options.dock.showPinButton && root.hideMode !== "always"
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: 32
-                    implicitHeight: 32
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Tacit.radius.panel
-                        color: root.pinned ? ColorUtils.applyAlpha(Tacit.accent, 0.18)
-                            : pinHover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hover)
-                            : "transparent"
-                    }
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "keep"
-                        iconSize: 16
-                        color: root.pinned ? Tacit.accent : Tacit.inkMain
-                        rotation: root.pinned ? 0 : 45
-
-                        Behavior on rotation {
-                            NumberAnimation {
-                                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-                            }
-                        }
-                    }
-                    HoverHandler {
-                        id: pinHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        onTapped: root.pinned = !root.pinned
-                    }
-                }
-
-                Rectangle {
-                    visible: Config.options.dock.showPinButton && root.hideMode !== "always"
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 1
-                    height: 26
-                    color: Tacit.hairline
-                }
-
                 Repeater {
                     model: ScriptModel {
                         values: TaskbarApps.apps
@@ -191,7 +145,7 @@ Item {
                     }
                     MaterialSymbol {
                         anchors.centerIn: parent
-                        text: "apps"
+                        text: "search"
                         iconSize: 19
                         color: Tacit.inkMain
                     }
