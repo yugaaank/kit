@@ -3,28 +3,46 @@
 A standalone Quickshell shell for Hyprland or eswm: notch, bar, floating
 dock, panels, lockscreen and a trimmed Settings app, with every piece of
 session/OS integration stripped out. No Tacit session, packages, `bin/`
-helpers or setup flow — it runs from this folder against either compositor
-(the workspace bar is fed by a compositor backend for each).
+helpers or setup flow — `./install.sh` copies it to a prefix and wires it
+into either compositor (the workspace bar is fed by a compositor backend
+for each). Wallpapers are skwd-wall's job in both sessions (`Super+,`).
+
+## Install
+
+```sh
+./install.sh            # copy to ~/.local/share/kit + wire Hyprland and/or eswm
+./install.sh --help     # flags: --link, --prefix, --compositor, --start, --uninstall
+```
+
+The installer checks for the runtime tools, copies this repo (minus `.git`)
+to the prefix, and adds only what's missing to the compositor configs:
+autostart, `Super+,` (the skwd-wall picker), `Super+Shift+S` (frozen-frame
+screenshot) and `Super+I` (Settings), plus `KIT_SHELL` for Hyprland's lua
+layout. Both the dots-hyprland `custom/` lua layout and a classic
+`hyprland.conf` are supported, as is eswm's Lua config. Re-running is safe;
+`--uninstall` removes the copy and every line it added. Your config and
+shell state are never touched.
+
+Requirements: Hyprland or eswm, Quickshell (`qs` — `sudo pacman -S quickshell`
+on Arch), and `grim`, `slurp`, `wl-clipboard`, `cliphist`, `imagemagick`,
+`wtype` (on-screen keyboard typing), `xdg-user-dirs` and `python3`, plus
+`skwd-wall-v2` for wallpaper picking/display. The installer warns about
+anything missing instead of failing.
 
 ## Run
 
 ```sh
-./run.sh -d                                   # start (daemonised)
-qs kill -p ~/Projects/kit/shell.qml   # stop
-qs log -p ~/Projects/kit/shell.qml    # logs
+~/.local/share/kit/run.sh -d                  # start (daemonised)
+qs kill -p ~/.local/share/kit/shell.qml       # stop
+qs log -p ~/.local/share/kit/shell.qml        # logs
 ```
 
-Stop uses the `shell.qml` path because that is the config path `run.sh`
-registers; if the folder moves, update the commands (or run
-`qs kill -p "$PWD/shell.qml"` from inside the folder).
-
-Requirements: Hyprland or eswm, Quickshell (`qs`), `cliphist` (the clipboard
-manager and history), and — only for wallpaper colour generation — a
-`python3` with `Pillow` and `materialyoucolor`. `run.sh`
-puts this folder on `QML_IMPORT_PATH` and exports `KIT_SHELL`; the QML
-imports `qs.*` modules, registered by the root `qs` symlink plus the
-per-directory `qmldir` files. Regenerate those after adding or removing
-QML files:
+From a fresh clone without installing, `./run.sh -d` in this folder does
+the same (stop uses that folder's `shell.qml` path, since it is the config
+path `run.sh` registers). `run.sh` puts the folder on `QML_IMPORT_PATH`
+and exports `KIT_SHELL`; the QML imports `qs.*` modules, registered by the
+root `qs` symlink plus the per-directory `qmldir` files. Regenerate those
+after adding or removing QML files:
 
 ```sh
 python3 scripts/gen_qmldirs.py
@@ -32,23 +50,22 @@ python3 scripts/gen_qmldirs.py
 
 ## Own files, never Tacit's
 
-- Config: `~/.config/kit/config.json`
-- Generated palette and measurements:
-  `~/.local/state/quickshell/kit/user/generated/`
-  (`colors.json`, `colors-lock.json`, `seethrough.json`, `bar_luminance.json`)
+- Config: `~/.config/kit/config.json` (created with defaults on first run)
+- State: `~/.local/state/quickshell/kit/user/` (todo, notes, desktop icon order)
 
-Wallpaper colours come from the bundled minimal
-`scripts/colors/switchwall.sh` — it writes only those JSON files. Nothing
-rewrites GTK/KDE/Hyprland/terminal themes, and Game Mode / Anti-Flashbang
-apply `hyprctl keyword`s at runtime instead of editing config files.
+The palette is the built-in default colours in
+`modules/common/Appearance.qml` — nothing is generated from the wallpaper
+anymore, and nothing rewrites GTK/KDE/Hyprland/terminal themes. Game Mode /
+Anti-Flashbang apply `hyprctl keyword`s at runtime instead of editing
+config files.
 
 ## What's in it
 
 Notch/island (calendar in the open sheet), the new bar, a floating dock
-(hide modes: always / hover / smart, in Settings > Bar), desktop background
-and icons, overview launcher, control panel (SidebarRight, with a clipboard
+(hide modes: always / hover / smart, in Settings > Bar), desktop icons and
+widgets, overview launcher, control panel (SidebarRight, with a clipboard
 manager section), system drawers (network, Bluetooth, battery, brightness,
-tray), volume/OSD, media controls, on-screen keyboard, wallpaper selector,
+tray), volume/OSD, media controls, on-screen keyboard,
 the lockscreen (`WlrLock` + PAM, via `qs ipc call lock activate`), session
 screen, and a trimmed Settings app (Quick, General, Notch, Bar — including
 dock icon size, background and hide mode — Network, Bluetooth, Desktop,
@@ -69,7 +86,10 @@ scripts/settings/open.sh [page]   # or --toggle
   sheet, no sign-in flow, no session rows, no hand-offs. Notifications are
   gone too by design: no toasts, no notification centre, no notch alerts —
   history lives quietly in the control panel. The file-parking shelf is
-  gone as well (drops open files / copy text instead). Praxis, Pinax/Files,
+  gone as well (drops open files / copy text instead). Wallpaper management
+  is gone too: no selector, changer or palette generation in Kit —
+  skwd-wall (`Super+,`, its user daemon) draws and themes wallpapers in
+  both sessions. Praxis, Pinax/Files,
   Graphis, Viewer, Activity, the store, setup/welcome/bootlock, the
   Hyprland/Niri session config, portal pickers, the equalizer, the old bars
   and the screenshot region selector are deleted outright.
