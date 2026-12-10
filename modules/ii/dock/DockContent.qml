@@ -21,11 +21,24 @@ Item {
 
     readonly property bool hasWindows: WM.windowList.length > 0
     readonly property bool fullscreenHere: WM.fullscreenOnMonitor(screen?.name ?? "")
+    readonly property string hideMode: Config.options.dock.hideMode
+    readonly property int activeWsId: WM.activeWorkspaceForMonitor(screen?.name ?? "")?.id ?? -1
+    readonly property bool maximizedHere: root.fullscreenHere
+        || WM.windowList.some(w => w.mode === "maximized" && w.workspaceId === root.activeWsId)
 
-    readonly property bool reveal: root.fullscreenHere
-        ? (Config.options.dock.hoverToReveal && hitbox.containsMouse)
-        : (root.pinned || !root.hasWindows
-            || (Config.options.dock.hoverToReveal && hitbox.containsMouse))
+    // Hide modes: always (docked, pushes windows up via exclusiveZone), hover (reveal on
+    // hover/pin/empty desktop), smart (like hover, but a maximized window on this
+    // workspace hides it even when nothing is hovered). Fullscreen always hides to hover.
+    readonly property bool reveal: {
+        if (root.hideMode === "always")
+            return true;
+        if (root.fullscreenHere)
+            return Config.options.dock.hoverToReveal && hitbox.containsMouse;
+        if (root.hideMode === "smart" && root.maximizedHere)
+            return Config.options.dock.hoverToReveal && hitbox.containsMouse;
+        return root.pinned || !root.hasWindows
+            || (Config.options.dock.hoverToReveal && hitbox.containsMouse);
+    }
 
     readonly property int dockHeight: Config.options.dock.height
     readonly property int bottomMargin: Tacit.space.m
@@ -98,7 +111,7 @@ Item {
 
                 // Pin the dock open (the rotated pin is Ambxst's cue, kept)
                 Item {
-                    visible: Config.options.dock.showPinButton
+                    visible: Config.options.dock.showPinButton && root.hideMode !== "always"
                     Layout.alignment: Qt.AlignVCenter
                     implicitWidth: 32
                     implicitHeight: 32
@@ -135,7 +148,7 @@ Item {
                 }
 
                 Rectangle {
-                    visible: Config.options.dock.showPinButton
+                    visible: Config.options.dock.showPinButton && root.hideMode !== "always"
                     Layout.alignment: Qt.AlignVCenter
                     width: 1
                     height: 26
@@ -187,7 +200,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        onTapped: Quickshell.execDetached(["qs", "-p", Directories.shellFile, "ipc", "call", "search", "toggle"])
+                        onTapped: Quickshell.execDetached(["qs", "-p", Directories.shellFile, "ipc", "call", "search", "open"])
                     }
                 }
             }

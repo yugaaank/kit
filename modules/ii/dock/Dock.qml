@@ -9,9 +9,10 @@ import qs.services
 // The dock, one per screen: a floating bar at the bottom edge, shown on
 // hover (or pinned), hidden otherwise. Adapted from Ambxst's dock
 // (modules/dock) onto Kit's tokens and data (TaskbarApps, AppScope).
-// Never reserves screen space (exclusiveZone 0) and never takes the
-// keyboard: hover-opened surfaces don't grab keys, and its buttons only
-// launch/focus — the launcher palette it opens holds keys itself.
+// Never takes the keyboard: hover-opened surfaces don't grab keys, and
+// its buttons only launch/focus — the launcher palette it opens holds
+// keys itself. In the always hide-mode it does reserve its height
+// (exclusiveZone, constant while docked) so windows sit above it.
 Scope {
     id: root
 
@@ -25,7 +26,7 @@ Scope {
             screen: modelData
 
             anchors.bottom: true
-            exclusiveZone: 0
+            exclusiveZone: Config.options.dock.hideMode === "always" ? dockContent.implicitHeight : 0
             exclusionMode: ExclusionMode.Ignore
 
             implicitWidth: dockContent.implicitWidth
