@@ -99,7 +99,7 @@ Scope {
             property int focusIndex: 3 // Lock: the one that cannot hurt
             // Shut down, Restart, Log out, Hibernate and Firmware (a restart into the firmware's setup) take every open
             // window with them and there is no undo: they ask a second time. The other three run on the first press.
-            readonly property var twoPress: [0, 1, 4, 5, 6]
+            readonly property var twoPress: [0, 4, 5, 6]
             property int armedIndex: -1
             // when it was armed: a second press as quick as a double click's is that click, not a "Press again"
             property double armedAt: 0
