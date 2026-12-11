@@ -132,6 +132,13 @@ EOF
         || warn "hyprpicker missing (only the Settings eyedropper needs it): sudo pacman -S hyprpicker"
     command -v vicinae >/dev/null 2>&1 \
         || warn "vicinae missing (it is the app launcher; the keys will have nothing to open): sudo pacman -S vicinae"
+    # the bar's global menu: GTK apps only export their menus when this module
+    # is loaded (GTK_MODULES, set in the Hyprland env below); without it the
+    # bar just keeps showing window titles. Qt/GMenu apps use their own
+    # modules (libdbusmenu-qt, gmenudbusmenuproxy) and need no env.
+    if command -v pacman >/dev/null 2>&1 && ! pacman -Qq appmenu-gtk-module >/dev/null 2>&1; then
+        warn "appmenu-gtk-module missing (the bar's global menu needs it for GTK apps): sudo pacman -S appmenu-gtk-module"
+    fi
 }
 
 # ---------------------------------------------------------------- detection
@@ -209,6 +216,10 @@ hypr_lua() {
         ensure_line "$envfile" "hl.env(\"KIT_SHELL\", \"$PREFIX\")"
     fi
 
+    # global menu: GTK apps export their menus to the shell's registrar only
+    # when appmenu-gtk-module is loaded into them (check_deps warns without it)
+    ensure_line "$envfile" 'hl.env("GTK_MODULES", "appmenu-gtk-module")'
+
     # autostart, unless a run.sh exec already lives in the execs files
     if grep -qs 'run\.sh' "$custom/execs.lua" "$CFGHOME/hypr/port/hyprland/execs.lua" 2>/dev/null; then
         log "a kit autostart exec already exists — not adding another"
@@ -248,6 +259,7 @@ hypr_conf() {
     fi
     {
         printf '%s begin (managed by install.sh)\n' "$CTAG"
+        printf 'env = GTK_MODULES,appmenu-gtk-module\n'
         printf 'exec-once = %s/run.sh -d\n' "$PREFIX"
         printf 'exec-once = vicinae server --replace\n'
         printf 'bind = SUPER, Space, exec, bash %s/scripts/vicinae-launch.sh toggle\n' "$PREFIX"

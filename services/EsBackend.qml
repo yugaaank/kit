@@ -35,6 +35,8 @@ Scope {
             appId: w.app_id,
             workspaceId: w.workspace,
             focused: w.focused === true,
+            // eswm's snapshot carries no pid: GlobalMenu falls back to appId matching
+            pid: 0,
             mapped: w.mapped === true,
             mode: w.mode,
             rect: w.rect,
