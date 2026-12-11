@@ -24,6 +24,10 @@ Singleton {
     // threw out of the Timer handler and nothing ever re-read: bar, notch and panels stayed on the
     // previous wallpaper's colours until the wallpaper was changed again.
     property int readAttempts: 0
+    // the m3keys Appearance actually declares (error_dim in the file has none;
+    // reading a missing QML property warns, so membership is tested against
+    // this set instead of probing the object)
+    property var knownM3Keys: null
     function retryRead() {
         // useLockTheme()/useLiveTheme() blank filePath for a tick; there is nothing to re-read yet
         if (root.filePath.length === 0 || root.readAttempts >= 5) return
@@ -45,12 +49,18 @@ Singleton {
             return
         }
         root.readAttempts = 0
+        if (root.knownM3Keys === null) {
+            root.knownM3Keys = new Set();
+            for (const k in Appearance.m3colors)
+                root.knownM3Keys.add(k);
+        }
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase
                 const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
                 const m3Key = `m3${camelCaseKey}`
-                Appearance.m3colors[m3Key] = json[key]
+                if (root.knownM3Keys.has(m3Key))
+                    Appearance.m3colors[m3Key] = json[key]
             }
         }
         Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
