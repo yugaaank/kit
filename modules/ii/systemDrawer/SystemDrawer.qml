@@ -106,7 +106,9 @@ Scope {
         exclusiveZone: 0
         readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
         readonly property int cove: floating ? 0 : 12
-        readonly property int topGap: floating ? 8 : 0
+        // the one float gap (Tacit.space.m, as the dock's bottomMargin):
+        // every floating surface hangs the same distance off its edge
+        readonly property int topGap: floating ? Tacit.space.m : 0
         // Follow the body's own width when it declares one, so a drawer can hug its content.
         readonly property real bodyWidth: (bodyLoader.item?.implicitWidth > 0)
             ? bodyLoader.item.implicitWidth : drawer.drawerWidth

@@ -3,6 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Widgets
 import qs
 import qs.services
@@ -10,6 +12,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.ii.sidebarRight.calendar
+import qs.modules.tacit.card
 
 /**
  * The quiet notch, after boring.notch (ContentView.swift). One 34px header docked into the
@@ -87,6 +90,66 @@ Item {
             root.selected = root.nextRow(-1, 1);
             root.forceActiveFocus();
         }
+        root.flyMediaArt();
+    }
+
+    // The media art's flight between the header wing (at rest) and the player
+    // card (in the home sheet): one copy morphs from the wing's 20px rect to
+    // the card's 44px one on the sheet's own geometry motion, and back on
+    // close. Both real arts hide while it flies (the wing's through
+    // IslandHeader.artSuppressed, the card's in musicCard below).
+    property bool artFlightActive: false
+    property int artFlyDuration: 450
+    property var artFlyCurve: Appearance.animationCurves.emphasizedDecel
+    property real flyToX: 0
+    property real flyToY: 0
+    property real flyToW: 20
+    property real flyToH: 20
+    // Wing art at rest: 20x20 at the wing loader's leftMargin 10, centred in
+    // the loader's 24px, itself centred in the header.
+    function headerArtRect() {
+        return { "x": 10, "y": (34 * IslandController.notchScale - 24) / 2 + 2, "w": 20, "h": 20 };
+    }
+    // Card art in the open home sheet: left margin 20 + the player column's
+    // centring pad (Tacit.space.xl * 2) = 44; down the left half: header,
+    // homeLeft's 12, profile 76 + gap 12, then the card's column (44 art row +
+    // 20 progress + 32 controls + 2*8 spacing) centred in what is left of the
+    // calendar's height. Keep in step with homeLeft/musicCard below.
+    function cardArtRect() {
+        const cardH = calWidget.implicitHeight - 24 - 76 - 12;
+        const contentH = 44 + 20 + 32 + 16;
+        return { "x": 44, "y": 34 * IslandController.notchScale + 12 + 76 + 12 + Math.max(0, (cardH - contentH) / 2), "w": 44, "h": 44 };
+    }
+    function flyMediaArt() {
+        if (root.view !== "home" || !IslandController.mediaVisible)
+            return;
+        if ((MprisController.activePlayer?.trackArtUrl ?? "").length === 0)
+            return;
+        let from, to;
+        if (root.open) {
+            from = root.headerArtRect();
+            to = root.cardArtRect();
+        } else {
+            const p = phArt.mapToItem(root, 0, 0);
+            from = { "x": p.x, "y": p.y, "w": phArt.width, "h": phArt.height };
+            to = root.headerArtRect();
+        }
+        if (flyArt.visible)   // a flight interrupted: fly on from where it is
+            from = { "x": flyArt.x, "y": flyArt.y, "w": flyArt.width, "h": flyArt.height };
+        root.artFlyDuration = root.geometryDuration;
+        root.artFlyCurve = root.geometryCurve;
+        flyArt.x = from.x;
+        flyArt.y = from.y;
+        flyArt.width = from.w;
+        flyArt.height = from.h;
+        flyArt.radius = root.open ? 5 : 12;
+        root.artFlightActive = true;
+        flyArt.radius = root.open ? 12 : 5;
+        root.flyToX = to.x;
+        root.flyToY = to.y;
+        root.flyToW = to.w;
+        root.flyToH = to.h;
+        flyAnim.restart();
     }
     focus: IslandController.keyboard && root.open
     Keys.onPressed: event => {
@@ -186,7 +249,11 @@ Item {
         ? (root.sheetSettled ? Appearance.animationCurves.standard : Appearance.animationCurves.expressiveDefaultSpatial)
         : (root.peekShowing ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel)
 
-    implicitWidth: root.open ? (root.view === "address" ? 680 : root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.view === "home" ? calWidget.width + 40 : root.openGeometry.w) : root.headerGeometry.w
+    // The home sheet is two halves, each a calendar rail (308) plus its 20px margin
+    // (656 today): the rail sits on the right, the left half holds the profile card
+    // on top and the placeholder player under it (both below). The player and rows
+    // under the halves use the full width.
+    implicitWidth: root.open ? (root.view === "address" ? 680 : root.view === "record" ? (root.recordMode === "saved" ? 520 : 660) : root.view === "home" ? (calWidget.width + 20) * 2 : root.openGeometry.w) : root.headerGeometry.w
     onViewChanged: { root.addressFollow(); }
     // The browser's address (states/IslandAddress.qml): its height is its item's; it stays opaque
     // (IslandController.addressOut) until the shape has folded back.
@@ -226,12 +293,13 @@ Item {
         const m = Math.max(0, Math.round((root.now - since) / 60000));
         return m < 1 ? "now" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
     }
-    // The media sheet keeps its 150 whole: the arrival rows under it (the loader
-    // reserves openRowsHeight) add to the sheet, they do not cut into it.
+    // Under the halves (calendar, and the player in the left half within its
+    // height) only the 12px breathing room before the arrival rows, which add
+    // to the sheet (openRowsHeight) and do not cut into the halves.
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
     // an app not answering: the prompt's body under the header
-    implicitHeight: 34 * IslandController.notchScale + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + (IslandController.mediaPresent ? 150 : 12) + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
+    implicitHeight: 34 * IslandController.notchScale + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + 12 + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -266,8 +334,6 @@ Item {
     // Compile the sheets once at startup so the first open is never cold.
     property var warmStates: []
     Component.onCompleted: {
-        const c = Qt.createComponent(Qt.resolvedUrl("states/IslandSheet.qml"), Component.Asynchronous);
-        root.warmStates.push(c);
         const d = Qt.createComponent(Qt.resolvedUrl("states/IslandAddress.qml"), Component.Asynchronous);
         d.statusChanged.connect(() => { if (d.status === Component.Error) console.warn("[Island] Address:", d.errorString()); });
         root.warmStates.push(d);
@@ -336,11 +402,13 @@ Item {
                 duration: Appearance.animationCurves.expressiveDefaultEffectsDuration
             }
         }
-        // No outline. Neither reference has one (boring.notch is a black cut-out, caelestia's
-        // panels are unstroked), and ours was darker than a light window behind the sheet, so
-        // it read as a black fringe down the right wall and around the bottom-right curve.
+        // The shared glass edge (dock, drawers, control centre): the hairline
+        // token, inset on the free sides only. In this token rather than a
+        // darker body shade, which read as a black fringe down the right wall.
         // The frost over the compositor blur is the separation.
-        borderWidth: 0
+        borderWidth: 1
+        borderColor: Appearance.colors.colLayer0Border
+        sheen: true
 
     }
     // The fold's first step: the body's colour fades in over the page through the hole, so the page leaves without a
@@ -707,6 +775,7 @@ Item {
             anchors.right: parent.right
             height: 34 * IslandController.notchScale
             notchState: root.headerState
+            artSuppressed: root.artFlightActive && !root.open
             // the window's middle (the screen's), here: the notch moves a whole pixel at a time while its width
             // changes, and the time keeps to this, not to the notch's own middle
             windowMid: root.parent ? root.parent.width / 2 - root.x : width / 2
@@ -747,13 +816,398 @@ Item {
                 Drag.supportedActions: Qt.CopyAction
             }
 
+            // On the right, at the sheet's 20px margin (the player and rows below
+            // use the same margin); the left half beside it is homeLeft below.
             CalendarWidget {
                 id: calWidget
                 visible: root.view === "home"
                 anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: 20
                 // Always extended: the full month, no week strip to unfold.
                 expandable: false
+            }
+
+            // The left half, spanning the calendar's own height (its content box:
+            // the 12px top and bottom margins the calendar column keeps inside
+            // itself), so the halves' edges line up in a four-row month as in a
+            // six-row one. Profile on top, player under it.
+            Item {
+                id: homeLeft
+                visible: root.view === "home"
+                anchors.left: parent.left
+                anchors.leftMargin: 20
+                anchors.right: calWidget.left
+                anchors.rightMargin: Tacit.space.l
+                anchors.top: parent.top
+                anchors.topMargin: Tacit.space.m
+                anchors.bottom: calWidget.bottom
+                anchors.bottomMargin: Tacit.space.m
+
+                // Who this is: the desktop user card's picture and lines, compressed
+                // to one row (UserCardWidget): the configured picture or ~/.face,
+                // the display name or the username, and the description line Settings
+                // shows (::uptime:: / ::distro:: / your own text) on the left; the
+                // username@hostname and the uptime right-aligned on the right, so
+                // short names do not leave the card's right half empty.
+                Rectangle {
+                    id: profileCard
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 76
+                    radius: Tacit.radius.slab
+                    color: Appearance.colors.colLayer1
+
+                    TacitPicture {
+                        id: avatarPic
+                        anchors.left: parent.left
+                        anchors.leftMargin: Tacit.space.m
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 48
+                        height: 48
+                        radius: 24
+                        readonly property string path: Config.options.profile.avatarPicture !== ""
+                            ? Config.options.profile.avatarPicture
+                            : Directories.userAvatarPathRicersAndWeirdSystems
+                        // Settings copies a new picture over the same file from its own
+                        // process: the file is watched, and the query changes the url,
+                        // so the new picture is read again rather than the one kept for it
+                        property int version: 0
+                        source: `file://${avatarPic.path}?${avatarPic.version}`
+                        cache: false
+                        sourceSize: Qt.size(96, 96)
+                        FileView {
+                            path: avatarPic.path
+                            preload: false
+                            watchChanges: true
+                            printErrors: false
+                            onFileChanged: avatarPic.version++
+                        }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 24
+                            visible: avatarPic.status !== Image.Ready
+                            color: Appearance.colors.colLayer2
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "account_circle"
+                                iconSize: 26
+                                color: Appearance.colors.colOnLayer2
+                            }
+                        }
+                    }
+                    Column {
+                        anchors.left: avatarPic.right
+                        anchors.leftMargin: Tacit.space.s
+                        anchors.right: profileMeta.left
+                        anchors.rightMargin: Tacit.space.l
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+
+                        StyledText {
+                            width: parent.width
+                            text: Config.options.profile.displayName === "" ? SystemInfo.username : Config.options.profile.displayName
+                            elide: Text.ElideRight
+                            font.pixelSize: Tacit.size.body
+                            font.weight: Font.DemiBold
+                            color: Tacit.inkMain
+                        }
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            font.pixelSize: Tacit.size.meta
+                            color: Tacit.inkSec
+                            text: {
+                                const d = Config.options.profile.descriptionText;
+                                if (d === "::uptime::")
+                                    return Translation.tr("Up • %1").arg(DateTime.uptime);
+                                return d === "::distro::" ? SystemInfo.distroName : d;
+                            }
+                        }
+                    }
+                    // Sized to its longest line, so a long login squeezes the name
+                    // (which elides) instead of pushing out of the card.
+                    Column {
+                        id: profileMeta
+                        anchors.right: parent.right
+                        anchors.rightMargin: Tacit.space.m
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.max(hostLine.implicitWidth, upLine.implicitWidth)
+                        spacing: 2
+
+                        StyledText {
+                            id: hostLine
+                            width: parent.width
+                            horizontalAlignment: Text.AlignRight
+                            text: SystemInfo.hostname !== "" ? `${SystemInfo.username}@${SystemInfo.hostname}` : SystemInfo.username
+                            elide: Text.ElideLeft
+                            font.pixelSize: Tacit.size.meta
+                            font.weight: Font.Medium
+                            color: Tacit.inkSec
+                        }
+                        StyledText {
+                            id: upLine
+                            width: parent.width
+                            horizontalAlignment: Text.AlignRight
+                            text: Translation.tr("Up • %1").arg(DateTime.uptime)
+                            elide: Text.ElideLeft
+                            font.pixelSize: Tacit.size.meta
+                            color: Tacit.inkMeta
+                        }
+                    }
+                }
+
+                // The player, in the left half: the live track's art, title and
+                // artist, its progress and the transport controls (the old
+                // IslandSheet under the halves). No player: the skeleton bars
+                // and 0:00 times it started as.
+                Rectangle {
+                    id: musicCard
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: profileCard.bottom
+                    anchors.topMargin: Tacit.space.m
+                    anchors.bottom: parent.bottom
+                    radius: Tacit.radius.slab
+                    color: Appearance.colors.colLayer1
+
+                    readonly property var player: MprisController.activePlayer
+                    readonly property bool hasPlayer: player !== null && IslandController.mediaPresent
+                    // Browsers often publish no length (Firefox: mpris:length absent, and
+                    // MprisPlayer.length then mirrors the position). Without one there is
+                    // no total and no fill, only the elapsed.
+                    readonly property bool lengthKnown: (player?.lengthSupported ?? false) && (player?.length ?? 0) > 0
+                    readonly property real length: lengthKnown ? player.length : 0
+                    readonly property real position: player?.position ?? 0
+                    readonly property real progress: lengthKnown ? Math.max(0, Math.min(1, position / length)) : 0
+
+                    // MprisPlayer.position only refreshes when asked; tick only while
+                    // this sheet is up and the track is playing.
+                    Timer {
+                        running: root.open && root.view === "home" && (musicCard.player?.isPlaying ?? false)
+                        interval: 1000
+                        repeat: true
+                        triggeredOnStart: true
+                        onTriggered: musicCard.player?.positionChanged()
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - Tacit.space.xl * 2
+                        spacing: Tacit.space.s
+
+                        Item {
+                            width: parent.width
+                            height: 44
+
+                            Rectangle {
+                                id: phArt
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 44
+                                height: 44
+                                radius: Tacit.radius.slab
+                                color: Appearance.colors.colLayer2
+
+                                TacitPicture {
+                                    id: artPic
+                                    anchors.fill: parent
+                                    radius: Tacit.radius.slab
+                                    source: musicCard.player?.trackArtUrl ?? ""
+                                    visible: status === Image.Ready && !root.artFlightActive
+                                    cache: true
+                                    sourceSize: Qt.size(88, 88)
+                                }
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    visible: artPic.status !== Image.Ready && !root.artFlightActive
+                                    text: "music_note"
+                                    iconSize: 22
+                                    color: Appearance.colors.colOnLayer2
+                                }
+                                // the art opens the player, as IslandSheet's did
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: musicCard.hasPlayer && !root.artFlightActive
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        IslandController.raisePlayer();
+                                        root.open = false;
+                                    }
+                                }
+                            }
+
+                            Column {
+                                anchors.left: phArt.right
+                                anchors.leftMargin: Tacit.space.m
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+
+                                StyledText {
+                                    width: parent.width
+                                    visible: musicCard.hasPlayer
+                                    text: musicCard.player?.trackTitle || Translation.tr("Unknown track")
+                                    elide: Text.ElideRight
+                                    font.family: Appearance.font.family.title
+                                    font.pixelSize: 16
+                                    font.weight: Font.DemiBold
+                                    color: IslandController.contentColor
+                                }
+                                Rectangle {
+                                    visible: !musicCard.hasPlayer
+                                    width: parent.width * 0.62
+                                    height: 11
+                                    radius: 5
+                                    color: Appearance.colors.colLayer2
+                                }
+                                StyledText {
+                                    width: parent.width
+                                    visible: musicCard.hasPlayer && (musicCard.player?.trackArtist ?? "").length > 0
+                                    text: musicCard.player?.trackArtist ?? ""
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 14
+                                    color: IslandController.subtextColor
+                                }
+                                Rectangle {
+                                    visible: !musicCard.hasPlayer
+                                    width: parent.width * 0.42
+                                    height: 9
+                                    radius: 4
+                                    color: Appearance.colors.colLayer2
+                                }
+                            }
+                        }
+
+                        Item {
+                            width: parent.width
+                            height: 20
+
+                            MouseArea {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: 22
+                                enabled: musicCard.lengthKnown && (musicCard.player?.canSeek ?? false)
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: event => {
+                                    musicCard.player.position = Math.max(0, Math.min(1, event.x / width)) * musicCard.length;
+                                }
+                            }
+
+                            Rectangle {
+                                id: phTrack
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                height: 4
+                                radius: 2
+                                color: Appearance.colors.colLayer2
+
+                                Rectangle {
+                                    height: parent.height
+                                    width: parent.width * musicCard.progress
+                                    radius: 2
+                                    color: Appearance.colors.colPrimary
+                                    Behavior on width {
+                                        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                                    }
+                                }
+                            }
+                            StyledText {
+                                anchors.left: parent.left
+                                anchors.top: phTrack.bottom
+                                anchors.topMargin: 3
+                                text: musicCard.hasPlayer ? TimerService.formatSeconds(Math.round(musicCard.position)) : "0:00"
+                                font.family: Appearance.font.family.numbers
+                                font.pixelSize: Tacit.size.meta
+                                color: Tacit.inkFaint
+                            }
+                            StyledText {
+                                anchors.right: parent.right
+                                anchors.top: phTrack.bottom
+                                anchors.topMargin: 3
+                                visible: musicCard.lengthKnown
+                                text: TimerService.formatSeconds(Math.round(musicCard.length))
+                                font.family: Appearance.font.family.numbers
+                                font.pixelSize: Tacit.size.meta
+                                color: Tacit.inkFaint
+                            }
+                            StyledText {
+                                anchors.right: parent.right
+                                anchors.top: phTrack.bottom
+                                anchors.topMargin: 3
+                                visible: !musicCard.lengthKnown
+                                text: "0:00"
+                                font.family: Appearance.font.family.numbers
+                                font.pixelSize: Tacit.size.meta
+                                color: Tacit.inkFaint
+                            }
+                        }
+
+                        // The transport, as IslandSheet's slot toolbar:
+                        // [shuffle] previous, play, next [repeat]; the outer
+                        // slots only exist when the player supports them.
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            height: 32
+                            spacing: Tacit.space.s
+
+                            IslandControlButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                visible: MprisController.shuffleSupported
+                                glyph: "shuffle"
+                                iconSize: 18
+                                toggled: MprisController.hasShuffle
+                                onActivated: MprisController.setShuffle(!MprisController.hasShuffle)
+                            }
+                            IslandControlButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                glyph: "skip_previous"
+                                iconSize: 20
+                                enabled: MprisController.canGoPrevious
+                                onActivated: MprisController.previous()
+                            }
+                            IslandControlButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 34
+                                implicitHeight: 34
+                                glyph: MprisController.isPlaying ? "pause" : "play_arrow"
+                                iconSize: 22
+                                toggled: true
+                                onActivated: MprisController.togglePlaying()
+                            }
+                            IslandControlButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                glyph: "skip_next"
+                                iconSize: 20
+                                enabled: MprisController.canGoNext
+                                onActivated: MprisController.next()
+                            }
+                            IslandControlButton {
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 30
+                                implicitHeight: 30
+                                visible: MprisController.loopSupported
+                                glyph: MprisController.loopState === MprisLoopState.Track ? "repeat_one" : "repeat"
+                                iconSize: 18
+                                toggled: MprisController.loopState !== MprisLoopState.None
+                                onActivated: MprisController.setLoopState(
+                                    MprisController.loopState === MprisLoopState.None ? MprisLoopState.Playlist
+                                    : MprisController.loopState === MprisLoopState.Playlist ? MprisLoopState.Track
+                                    : MprisLoopState.None)
+                            }
+                        }
+                    }
+                }
             }
 
             Loader {
@@ -762,12 +1216,11 @@ Item {
                 anchors.bottomMargin: root.view === "address" || root.view === "record" ? 0 : (root.timerRunning ? 38 : 0) + IslandController.openRowsHeight
                 anchors.topMargin: root.view === "home" ? calWidget.implicitHeight + 8 : 0
                 active: root.open || sheetHolder.opacity > 0
-                // Ask's height follows its item, so an asynchronous load opens the sheet to the
-                // 150px placeholder and re-animates when the item lands. Its component is
-                // pre-compiled above, so loading it in place costs nothing visible. The address
+                // Home loads nothing here: its halves (calendar, profile, player)
+                // and the rows under them are IslandContent's own. The address
                 // takes keys from the first frame, so it loads in place too.
                 asynchronous: root.view !== "address" && root.view !== "record"
-                source: root.view === "address" ? "states/IslandAddress.qml" : root.view === "record" ? "states/IslandRecord.qml" : "states/IslandSheet.qml"
+                source: root.view === "address" ? "states/IslandAddress.qml" : root.view === "record" ? "states/IslandRecord.qml" : ""
                 onLoaded: {
                     if (root.view === "address") {
                         item.close.connect(() => { root.pinnedUntilVisit = false; root.open = false; });
@@ -779,10 +1232,6 @@ Item {
                         item.dragProxy = dragProxy;
                         item.close.connect(() => { root.pinnedUntilVisit = false; root.open = false; });
                         item.acted.connect(() => root.recordActed = true);
-                    }
-                    if (root.view === "home") {
-                        item.raise.connect(() => root.fold());
-                        item.textDragOver = Qt.binding(() => root.textDragOver);
                     }
                 }
             }
@@ -1016,6 +1465,33 @@ Item {
                     }
                 }
             }
+        }
+
+        // The flying copy (flyMediaArt above): inside the clipping holder, so
+        // it stays inside the notch's growing shape, above header and sheet.
+        TacitPicture {
+            id: flyArt
+            z: 10
+            visible: root.artFlightActive
+            source: MprisController.activePlayer?.trackArtUrl ?? ""
+            cache: true
+            sourceSize: Qt.size(96, 96)
+            Behavior on radius {
+                NumberAnimation {
+                    duration: root.artFlyDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: root.artFlyCurve
+                }
+            }
+        }
+        ParallelAnimation {
+            id: flyAnim
+            onFinished: root.artFlightActive = false
+
+            NumberAnimation { target: flyArt; property: "x"; duration: root.artFlyDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: root.artFlyCurve; to: root.flyToX }
+            NumberAnimation { target: flyArt; property: "y"; duration: root.artFlyDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: root.artFlyCurve; to: root.flyToY }
+            NumberAnimation { target: flyArt; property: "width"; duration: root.artFlyDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: root.artFlyCurve; to: root.flyToW }
+            NumberAnimation { target: flyArt; property: "height"; duration: root.artFlyDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: root.artFlyCurve; to: root.flyToH }
         }
     }
 }

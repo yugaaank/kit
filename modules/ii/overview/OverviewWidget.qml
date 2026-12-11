@@ -69,12 +69,18 @@ Item {
     // physical pixels, the reserved edges in layout pixels, so they are scaled up before they are taken off.
     readonly property var reserved: root.monitorData?.reserved ?? [0, 0, 0, 0]
     readonly property bool rotated: root.monitorData?.transform % 2 === 1
-    readonly property real workWidth: (rotated ? monitor.height : monitor.width) - (reserved[0] + reserved[2]) * monitor.scale
-    readonly property real workHeight: (rotated ? monitor.width : monitor.height) - (reserved[1] + reserved[3]) * monitor.scale
+    // eswm has no QS Hyprland monitor (monitor is null there, and the
+    // NaN it fed the sheet made the overview open at zero size): size
+    // from the screen itself, scale from WM's geometry.
+    readonly property real monWidth: root.monitor?.width ?? root.screen?.width ?? 1920
+    readonly property real monHeight: root.monitor?.height ?? root.screen?.height ?? 1080
+    readonly property real monScale: root.monitor?.scale ?? WM.monitorGeometry(root.screen).scale ?? 1
+    readonly property real workWidth: (rotated ? monHeight : monWidth) - (reserved[0] + reserved[2]) * monScale
+    readonly property real workHeight: (rotated ? monWidth : monHeight) - (reserved[1] + reserved[3]) * monScale
     // Card pixels per work-area pixel, as OverviewWindow reads `scale` (it sizes a tile from the
     // window's own size).
-    property real scale: root.workspaceImplicitWidth * monitor.scale / root.workWidth
-    property real workspaceImplicitHeight: root.workHeight * root.scale / monitor.scale
+    property real scale: root.workspaceImplicitWidth * monScale / root.workWidth
+    property real workspaceImplicitHeight: root.workHeight * root.scale / monScale
 
     // Alt+Tab: the same sheet, a choice ring on one window and its title under the cards. Set by Overview.qml.
     property bool switching: false

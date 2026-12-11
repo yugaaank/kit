@@ -90,7 +90,9 @@ Scope {
         // The cove and the window's measure. The body is 340 wide; the extra cove is where the
         // silhouette flares into the strip, like the control panel's own cove.
         readonly property int cove: floating ? 0 : 12
-        readonly property int topGap: floating ? 8 : 0
+        // the one float gap (Tacit.space.m, as the dock's bottomMargin):
+        // every floating surface hangs the same distance off its edge
+        readonly property int topGap: floating ? Tacit.space.m : 0
         implicitWidth: 340 + cove
         // Tall enough for the master row, the slider and the audio section's capped list
         // (six 40 px rows) without the last row running into the silhouette's rounded bottom.

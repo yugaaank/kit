@@ -309,6 +309,13 @@ eswm() {
     ensure_line "$conf" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+v\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
+    # backdrop blur behind the kit's translucent layers: the shell draws frost
+    # (alpha < 1 surfaces) and expects the compositor to blur behind them, as
+    # Hyprland's layer rules do. eswm's glass_layers family entry covers every
+    # quickshell:* surface with the built-in plain-frost preset; the radius
+    # also gates window frost, which stays off while windows are opaque.
+    ensure_line "$conf" "es.dsp.set_backdrop_blur(24)"
+    ensure_line "$conf" 'es.config { glass_layers = { ["quickshell"] = "frost" } }'
 }
 
 uninstall_compositors() {
@@ -374,7 +381,7 @@ cat <<EOF
 Kit installed to $PREFIX
 
 Compositors: Hyprland $hyp_word, eswm $esw_word
-Picker: Ctrl+Super+T (Hyprland) / Ctrl+Alt+W (eswm) opens Kit's wallpaper selector
+Picker: Super+, (Hyprland and eswm; eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
 Launcher: Vicinae - Hyprland Super tap / Super+V (clipboard) / Super+. (emoji);
           eswm Super+Space / Super+Alt+Return / Super+.
 

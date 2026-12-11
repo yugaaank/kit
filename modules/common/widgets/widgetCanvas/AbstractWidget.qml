@@ -22,6 +22,40 @@ MouseArea {
     property bool selected: false
     property bool groupDragActive: false
 
+    // geometry snapshots for snapping: plain values refreshed when a drag or
+    // resize starts; snapping itself runs in the proxy's change handlers, never
+    // in a binding (reading bound geometry there trips Qt's loop detector and
+    // the drag freezes). The proxy mirrors feed it the cross-axis position.
+    property var snapRects: []
+    property real snapW: 0
+    property real snapH: 0
+    property real proxyX: 0
+    property real proxyY: 0
+    onWidthChanged: root.snapW = width
+    onHeightChanged: root.snapH = height
+    function refreshSnapRects() {
+        const canvas = findCanvas(root.parent)
+        root.snapW = root.width
+        root.snapH = root.height
+        root.proxyX = dragProxy.x
+        root.proxyY = dragProxy.y
+        // co-selected widgets move along, so their start rects are not snap targets
+        root.snapRects = canvas ? canvas.registeredWidgets
+            .filter(w => w !== root && w.visible && w.enabled && !(root.selected && w.selected))
+            .map(w => ({ "x": w.x, "y": w.y, "width": w.width, "height": w.height })) : []
+    }
+
+    // bottom-right corner drag resizing (the desktop widgets persist their size);
+    // commitSize is the subclass's save, like commitPosition for a move
+    property bool resizable: false
+    property bool resizing: false
+    property real resizeW: 0
+    property real resizeH: 0
+    property real resizeStartW: 0
+    property real resizeStartH: 0
+    property point resizeStartPoint: Qt.point(0, 0)
+    function commitSize(w, h) {}
+
     // a widget with its own edit menu (the desktop widgets) opens it on right click;
     // the rest keep the lock toggle there
     property bool hasWidgetMenu: false
@@ -60,35 +94,44 @@ MouseArea {
     function snapAxis(value, horizontal, crossValue) {
         const canvas = findCanvas(root.parent)
         if (!canvas) return value
-        const size = horizontal ? root.width : root.height
-        const crossSize = horizontal ? root.height : root.width
+        const size = horizontal ? root.snapW : root.snapH
+        const crossSize = horizontal ? root.snapH : root.snapW
         let best = value
-        let bestDist = root.snapThreshold
-        const consider = c => {
+        let bestScore = root.snapThreshold
+        let bestGuides = []
+        // nearest wins; alignment beats gap/equal on near-ties (the bonus), so
+        // the target does not flip-flop between neighbours a few px apart
+        const consider = (c, guides, bonus) => {
             const d = Math.abs(c - value)
-            if (d < bestDist) {
+            const s = d - (bonus ?? 0)
+            if (d <= root.snapThreshold && s < bestScore) {
                 best = c
-                bestDist = d
+                bestScore = s
+                bestGuides = guides ?? []
             }
         }
-        const overlaps = (aAt, aSpan, bAt, bSpan) => aAt < bAt + bSpan && aAt + aSpan > bAt
+        // neighbours count only when mostly in the same row/column: a grazing
+        // 1px cross-overlap must not engage their snaps
+        const overlaps = (aAt, aSpan, bAt, bSpan) => {
+            const len = Math.min(aAt + aSpan, bAt + bSpan) - Math.max(aAt, bAt)
+            return len >= Math.min(aSpan, bSpan) / 2
+        }
 
-        // the screen edges themselves
-        consider(0)
-        consider((horizontal ? canvas.width : canvas.height) - size)
+        // the canvas edges, at the same 16px inset a dragged widget rests against
+        consider(16, [16], 2)
+        consider((horizontal ? canvas.width : canvas.height) - 16 - size, [(horizontal ? canvas.width : canvas.height) - 16], 2)
 
         const neighbours = []
-        for (const w of canvas.registeredWidgets) {
-            if (w === root || !w.visible || !w.enabled) continue
+        for (const w of root.snapRects) {
             if (!overlaps(crossValue, crossSize, horizontal ? w.y : w.x, horizontal ? w.height : w.width)) continue
             neighbours.push(w)
             const at = horizontal ? w.x : w.y
             const span = horizontal ? w.width : w.height
-            consider(at)
-            consider(at + span - size)
-            consider(at + (span - size) / 2)
-            consider(at + span + root.snapGap)
-            consider(at - size - root.snapGap)
+            consider(at, [at], 3)
+            consider(at + span - size, [at + span], 3)
+            consider(at + (span - size) / 2, [at + span / 2], 3)
+            consider(at + span + root.snapGap, [at + span], 1)
+            consider(at - size - root.snapGap, [at], 1)
         }
         // equal gaps to the neighbours either side: the spot where the space
         // before this widget matches the space after it
@@ -98,9 +141,56 @@ MouseArea {
                 const aEnd = (horizontal ? a.x : a.y) + (horizontal ? a.width : a.height)
                 const bStart = horizontal ? b.x : b.y
                 if (bStart - size <= aEnd) continue
-                consider((aEnd + bStart - size) / 2)
+                consider((aEnd + bStart - size) / 2, [aEnd, bStart], 2)
             }
         }
+        if (horizontal) canvas.snapGuidesX = bestGuides
+        else canvas.snapGuidesY = bestGuides
+        return Math.round(best)
+    }
+
+    // resizing snaps the moving edge the same way: horizontally to the widget's
+    // nearest size preset (free between them), vertically to a neighbour's edge
+    // or the canvas edge, as moving does
+    function snapSizeAxis(rawSize, horizontal) {
+        const canvas = findCanvas(root.parent)
+        if (!canvas) return Math.round(rawSize)
+        const pos = horizontal ? root.x : root.y
+        const crossPos = horizontal ? root.y : root.x
+        const crossSize = horizontal ? root.snapH : root.snapW
+        let best = rawSize
+        let bestDist = horizontal ? 16 : root.snapThreshold
+        let bestGuides = []
+        const consider = (c, guides) => {
+            const d = Math.abs(c - rawSize)
+            if (d < bestDist) {
+                best = c
+                bestDist = d
+                bestGuides = guides ?? []
+            }
+        }
+        if (horizontal && typeof root.sizePresetWidth === "function") {
+            for (let i = 0; i < root.sizePresetNames.length; i++) {
+                const pw = root.sizePresetWidth(i) || root.implicitWidth
+                consider(pw, [pos + pw])
+            }
+        } else {
+            const edge = (horizontal ? canvas.width : canvas.height) - 16
+            consider(edge - pos, [edge])
+            for (const w of root.snapRects) {
+                const cAt = horizontal ? w.y : w.x
+                const cSpan = horizontal ? w.height : w.width
+                const overlapLen = Math.min(crossPos + crossSize, cAt + cSpan) - Math.max(crossPos, cAt)
+                if (overlapLen < Math.min(crossSize, cSpan) / 2) continue
+                const at = horizontal ? w.x : w.y
+                const span = horizontal ? w.width : w.height
+                consider(at + span - pos, [at + span])
+                consider(at - pos - root.snapGap, [at])
+                consider(at + span - pos + root.snapGap, [at + span])
+            }
+        }
+        if (horizontal) canvas.snapGuidesX = bestGuides
+        else canvas.snapGuidesY = bestGuides
         return Math.round(best)
     }
 
@@ -139,38 +229,62 @@ MouseArea {
         if (root.registeredCanvas) root.registeredCanvas.unregisterWidget(root)
     }
 
+    // no binding to root.x/y here: imperative sync only (root's change handlers
+    // when idle, here at drag end) — a binding would close a loop through the
+    // snap handlers below and freeze the drag
     Item {
         id: dragProxy
         parent: root.parent
-        x: root.x
-        y: root.y
 
-        onXChanged: if (root.dragging) root.updateCenterHighlight()
-        onYChanged: if (root.dragging) root.updateCenterHighlight()
+        // snapping is applied here, imperatively: inside a Binding it reads
+        // enough bound geometry to trip Qt's loop detector, which then refuses
+        // to apply the value at all and the widget freezes mid-drag
+        onXChanged: {
+            root.proxyX = x
+            if (root.dragging) {
+                root.updateCenterHighlight()
+                root.x = root.snapEnabled ? root.snapAxis(x, true, root.proxyY) : x
+            }
+        }
+        onYChanged: {
+            root.proxyY = y
+            if (root.dragging) {
+                root.updateCenterHighlight()
+                root.y = root.snapEnabled ? root.snapAxis(y, false, root.proxyX) : y
+            }
+        }
     }
 
+    // while the corner handle is dragged, the size is the handle's say; letting go
+    // commits it to the config, whose binding then carries the same size
     Binding {
         target: root
-        property: "x"
-        value: root.snapEnabled ? root.snapAxis(dragProxy.x, true, dragProxy.y) : dragProxy.x
-        when: root.dragging
-        restoreMode: Binding.RestoreNone
+        property: "width"
+        value: root.resizeW
+        when: root.resizing && root.resizable
+        restoreMode: Binding.RestoreBinding
     }
     Binding {
         target: root
-        property: "y"
-        value: root.snapEnabled ? root.snapAxis(dragProxy.y, false, dragProxy.x) : dragProxy.y
-        when: root.dragging
-        restoreMode: Binding.RestoreNone
+        property: "height"
+        value: root.resizeH
+        when: root.resizing && root.resizable
+        restoreMode: Binding.RestoreBinding
     }
 
     onXChanged: {
-        if (!root.dragging) return
+        if (!root.dragging) {
+            dragProxy.x = x
+            return
+        }
         var canvas = findCanvas(root.parent)
         if (canvas) canvas.updateGroupDrag(root)
     }
     onYChanged: {
-        if (!root.dragging) return
+        if (!root.dragging) {
+            dragProxy.y = y
+            return
+        }
         var canvas = findCanvas(root.parent)
         if (canvas) canvas.updateGroupDrag(root)
     }
@@ -180,9 +294,11 @@ MouseArea {
         if (canvas) canvas.setDragging(dragging)
 
         if (dragging) {
+            root.refreshSnapRects()
             if (canvas) canvas.beginGroupDrag(root)
         } else {
             if (canvas) canvas.endGroupDrag()
+            if (canvas) canvas.clearSnapGuides()
 
             var left = root.x
             var right = root.x + root.width
@@ -202,10 +318,10 @@ MouseArea {
                 canvas.flashLines(verticalLines, horizontalLines)
         }
 
-        // back onto the widget and following it again: a plain assignment dropped the binding for good, so after a
-        // group drag, a clamp to the screen or a restored position the next drag started from where the last one ended
-        dragProxy.x = Qt.binding(() => root.x)
-        dragProxy.y = Qt.binding(() => root.y)
+        // back onto the widget: the proxy syncs imperatively (root's change
+        // handlers above keep it following whenever the widget itself moves)
+        dragProxy.x = root.x
+        dragProxy.y = root.y
     }
 
     Rectangle {
@@ -216,6 +332,90 @@ MouseArea {
         border.color: Appearance.colors.colPrimary
         radius: Appearance.rounding?.verylarge ?? 30
         z: 9999
+    }
+
+    // the resize grip: two strokes in the corner, shown on hover or while dragging.
+    // Its own MouseArea takes the press, so the widget does not also start a move.
+    Item {
+        id: resizeHandle
+        visible: root.resizable
+        anchors {
+            right: parent.right
+            bottom: parent.bottom
+            margins: 2
+        }
+        width: 22
+        height: 22
+        z: 9998
+        opacity: (resizeArea.containsMouse || root.resizing) ? 0.9 : 0
+        Behavior on opacity {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+
+        Rectangle {
+            width: 11
+            height: 2
+            radius: 1
+            rotation: -45
+            anchors {
+                right: parent.right
+                rightMargin: 2
+                bottom: parent.bottom
+                bottomMargin: 7
+            }
+            color: Appearance.colors.colSubtext
+        }
+        Rectangle {
+            width: 6
+            height: 2
+            radius: 1
+            rotation: -45
+            anchors {
+                right: parent.right
+                rightMargin: 5
+                bottom: parent.bottom
+                bottomMargin: 3
+            }
+            color: Appearance.colors.colSubtext
+        }
+
+        MouseArea {
+            id: resizeArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.SizeFDiagCursor
+            preventStealing: true
+            onPressed: mouse => {
+                const canvas = findCanvas(root.parent)
+                if (!canvas) return
+                root.refreshSnapRects()
+                root.resizeStartPoint = mapToItem(canvas, mouse.x, mouse.y)
+                root.resizeStartW = root.width
+                root.resizeStartH = root.height
+                root.resizeW = root.width
+                root.resizeH = root.height
+                root.resizing = true
+            }
+            onPositionChanged: mouse => {
+                if (!root.resizing) return
+                const canvas = findCanvas(root.parent)
+                if (!canvas) return
+                const p = mapToItem(canvas, mouse.x, mouse.y)
+                const minW = Math.max(120, root.implicitWidth)
+                const minH = Math.max(80, root.implicitHeight)
+                const rawW = Math.min(Math.max(root.resizeStartW + (p.x - root.resizeStartPoint.x), minW), Math.max(minW, canvas.width - root.x))
+                const rawH = Math.min(Math.max(root.resizeStartH + (p.y - root.resizeStartPoint.y), minH), Math.max(minH, canvas.height - root.y))
+                root.resizeW = root.snapSizeAxis(rawW, true)
+                root.resizeH = root.snapSizeAxis(rawH, false)
+            }
+            onReleased: {
+                if (!root.resizing) return
+                root.resizing = false
+                const canvas = findCanvas(root.parent)
+                if (canvas) canvas.clearSnapGuides()
+                root.commitSize(root.resizeW, root.resizeH)
+            }
+        }
     }
 
     Behavior on x {

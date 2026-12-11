@@ -120,12 +120,6 @@ ContentPage {
                 onSwitched: (value) => { Config.options.island.states.network = value }
             }
             ConfigSwitch {
-                buttonIcon: "grid_view"
-                text: Translation.tr("Workspace switches")
-                checked: Config.options.island.states.workspace
-                onSwitched: (value) => { Config.options.island.states.workspace = value }
-            }
-            ConfigSwitch {
                 buttonIcon: "timer"
                 text: Translation.tr("Timers")
                 checked: Config.options.island.states.focus

@@ -92,6 +92,46 @@ Singleton {
         updateWorkspaces();
     }
 
+    // eswm has no hyprctl to ask: mirror the WM backend's lists in
+    // hyprctl shapes, so the surfaces that read HyprlandData (the
+    // overview, Alt+Tab) see windows there too. Monitors stay empty —
+    // their readers key off QS Hyprland monitors, and the overview
+    // sizes from the screen itself when there is none.
+    function mirrorBackend() {
+        if (WM.compositor !== "eswm") return;
+        const byAddress = {};
+        let focusRank = 0;
+        root.windowList = WM.windowList.map(win => {
+            const r = win.targetRect ?? win.rect ?? ({ "x": 0, "y": 0, "width": 0, "height": 0 });
+            const mapped = {
+                "address": win.address, "class": win.appId ?? "", "title": win.title ?? "",
+                "workspace": { "id": win.workspaceId ?? -1 },
+                "size": [r.width ?? 0, r.height ?? 0], "at": [r.x ?? 0, r.y ?? 0],
+                "mapped": win.mapped !== false, "hidden": false,
+                "fullscreen": win.mode === "fullscreen" ? 2 : 0,
+                "focusHistoryID": win.focused ? 0 : ++focusRank
+            };
+            byAddress[mapped.address] = mapped;
+            return mapped;
+        });
+        root.windowByAddress = byAddress;
+        root.addresses = root.windowList.map(win => win.address);
+        root.workspaces = (WM.workspaces ?? []).filter(ws => ws.id >= 1 && ws.id <= 100);
+        const byId = {};
+        for (const ws of root.workspaces) byId[ws.id] = ws;
+        root.workspaceById = byId;
+        root.workspaceIds = root.workspaces.map(ws => ws.id);
+        if (WM.activeWorkspace) root.activeWorkspace = WM.activeWorkspace;
+    }
+
+    Connections {
+        target: WM
+        enabled: WM.compositor === "eswm"
+        function onWindowListChanged() { root.mirrorBackend(); }
+        function onWorkspacesChanged() { root.mirrorBackend(); }
+        function onActiveWorkspaceChanged() { root.mirrorBackend(); }
+    }
+
     function biggestWindowForWorkspace(workspaceId) {
         const windowsInThisWorkspace = HyprlandData.windowList.filter(w => w.workspace.id == workspaceId);
         return windowsInThisWorkspace.reduce((maxWin, win) => {
@@ -103,6 +143,7 @@ Singleton {
 
     Component.onCompleted: {
         updateAll();
+        mirrorBackend();
     }
 
     // Every event used to refresh everything at once, and each refresh starts five hyprctl

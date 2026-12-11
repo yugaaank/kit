@@ -396,6 +396,19 @@ Variants {
                     }
                 }
             }
+            // A cache hit (the picker preview decoded this picture at this size)
+            // never changes status, so the handler above never fires and the
+            // transition sits at 0 on a zoomed shader frame. loaded turning
+            // true (shown flips to the target, pixmap ready) is the start
+            // signal that case needs; the check in onWallpaperPathChanged runs
+            // too early for it, while shown is still the old picture.
+            Connections {
+                target: wallpaper
+                function onLoadedChanged() {
+                    if (wallpaper.loaded && bgRoot.transitionProgress === 0.0)
+                        transitionAnim.restart()
+                }
+            }
 
             ShaderEffect {
                 id: transitionEffect
@@ -701,6 +714,74 @@ Variants {
                 // the widgets switched on while the desktop runs, not loaded on with it: each looks for a free spot as it
                 // comes (AbstractBackgroundWidget.takeFreeSpot)
                 property var switchedOn: ({})
+
+                // further picture widgets past the first (customImages.items in Config):
+                // mirrored into a ListModel so adding or removing one creates or
+                // destroys just that widget, never rebuilding the rest
+                ListModel { id: pictureModel }
+                // instances are tracked by id, not position: removing an earlier
+                // one must not renumber the rest onto each other's entries
+                function syncPictureModel() {
+                    const list = Config.options.background.widgets.customImages
+                    const items = list.items
+                    let nextId = items.reduce((m, it) => Math.max(m, it.id ?? 0), 0) + 1
+                    let dirty = false
+                    for (const it of items) {
+                        if (it.id === undefined || it.id === null) {
+                            it.id = nextId++
+                            dirty = true
+                        }
+                    }
+                    if (dirty) {
+                        list.items = items.slice()
+                        list.revision++
+                        Config.writeNow()
+                    }
+                    for (let i = pictureModel.count - 1; i >= 0; i--) {
+                        if (!items.some(it => it.id === pictureModel.get(i).iid))
+                            pictureModel.remove(i)
+                    }
+                    for (const it of items) {
+                        let found = false
+                        for (let i = 0; i < pictureModel.count; i++) {
+                            if (pictureModel.get(i).iid === it.id) {
+                                found = true
+                                break
+                            }
+                        }
+                        if (found) continue
+                        widgetCanvas.switchedOn["customImage@" + it.id] = true
+                        pictureModel.append({ "iid": it.id })
+                    }
+                }
+                // the retired fixed picture slots (customImage2-4), folded into the list once
+                function migratePictureSlots() {
+                    const widgets = Config.options.background.widgets
+                    const items = widgets.customImages.items.slice()
+                    let migrated = false
+                    for (const slot of ["customImage2", "customImage3", "customImage4"]) {
+                        const e = widgets[slot]
+                        if (!e.enable && e.path === "" && (e.paths?.length ?? 0) === 0 && e.width === 0 && e.height === 0) continue
+                        items.push({ "placementStrategy": e.placementStrategy, "x": e.x, "y": e.y,
+                            "cornerRadius": e.cornerRadius, "width": e.width, "height": e.height,
+                            "path": e.path, "paths": e.paths, "shape": e.shape, "size": e.size })
+                        e.enable = false
+                        e.path = ""
+                        e.paths = []
+                        e.width = 0
+                        e.height = 0
+                        migrated = true
+                    }
+                    if (migrated) widgets.customImages.items = items
+                }
+                Component.onCompleted: {
+                    migratePictureSlots()
+                    syncPictureModel()
+                }
+                Connections {
+                    target: Config.options.background.widgets.customImages
+                    function onItemsChanged() { widgetCanvas.syncPictureModel() }
+                }
                 Instantiator {
                     model: ["visualizer", "customImage", "calendar", "weather", "clock", "notes", "media", "images",
                         "resources", "worldClock", "userCard", "todo", "timers"]
@@ -747,6 +828,24 @@ Variants {
                         scaledScreenHeight: bgRoot.screen.height
                         wallpaperScale:     1
                         wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                // further picture widgets (customImages.items): presence is being on
+                Repeater {
+                    model: pictureModel
+                    delegate: FadeLoader {
+                        required property int iid
+                        shown: Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name)
+                        sourceComponent: CustomImage {
+                            instanceId: iid
+                            screenWidth:        bgRoot.screen.width
+                            screenHeight:       bgRoot.screen.height
+                            scaledScreenWidth:  bgRoot.screen.width
+                            scaledScreenHeight: bgRoot.screen.height
+                            wallpaperScale:     1
+                            wallpaperItem: bgRoot.widgetWallpaper
+                        }
                     }
                 }
                 FadeLoader {

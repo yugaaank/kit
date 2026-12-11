@@ -13,6 +13,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "worldClock"
+    smallSize: 290
     hoverEnabled: true
 
     readonly property int clockCount: Math.min(Math.max(root.configEntry.clockCount ?? 4, 1), 4)
@@ -30,6 +31,7 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         configKey: "worldClock"
         cornerRadius: root.cornerRadius
+        contentWidth: root.explicitWidth
 
         buttons: [
             OverlayRoundButton {

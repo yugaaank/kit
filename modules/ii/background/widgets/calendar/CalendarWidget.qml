@@ -11,6 +11,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "calendar"
+    smallSize: 360
     cornerRadiusDefault: 30
     hoverEnabled: true
 

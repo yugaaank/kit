@@ -21,6 +21,9 @@ Item {
     // "idle", "open", "address" (the browser's Ctrl+L sheet), "recordSheet" (the recording's choice or card),
     // or a peek name.
     property string notchState: "idle"
+    // IslandContent's art flight (home sheet): while the copy flies back to the
+    // wing on close, the wing's own art stays hidden so the two never show at once.
+    property bool artSuppressed: false
     // the window's middle in the header's own place (IslandContent sets it); the notch's own middle when alone
     property real windowMid: width / 2
     property string loadedState: "idle"
@@ -365,8 +368,6 @@ Item {
             return reloadMarkWing;
         case "brief":
             return briefLeftWing;
-        case "workspace":
-            return workspaceLabelWing;
         case "recordSheet":     // the time alone over the recording's choice or card
             return null;
         case "flow":            // with the sand, no words; without it, "Listening"
@@ -410,8 +411,6 @@ Item {
             return reloadWordWing;
         case "brief":
             return briefRightWing;
-        case "workspace":
-            return workspaceNumeralWing;
         case "wallpaper":
             return undoPillWing;
         case "window":
@@ -483,6 +482,7 @@ Item {
             StripArt {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
+                visible: !root.artSuppressed
                 source: MprisController.activePlayer?.trackArtUrl ?? ""
                 opacity: MprisController.isPlaying ? 1 : 0.5
                 Behavior on opacity {
@@ -600,8 +600,6 @@ Item {
                 const state = IslandController.transientState;
                 if (state === "track")
                     return wingItem.p?.title ?? "";
-                if (state === "workspace")
-                    return `Workspace ${wingItem.p?.number ?? ""}`;
                 if (state === "activity")
                     return wingItem.p?.name ?? "";
                 if (wingItem.p?.wide)     // a sentence told as its point and the rest: here in one piece
@@ -612,8 +610,6 @@ Item {
                 const state = IslandController.transientState;
                 if (state === "track")
                     return "music_note";
-                if (state === "workspace")
-                    return "grid_view";
                 if (state === "activity")
                     return "progress_activity";
                 return wingItem.p?.icon ?? "info";
@@ -849,45 +845,6 @@ Item {
                 colBg: "transparent"
                 colShape: IslandController.contentColor
                 loading: true
-            }
-        }
-    }
-
-    // -- workspace
-    Component {
-        id: workspaceLabelWing
-        Item {
-            MaterialSymbol {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                text: "grid_view"
-                iconSize: 16
-                color: IslandController.subtextColor
-            }
-        }
-    }
-    Component {
-        id: workspaceNumeralWing
-        Item {
-            StripNum {
-                id: numeral
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                point: true
-                text: IslandController.payload?.number ?? 0
-                onTextChanged: entry.restart()
-                Component.onCompleted: entry.restart()
-                SpringAnimation {
-                    id: entry
-                    target: numeral
-                    property: "scale"
-                    from: 0.7
-                    to: 1.0
-                    spring: 6.0
-                    damping: 0.28
-                    mass: 0.9
-                    epsilon: 0.01
-                }
             }
         }
     }

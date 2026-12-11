@@ -16,7 +16,7 @@ Singleton {
         { displayName: Translation.tr("None"),                    value: "none" },
         { displayName: Translation.tr("Control panel"),           value: "sidebarRightOpen" },
         { displayName: Translation.tr("Notification centre"),     value: "notificationCenterOpen" },
-        { displayName: Translation.tr("Palette"),                 value: "overviewOpen" },
+        { displayName: Translation.tr("App launcher (Vicinae)"),   value: "overviewOpen" },
         { displayName: Translation.tr("Wallpaper selector"),      value: "wallpaperSelectorOpen" },
         { displayName: Translation.tr("Media controls"),          value: "mediaControlsOpen" },
         { displayName: Translation.tr("Overlay"),                 value: "overlayOpen" },

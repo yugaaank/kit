@@ -135,8 +135,6 @@ Singleton {
             return hold.meter;
         case "network":
             return hold.network;
-        case "workspace":
-            return hold.workspace;
         case "activity":
             return hold.activity;
         case "activityDone":    // a line longer than "done" brings its own hold
@@ -174,8 +172,7 @@ Singleton {
 
     /**
      * Ask the island to show a transient state. Incoming priority >= current preempts. Incoming
-     * lower QUEUES (FIFO, oldest dropped) unless it is noise that is stale by the time its turn
-     * comes - a workspace numeral - which is dropped. A download or a battery warning
+     * lower QUEUES (FIFO, oldest dropped). A download or a battery warning
      * arriving during a volume peek used to be lost entirely. A key's meter (volume, brightness,
      * the mic) shows over any state at once, and that state comes back first when it has gone.
      * Re-firing the state that is already showing restarts the hold without a morph.
@@ -206,8 +203,6 @@ Singleton {
             return;
         }
         if (root.transientShowing && priority < root.transientPriority) {
-            if (name === "workspace")
-                return;
             root.enqueue(name, data, priority);
             return;
         }
@@ -361,8 +356,6 @@ Singleton {
             return 118;
         case "brief":
             return 182;
-        case "workspace":
-            return 40;
         case "pr":
         case "wallpaper":
             return 172;
@@ -1076,17 +1069,6 @@ Singleton {
         }
     }
 
-    // ------------------------------------------------------------------ workspaces
-    readonly property int focusedWorkspaceId: Hyprland.focusedWorkspace?.id ?? (HyprlandData.activeWorkspace?.id ?? 0)
-
-    onFocusedWorkspaceIdChanged: {
-        if (!Config.options.island.states.workspace || root.focusedWorkspaceId <= 0)
-            return;
-        root.request("workspace", {
-            "number": root.focusedWorkspaceId
-        }, 30);
-    }
-
     // ------------------------------------------------------------------ downloads
     // boring.notch DownloadWatcher: a finished browser download is a live activity. Here a new
     // file in ~/Downloads is a 3s peek; a click on it opens it. No inotify-tools on this
@@ -1300,7 +1282,7 @@ Singleton {
         // Minimal ceremony: the low priority the running state had, so a finished job never pushes
         // anything else off the island. It does replace the running pill, because equal priority
         // preempts.
-        // 35 sits above workspace (30) but below every meaningful peek, so a finished job is
+        // 35 sits below every meaningful peek, so a finished job is
         // seen without shouting over a notification. At 10 it was DISCARDED whenever anything
         // else was on screen, because request() queues only notifications and drops the rest.
         root.request("activityDone", Object.assign({
@@ -1437,21 +1419,22 @@ Singleton {
         ? root.openRecents.length * 34 + 8 : 0
     // What openRowsHeight is allowed to reach. These sheets keep to 440 of the notch window
     // (Island.qml), so rows past this are simply not drawn and cannot be scrolled to: 406 is
-    // that height less the 34px header, and the sheet's body sits above the
-    // rows - 150 for the player, 12 when the rows ARE the sheet.
+    // that height less the 34px header, and the halves sit above the rows with only
+    // the 12px breathing room between them (the player is in the left half).
     function rowsRoom() {
-        return 406 - (root.mediaPresent ? 150 : 12) - (root.focusHeld ? 36 : 0) - root.calendarHeight;
+        return 406 - 12 - (root.focusHeld ? 36 : 0) - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
     // sheet does not - you were not looking at the rows.
     function snapshotRows(seen) {
-        const cap = root.mediaPresent ? 3 : 6;
+        const cap = 6;
         const room = root.rowsRoom();
         let used = 8;   // the row list's own bottom padding
         let recents = [];
-        // Screenshots never row in the sheet (see onDownloaded): the stream
-        // worth surfacing is downloads and copies, not their own snaps.
-        const ranked = Recents.ranked().filter(r => r.kind !== "screenshot");
+        // Screenshots never row in the sheet (see onDownloaded), and neither do copies:
+        // what arrived as a file (a download, a job still writing) rows; what was copied
+        // onto the clipboard stays in Recents but is not shown back in the notch.
+        const ranked = Recents.ranked().filter(r => r.kind === "download" || r.kind === "downloading");
         for (const r of ranked.slice(0, cap)) {
             const cost = 34;
             if (used + cost > room)

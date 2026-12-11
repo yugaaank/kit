@@ -38,7 +38,8 @@ Item {
     }
     // Day-rail geometry: header, hairline and grid share one width (the rail),
     // so the block aligns edge-to-edge instead of floating as a fixed-size blob.
-    // The notch's home width is this width plus its own padding.
+    // In the notch's home sheet the rail sits on the right of a wider sheet, with
+    // empty space to its left (IslandContent).
     readonly property int cellW: 44
     readonly property int cellH: 38
     implicitWidth: cellW * 7

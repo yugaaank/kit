@@ -133,15 +133,17 @@ Scope {
                             spacing: Tacit.space.m
 
                             // Placeholder: a circle mark that opens the app launcher.
-                            // The overview's Connections treat a direct overviewOpen (as the
-                            // corner's launcher button does) as the launcher's search.
+                            // The launcher is Vicinae now (services/Vicinae.qml); the
+                            // shell's palette is only the workspace grid and Super+/.
                             BarActionButton {
                                 id: circlePlaceholderButton
-                                ink: root.leftInkMain
+                                // The right-hand buttons' ink, so its hover wash matches
+                                // theirs even when the zones contrast differently.
+                                ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom
                                 symbol: "ring"
                                 label: Translation.tr("App launcher")
-                                onActivated: GlobalStates.overviewOpen = true
+                                onActivated: Vicinae.toggle()
                             }
 
                             Row {

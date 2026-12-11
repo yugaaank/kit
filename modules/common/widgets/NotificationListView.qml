@@ -26,7 +26,6 @@ Flickable {
 
     contentHeight: column.height
     boundsBehavior: Flickable.StopAtBounds
-    GlideWheel { view: root }
 
     Column {
         id: column
@@ -49,4 +48,7 @@ Flickable {
             }
         }
     }
+    // over the content, last: under the rows the wheel never reaches it (it crosses a
+    // row and stops there; it does not travel sideways to a sibling underneath)
+    GlideWheel { view: root }
 }

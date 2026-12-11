@@ -91,7 +91,9 @@ Scope {
         readonly property bool barShown: Config.options.bar.show
         readonly property bool floating: barShown && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
         readonly property int cove: floating ? 0 : 12
-        readonly property int topGap: floating ? 8 : 0
+        // the one float gap (Tacit.space.m, as the dock's bottomMargin):
+        // every floating surface hangs the same distance off its edge
+        readonly property int topGap: floating ? Tacit.space.m : 0
         implicitWidth: sidebarWidth + cove
         // The button's centre, published by the bar. Fall back to the right edge when opened by
         // a keybind before any bar has published it.

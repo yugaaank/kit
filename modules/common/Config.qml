@@ -86,9 +86,6 @@ Singleton {
     // toggle keeps pointing at a surface that was removed and silently does nothing.
     function migrate() {
         const from = root.options.configVersion;
-        // v0 (no stamp at all): the left sidebar and its corner action were removed.
-        if (from < 1 && root.options.sidebar.cornerOpen.bottomLeftAction === "sidebarLeftOpen")
-            root.options.sidebar.cornerOpen.bottomLeftAction = "overviewOpen";
         // v2: the wallpaper is no longer blurred unless asked for (Settings > Wallpaper). Everyone who had it came
         // from the old default, and turned it off by editing this file (Discord, 2026-10-19/20)
         if (from < 2)
@@ -286,7 +283,6 @@ Singleton {
 
             property JsonObject appearance: JsonObject {
                 property bool extraBackgroundTint: true
-                property int fakeScreenRounding: 2 // 0: None | 1: Always | 2: When not fullscreen
                 // Tacit's own type everywhere (the owner's, 2026-10-16); the defaults named fonts Tacit does not ship
                 property JsonObject fonts: JsonObject {
                     property string main: "Tacit Sans"
@@ -431,9 +427,12 @@ Singleton {
                         property real x: 100
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property string style: "cookie"        // Options: "cookie", "digital"
                         property string color: ""
                         property string styleLocked: "cookie"  // Options: "cookie", "digital"
+                        property string datePosition: "below" // day and date under the time, or over it: "below", "above"
                         property JsonObject cookie: JsonObject {
                             property bool aiStyling: false
                             property int sides: 14
@@ -475,6 +474,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property string sizeMode: "1x3"
                         property bool expanded: false
                     }
@@ -485,6 +486,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 30
+                        property real width: 0
+                        property real height: 0
                         property string sizeMode: "2x2"
                     }
                     property JsonObject worldClock: JsonObject {
@@ -494,6 +497,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property string sizeMode: "2x2"
                         property int clockCount: 4 
                     }
@@ -504,6 +509,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 30
+                        property real width: 0
+                        property real height: 0
                     }
 
                     property JsonObject todo: JsonObject {
@@ -512,6 +519,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 30
+                        property real width: 0
+                        property real height: 0
                     }
 
                     property JsonObject userCard: JsonObject {
@@ -520,6 +529,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property string sizeMode: "1x2" 
                     }
 
@@ -529,6 +540,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                     }
 
                     property JsonObject visualizer: JsonObject {
@@ -537,6 +550,8 @@ Singleton {
                         property real x: 0
                         property real y: 0
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                     }
 
                     property JsonObject customImage: JsonObject {
@@ -545,9 +560,63 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 160
+                        property real height: 160
                         property string path: ""
+                        property var paths: []
                         property string shape: "Cookie4Sided"
                         property real size: 200
+                    }
+
+                    property JsonObject customImage2: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+
+                    property JsonObject customImage3: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+
+                    property JsonObject customImage4: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+
+                    // further picture widgets past the first: plain entries
+                    // {x, y, width, height, cornerRadius, path, paths, size, placementStrategy};
+                    // revision is bumped on every write so the list saves (the entries
+                    // themselves are plain objects and notify nobody)
+                    property JsonObject customImages: JsonObject {
+                        property var items: []
+                        property int revision: 0
                     }
 
                     property JsonObject resources: JsonObject {
@@ -556,6 +625,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property bool vertical: false
                     }
 
@@ -565,6 +636,8 @@ Singleton {
                         property real x: 400
                         property real y: 100
                         property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
                         property bool vertical: false
                     }
 
@@ -576,6 +649,8 @@ Singleton {
                         property real x: 800
                         property real y: 500
                         property real cornerRadius: 30
+                        property real width: 0
+                        property real height: 0
                         property string sizeMode: "1x3" 
                     }
                 }
@@ -743,7 +818,6 @@ Singleton {
                     property bool brightness: true
                     property bool power: true
                     property bool network: true
-                    property bool workspace: true
                     property bool focus: true
                     property bool activity: true // long jobs pushed in over IPC
                     property bool download: true // a new file in ~/Downloads peeks in the notch
@@ -753,7 +827,6 @@ Singleton {
                     property int battery: 4000
                     property int meter: 1300
                     property int network: 2400
-                    property int workspace: 750
                     property int timerDone: 3500
                     // A running activity holds this long, then demotes itself into the ambient
                     // glyph slot and keeps tracking there.
@@ -865,9 +938,6 @@ Singleton {
                     property int mouseScrollDeltaThreshold: 120 // delta >= this then it gets detected as mouse scroll rather than touchpad
                     property int mouseScrollFactor: 120
                     property int touchpadScrollFactor: 450
-                }
-                property JsonObject deadPixelWorkaround: JsonObject { // Hyprland leaves out 1 pixel on the right for interactions
-                    property bool enable: false
                 }
             }
 
@@ -1007,22 +1077,6 @@ Singleton {
                 property bool banner: false
                 property bool bottomGroup: true
                 property bool keepRightSidebarLoaded: true
-                
-                property JsonObject cornerOpen: JsonObject {
-                    property bool enable: true
-                    property bool bottom: true
-                    property bool valueScroll: true
-                    property bool clickless: false
-                    property int cornerRegionWidth: 250
-                    property int cornerRegionHeight: 5
-                    property string topLeftAction: "overviewOpen"
-                    property string topRightAction: "notificationCenterOpen"
-                    property string bottomLeftAction: "overviewOpen"
-                    property string bottomRightAction: "sidebarRightOpen"
-                    property bool visualize: false
-                    property bool clicklessCornerEnd: true
-                    property int clicklessCornerVerticalOffset: 1
-                }
             }
 
             // custom.distroIcon was declared here and read nowhere; SystemInfo picks the icon.

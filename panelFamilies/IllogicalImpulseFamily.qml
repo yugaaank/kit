@@ -14,7 +14,6 @@ import qs.modules.ii.dock
 import qs.modules.ii.overview
 import qs.modules.ii.polkit
 import qs.modules.ii.settings
-import qs.modules.ii.screenCorners
 import qs.modules.ii.sessionScreen
 import qs.modules.ii.sidebarRight
 import qs.modules.ii.overlay
@@ -138,7 +137,6 @@ Scope {
     // Keyring unlock / new password / confirm from tacit-keyring-prompter (gcr prompter replacement) through DialogBridge.
     // Screen-share picker for xdph's custom_picker_binary (tacit-share-picker); also keeps DialogBridge connected.
     // "Open with" menu for tacit-portal's AppChooser (DialogBridge kind open.choose).
-    PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarRight {} }
     PanelLoader { component: WallpaperSelector {} }

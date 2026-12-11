@@ -100,6 +100,13 @@ Singleton {
             console.log(`GlobalStates: corner action "${name}" is not a state this shell has; ignoring.`);
             return;
         }
+        // The corner's launcher action ("overviewOpen" in saved configs) is Vicinae
+        // now, not a shell state to flip; the workspace grid keeps overviewOpen for
+        // Super+Tab and Alt+Tab, which set it directly.
+        if (name === "overviewOpen") {
+            Vicinae.toggle();
+            return;
+        }
         // The media corner goes where SUPER+M goes: the notch, when it shows what is playing.
         if (name === "mediaControlsOpen" && IslandController.ownsMedia) {
             IslandController.openMedia();

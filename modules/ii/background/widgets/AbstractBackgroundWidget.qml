@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets.widgetCanvas
@@ -18,14 +19,133 @@ AbstractWidget {
 
     property Item wallpaperItem: null
 
+    // a dynamically added instance (picture widgets past the first): its entry is
+    // a plain object in customImages.items, found by a stable id (positions shift
+    // when an earlier instance is removed), so writes bump configRevision (for
+    // this widget's own bindings) and the list's revision (which makes Config save)
+    property var instanceId: null
+    readonly property int instanceIndex: root.instanceId === null ? -1
+        : Config.options.background.widgets.customImages.items.findIndex(it => it.id === root.instanceId)
+    property int configRevision: 0
+    function bumpConfig() {
+        root.configRevision++
+        if (root.instanceId !== null) {
+            const list = Config.options.background.widgets.customImages
+            // a fresh array identity each write: the adapter serialises what it
+            // was last told about, and plain-object mutations inside the old
+            // array are invisible to it (pictures lost on restart)
+            list.items = list.items.slice()
+            list.revision++
+        }
+    }
+    // Write entry fields through a fresh items array. Reading items off the
+    // adapter hands back copies, so mutating configEntry's object directly
+    // would mutate a throwaway: read-modify-reassign is the only write that
+    // reaches the adapter (and therefore the file).
+    function writeInstanceFields(fields) {
+        if (root.instanceIndex >= 0) {
+            const list = Config.options.background.widgets.customImages
+            const items = list.items.slice()
+            const entry = items[root.instanceIndex]
+            if (!entry) return
+            for (const k in fields) entry[k] = fields[k]
+            list.items = items
+        } else if (root.configEntry) {
+            for (const k in fields) root.configEntry[k] = fields[k]
+        }
+    }
+    function writeInstanceField(key, value) {
+        const fields = {}
+        fields[key] = value
+        root.writeInstanceFields(fields)
+    }
+    function removeInstance() {
+        if (root.instanceIndex < 0) return
+        const list = Config.options.background.widgets.customImages
+        const items = list.items.slice()
+        items.splice(root.instanceIndex, 1)
+        list.items = items
+        list.revision++
+        Config.writeNow()
+    }
+    function removeWidget() {
+        if (root.instanceIndex >= 0) root.removeInstance()
+        else if (root.configEntry) root.configEntry.enable = false
+    }
+
+    // widgets that hold pictures offer removing the shown one in their menu
+    property bool hasRemovePicture: false
+    function removeCurrentPicture() {}
+
     // this widget's own corner radius, saved in its config entry and edited from its
     // right-click menu; the card widgets bind their card's radius to it
     property bool radiusEditable: true
     property real cornerRadiusDefault: 24
-    property real cornerRadius: configEntry.cornerRadius ?? cornerRadiusDefault
+    property real cornerRadius: {
+        root.configRevision
+        return configEntry?.cornerRadius ?? cornerRadiusDefault
+    }
     function setCornerRadius(value) {
-        root.cornerRadius = value
-        if (configEntry) configEntry.cornerRadius = value
+        if (!configEntry) return
+        root.writeInstanceFields({ "cornerRadius": value })
+        root.bumpConfig()
+    }
+
+    // a size chosen from the edit menu's presets or by dragging the corner grip,
+    // macOS-style: Small is a square (its side is the larger of the content's
+    // shrunk width and its height, so the content still fits), Medium is the
+    // content's own two-squares-wide rectangle (0 = auto). The grip snaps its
+    // width to the nearest preset and is free between them.
+    resizable: true
+    property real explicitWidth: {
+        root.configRevision
+        return configEntry?.width ?? 0
+    }
+    property real explicitHeight: {
+        root.configRevision
+        return configEntry?.height ?? 0
+    }
+    width: explicitWidth > 0 ? explicitWidth : implicitWidth
+    height: explicitHeight > 0 ? explicitHeight : implicitHeight
+    property var sizePresetNames: [Translation.tr("Small"), Translation.tr("Medium")]
+    property var sizePresetGlyphs: ["stop", "splitscreen_right"]
+    // each widget designs its small square (macOS sizes are per-widget); 0 falls back
+    // to the larger of the shrunk content width and the content height
+    property int smallSize: 0
+    readonly property int sizePresetSide: root.smallSize > 0 ? root.smallSize
+        : Math.max(Math.round(root.implicitWidth * 0.78), Math.round(root.implicitHeight))
+    function sizePresetWidth(index) {
+        return [root.sizePresetSide, 0][index] ?? 0
+    }
+    function sizePresetHeight(index) {
+        return [root.sizePresetSide, 0][index] ?? 0
+    }
+    readonly property int currentSizePreset: {
+        if (!root.explicitWidth) return 1
+        let bestI = 1
+        let bestD = Infinity
+        for (let i = 0; i < root.sizePresetNames.length; i++) {
+            const d = Math.abs(root.sizePresetWidth(i) - root.explicitWidth)
+            if (d < bestD) {
+                bestD = d
+                bestI = i
+            }
+        }
+        return bestI
+    }
+    function applySizePreset(index) {
+        if (!configEntry) return
+        root.writeInstanceFields({ "width": root.sizePresetWidth(index), "height": root.sizePresetHeight(index) })
+        root.bumpConfig()
+    }
+    function commitSize(w, h) {
+        if (!configEntry) return
+        root.writeInstanceFields({ "width": w, "height": h })
+        root.bumpConfig()
+        Config.writeNow()
+    }
+    function resetSize() {
+        root.applySizePreset(1)
     }
 
     hasWidgetMenu: true
@@ -42,10 +162,21 @@ AbstractWidget {
     Component.onDestruction: root.registeredCanvas?.closeWidgetMenu()
 
     property bool visibleWhenLocked: Config.options.lock.showWidgets
-    property var configEntry: Config.options.background.widgets[configEntryName]
-    property string placementStrategy: configEntry.placementStrategy
-    property real targetX: Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width))
-    property real targetY : Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height))
+    property var configEntry: root.instanceIndex >= 0
+        ? (Config.options.background.widgets.customImages.items[root.instanceIndex] ?? null)
+        : Config.options.background.widgets[root.configEntryName]
+    property string placementStrategy: {
+        root.configRevision
+        return configEntry?.placementStrategy ?? "free"
+    }
+    property real targetX: {
+        root.configRevision
+        return Math.max(0, Math.min(configEntry?.x ?? 0, scaledScreenWidth - width))
+    }
+    property real targetY: {
+        root.configRevision
+        return Math.max(0, Math.min(configEntry?.y ?? 0, scaledScreenHeight - height))
+    }
     x: targetX
     y: targetY
     visible: opacity > 0
@@ -68,13 +199,21 @@ AbstractWidget {
     // Restored positions are not snapped: rounding each widget on its own would shrink or
     // stretch the gaps of a saved stack, since heights are not grid multiples.
     function bindTargetToConfig() {
-        root.targetX = Qt.binding(() => Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width)));
-        root.targetY = Qt.binding(() => Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height)));
+        root.targetX = Qt.binding(() => {
+            root.configRevision
+            return Math.max(0, Math.min(configEntry?.x ?? 0, scaledScreenWidth - width))
+        });
+        root.targetY = Qt.binding(() => {
+            root.configRevision
+            return Math.max(0, Math.min(configEntry?.y ?? 0, scaledScreenHeight - height))
+        });
     }
 
     function commitPosition() {
-        configEntry.x = root.x;
-        configEntry.y = root.y;
+        if (!configEntry) return;
+        root.writeInstanceFields({ "x": root.x, "y": root.y });
+        root.bumpConfig();
+        Config.writeNow()
         root.bindTargetToConfig();
         root.restoreXYBinding();
     }
@@ -101,13 +240,14 @@ AbstractWidget {
         for (const w of shown) spots.push(Qt.point(w.x + w.width + gap, w.y), Qt.point(w.x, w.y + w.height + gap));
         const spot = spots.sort((a, b) => a.y - b.y || a.x - b.x).find(p => clear(p.x, p.y));
         if (!spot) return;
-        root.configEntry.x = spot.x;
-        root.configEntry.y = spot.y;
+        root.writeInstanceFields({ "x": spot.x, "y": spot.y });
+        root.bumpConfig();
     }
+    readonly property string switchedOnKey: root.configEntryName + (root.instanceId !== null ? "@" + root.instanceId : "")
     Component.onCompleted: {
         const canvas = root.findCanvas(root.parent);
-        if (!canvas?.switchedOn?.[root.configEntryName]) return;
-        canvas.switchedOn[root.configEntryName] = false;
+        if (!canvas?.switchedOn?.[root.switchedOnKey]) return;
+        canvas.switchedOn[root.switchedOnKey] = false;
         // once its content has given it a size
         Qt.callLater(root.takeFreeSpot);
     }

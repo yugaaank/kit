@@ -16,6 +16,7 @@ AbstractBackgroundWidget {
     id: root
 
     configEntryName: "images"
+    smallSize: 280
 
     property list<var> formatOptions: [
         { displayName: "PNG",  icon: "image",            value: "png"  },
@@ -157,6 +158,7 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         configKey: "images"
         cornerRadius: root.cornerRadius
+        contentWidth: root.explicitWidth
 
         ColumnLayout {
             width: parent.width

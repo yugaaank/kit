@@ -402,6 +402,11 @@ ApplicationWindow {
                     }
                 }
             }
+            // touchpad scrolling: a raw Flickable does not take pixel-delta wheel events
+            // (the mouse wheel's angle deltas it does), so the rail needs GlideWheel like
+            // the shell's lists do (NotificationListView). Over the content, last: under
+            // the rows it never sees the wheel, which stops at the first row it crosses.
+            GlideWheel { view: railScroll }
         }
     }
 
@@ -575,6 +580,10 @@ ApplicationWindow {
                     : soonPage
             }
         }
+        // touchpad scrolling, as the rail: GlideWheel over the content (last, so it is
+        // the first to see the wheel; under the rows it never sees it — a wheel crosses
+        // a row and stops, it does not travel sideways to a sibling underneath)
+        GlideWheel { view: pageScroll }
     }
 
     // A sound device in plain words: "Built-in Audio Speaker playback" is Speakers, a bracketed
@@ -1991,7 +2000,7 @@ ApplicationWindow {
                 target: pageScroll
                 function onMovementStarted() { nt.toAdvanced = false; }
             }
-            readonly property var tellKeys: ["power", "network", "workspace", "focus", "download", "activity"]
+            readonly property var tellKeys: ["power", "network", "focus", "download", "activity"]
             readonly property int tellsOn: nt.tellKeys.filter(k => Config.options.island.states[k]).length
 
             Group {
@@ -2078,12 +2087,6 @@ ApplicationWindow {
                     label: "Network changes"
                     checked: Config.options.island.states.network
                     onToggled: value => Config.options.island.states.network = value
-                }
-                EyeRow {
-                    glyph: "space_dashboard"
-                    label: "Workspace switches"
-                    checked: Config.options.island.states.workspace
-                    onToggled: value => Config.options.island.states.workspace = value
                 }
                 EyeRow {
                     glyph: "timer"
@@ -2303,17 +2306,8 @@ ApplicationWindow {
             ]
             readonly property var widgetKeys: dk.widgetList.map(w => w.key)
             readonly property int widgetsShown: dk.widgetKeys.filter(k => Config.options.background.widgets[k]?.enable).length
-            function cornerName(v) { return CornerActions.list.find(o => o.value === v)?.displayName ?? ""; }
             Group {
                 visible: dk.viewing === ""
-                OpenRow {
-                    label: "Corners of the screen"
-                    value: Config.options.sidebar.cornerOpen.enable ? "On" : "Off"
-                    description: Config.options.sidebar.cornerOpen.enable
-                        ? `Top left ${dk.cornerName(Config.options.sidebar.cornerOpen.topLeftAction)} · top right ${dk.cornerName(Config.options.sidebar.cornerOpen.topRightAction)} · bottom left ${dk.cornerName(Config.options.sidebar.cornerOpen.bottomLeftAction)} · bottom right ${dk.cornerName(Config.options.sidebar.cornerOpen.bottomRightAction)}`
-                        : "Push the pointer into a corner to open something"
-                    onActivated: dk.viewing = "corners"
-                }
                 OpenRow {
                     label: "Workspace overview"
                     value: Config.options.overview.enable ? "On" : "Off"
@@ -2400,62 +2394,6 @@ ApplicationWindow {
                     onPicked: value => Config.options.dock.pinnedApps = [...Config.options.dock.pinnedApps, value]
                 }
             }
-
-            Group {
-                visible: dk.viewing === "corners"
-                title: "Corners of the screen"
-                // each corner its own row, saying what it opens: before, a note had to explain which
-                SwitchRow {
-                    label: "Use the corners"
-                    description: "Push the pointer into a corner of the screen to open something"
-                    checked: Config.options.sidebar.cornerOpen.enable
-                    onToggled: value => Config.options.sidebar.cornerOpen.enable = value
-                }
-                ChoiceRow {
-                    label: "Top left"
-                    enabled: Config.options.sidebar.cornerOpen.enable
-                    options: CornerActions.list.map(o => ({ value: o.value, label: o.displayName }))
-                    current: Config.options.sidebar.cornerOpen.topLeftAction
-                    onPicked: value => Config.options.sidebar.cornerOpen.topLeftAction = value
-                }
-                ChoiceRow {
-                    label: "Top right"
-                    enabled: Config.options.sidebar.cornerOpen.enable
-                    options: CornerActions.list.map(o => ({ value: o.value, label: o.displayName }))
-                    current: Config.options.sidebar.cornerOpen.topRightAction
-                    onPicked: value => Config.options.sidebar.cornerOpen.topRightAction = value
-                }
-                SwitchRow {
-                    label: "Top corners open on touch"
-                    description: "Off: push into them, as the bottom corners always need"
-                    enabled: Config.options.sidebar.cornerOpen.enable
-                    checked: Config.options.sidebar.cornerOpen.clickless
-                    onToggled: value => Config.options.sidebar.cornerOpen.clickless = value
-                }
-                ChoiceRow {
-                    label: "Bottom left"
-                    enabled: Config.options.sidebar.cornerOpen.enable
-                    options: CornerActions.list.map(o => ({ value: o.value, label: o.displayName }))
-                    current: Config.options.sidebar.cornerOpen.bottomLeftAction
-                    onPicked: value => Config.options.sidebar.cornerOpen.bottomLeftAction = value
-                }
-                ChoiceRow {
-                    label: "Bottom right"
-                    enabled: Config.options.sidebar.cornerOpen.enable
-                    options: CornerActions.list.map(o => ({ value: o.value, label: o.displayName }))
-                    current: Config.options.sidebar.cornerOpen.bottomRightAction
-                    onPicked: value => Config.options.sidebar.cornerOpen.bottomRightAction = value
-                }
-                // the rounding drawn on the screen's corners, after what they open, as "Use the corners" does not govern
-                // it. Off draws none; on is the default, round whenever not fullscreen (QuickConfig's third choice)
-                SwitchRow {
-                    label: "Round the screen corners"
-                    description: "Off: they stay square"
-                    checked: Config.options.appearance.fakeScreenRounding !== 0
-                    onToggled: value => Config.options.appearance.fakeScreenRounding = value ? 2 : 0
-                }
-            }
-
 
             // Super+Tab (modules/ii/overview/Overview.qml)
             Group {

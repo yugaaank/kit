@@ -1,5 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
+import qs.modules.common
+import qs.modules.common.functions
 
 /**
  * A panel docked into a screen edge, drawn as ONE silhouette: the body with rounded corners
@@ -27,6 +29,11 @@ Item {
     property color color: "#1a1a1a"
     property color borderColor: "transparent"
     property real borderWidth: 0
+    // The glass sheen along the docked edge (the dock pill's top-light):
+    // a gradient fill of the same silhouette, strongest at the edge and
+    // gone by 45% of the way in - shape-accurate through the coves.
+    property bool sheen: false
+    property color sheenColor: ColorUtils.transparentize(Tacit.inkMain, 0.90)
     // A rounded hole through the body, in this item's frame (the sign-in's page window shows through it, under the
     // notch: IslandContent). Zero size: none.
     property rect hole: Qt.rect(0, 0, 0, 0)
@@ -106,6 +113,22 @@ Item {
         id: shape
         property string d: ""
         property color fill: "black"
+        property bool sheenLayer: false
+        // sheen gradient: from the docked edge (or corner) into the body
+        readonly property real gradX1: root.corner ? (root.cornerRight ? shape.width : 0) : root.edge === "right" ? shape.width : 0
+        readonly property real gradY1: root.corner ? (root.cornerTop ? 0 : shape.height) : root.edge === "bottom" ? shape.height : 0
+        readonly property real gradX2: root.corner ? (root.cornerRight ? shape.width * 0.55 : shape.width * 0.45) : root.horizontal ? gradX1 : (root.edge === "right" ? shape.width * 0.55 : shape.width * 0.45)
+        readonly property real gradY2: root.corner ? (root.cornerTop ? shape.height * 0.45 : shape.height * 0.55) : root.horizontal ? (root.edge === "bottom" ? shape.height * 0.55 : shape.height * 0.45) : gradY1
+        // a property value, not a ShapePath child: as a child it would land
+        // in pathElements, which only takes path elements
+        property var sheenGradient: LinearGradient {
+            x1: shape.gradX1
+            y1: shape.gradY1
+            x2: shape.gradX2
+            y2: shape.gradY2
+            GradientStop { position: 0.0; color: root.sheenColor }
+            GradientStop { position: 1.0; color: "transparent" }
+        }
         x: root.corner ? (root.cornerRight ? -root.fillet : 0) : (root.horizontal ? -root.fillet : 0)
         y: root.corner ? (root.cornerTop ? 0 : -root.fillet) : (root.horizontal ? 0 : -root.fillet)
         width: root.corner ? root.width + root.fillet : (root.horizontal ? root.width + root.fillet * 2 : root.width)
@@ -113,7 +136,8 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            fillColor: shape.fill
+            fillColor: shape.sheenLayer ? "transparent" : shape.fill
+            fillGradient: shape.sheenLayer ? shape.sheenGradient : null
             strokeWidth: -1
             fillRule: root.holed ? ShapePath.OddEvenFill : ShapePath.WindingFill
             pathHints: root.holed ? ShapePath.PathNonIntersecting : ShapePath.PathSolid | ShapePath.PathNonIntersecting
@@ -137,6 +161,17 @@ Item {
     Silhouette {
         readonly property real b: root.borderWidth
         fill: root.color
+        d: root.corner
+            ? root.cornerPathFor(root.width - b, root.height - b, root.fillet, Math.max(0, root.br - b), b)
+            : root.pathFor(root.edgeLength - 2 * b, root.depth - b, root.fillet, Math.max(0, root.br - b), b)
+    }
+
+    // Sheen: the body's own silhouette again, gradient-filled from the
+    // docked edge (see the sheen properties above).
+    Silhouette {
+        readonly property real b: root.borderWidth
+        visible: root.sheen
+        sheenLayer: true
         d: root.corner
             ? root.cornerPathFor(root.width - b, root.height - b, root.fillet, Math.max(0, root.br - b), b)
             : root.pathFor(root.edgeLength - 2 * b, root.depth - b, root.fillet, Math.max(0, root.br - b), b)

@@ -89,6 +89,21 @@ Item {
                 implicitWidth: navRail.expanded ? 195 : fab.baseSize
                 color: isMinimal ? "transparent" : Appearance.m3colors.m3surfaceContainerLow
                 radius: Appearance.rounding.normal
+                // the shell surfaces' glass edge (notch, dock, drawers): the
+                // hairline token and the top sheen, on the panel that carries
+                // the settings ground; the page beside it stays bare window
+                border.width: isMinimal ? 0 : 1
+                border.color: Appearance.colors.colLayer0Border
+
+                Rectangle {
+                    anchors.fill: parent
+                    visible: !isMinimal
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: CF.ColorUtils.transparentize(Tacit.inkMain, 0.90) }
+                        GradientStop { position: 0.45; color: "transparent" }
+                    }
+                }
 
                 Behavior on implicitWidth {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)

@@ -1,4 +1,3 @@
 module qs.modules.ii.island.states
 IslandAddress 1.0 IslandAddress.qml
 IslandRecord 1.0 IslandRecord.qml
-IslandSheet 1.0 IslandSheet.qml

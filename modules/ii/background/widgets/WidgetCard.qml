@@ -16,6 +16,9 @@ Item {
     property bool closable: true
     // this widget's own saved corner radius (AbstractBackgroundWidget.cornerRadius)
     property real cornerRadius: 24
+    // the widget's chosen preset width (0 = auto): the body narrows with it
+    // instead of holding the desktop width and overflowing a Compact pick
+    property real contentWidth: 0
     // Buttons beside the close button, in the floating corner cluster.
     property alias buttons: extraButtons.data
     default property alias content: body.data
@@ -39,8 +42,9 @@ Item {
         Item {
             id: body
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
             Layout.margins: 16
-            implicitWidth: root.bodyWidth
+            implicitWidth: root.contentWidth > 0 ? Math.max(0, root.contentWidth - 32) : root.bodyWidth
             implicitHeight: childrenRect.height
         }
     }

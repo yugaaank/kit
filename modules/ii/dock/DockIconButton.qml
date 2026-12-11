@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import qs.modules.common
@@ -14,14 +15,27 @@ import qs.services
 // unqualified resolution picks over this directory's type (Tacit washes, ink colours) and data
 // (TaskbarApps entries, AppScope launch). Left click launches or cycles
 // the app's windows, middle click starts another instance, right click
-// pins/unpins. While an app is starting its icon breathes until a window
-// lands (PaletteDock's cue).
+// pins/unpins. While an app is starting its icon bounces until a window
+// lands (the macOS cue every unixporn dock ships).
 Item {
     id: root
 
     required property var appToplevel
     property int lastFocused: -1
     property bool launching: false
+    // pointer x in the row's resting coordinates (DockContent tracks it);
+    // the magnification bell below reads it, -1 when away
+    property real pointerX: -1
+
+    // macOS-style magnification: a cosine bell peaking at 1.5x under the
+    // pointer, falling to 1 at 2.2 icon widths away
+    readonly property real magnify: {
+        if (root.pointerX < 0)
+            return 1;
+        const d = Math.abs(root.pointerX - (root.x + root.width / 2));
+        const range = root.iconSize * 2.2;
+        return d >= range ? 1 : 1 + 0.5 * (0.5 + 0.5 * Math.cos(Math.PI * d / range));
+    }
 
     readonly property var toplevels: appToplevel?.toplevels ?? []
     readonly property bool appIsRunning: toplevels.length > 0
@@ -63,7 +77,8 @@ Item {
     readonly property string label: root.entry?.name ?? root.appToplevel?.appId ?? ""
 
     implicitWidth: iconSize + 8
-    implicitHeight: iconSize + 8
+    // plus room under the icon for the running dashes, inside the pill
+    implicitHeight: iconSize + 16
 
     Timer {
         id: launchTimer
@@ -102,8 +117,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Tacit.radius.panel
+        // the bar buttons' washes (BarActionButton): action when the app is
+        // the focused one, the small hover wash under the pointer
         color: mouse.pressed ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.pressed)
-             : hover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hover)
+             : root.appIsActive ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
+             : hover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hoverSmall)
              : "transparent"
 
         Behavior on color {
@@ -117,25 +135,29 @@ Item {
 
     Item {
         id: iconBox
-        anchors.centerIn: parent
+        anchors.top: parent.top
+        anchors.topMargin: 4
+        anchors.horizontalCenter: parent.horizontalCenter
         width: root.iconSize
         height: root.iconSize
-        scale: mouse.pressed ? 0.97 : 1
+        // grows upward out of the pill as the pointer's bell passes over it
+        transformOrigin: Item.Bottom
+        scale: mouse.pressed ? 0.97 : root.magnify
+        transform: Translate { y: root.launching ? iconBox.bounceY : 0 }
 
         Behavior on scale {
             NumberAnimation {
-                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
+                duration: 90
+                easing.type: Easing.OutCubic
             }
         }
-        opacity: root.launching ? breath : 1
-        property real breath: 1
-        SequentialAnimation on breath {
+        // launching: the macOS bounce, until a window lands (or 60s passes)
+        property real bounceY: 0
+        SequentialAnimation on bounceY {
             running: root.launching
             loops: Animation.Infinite
-            NumberAnimation { to: 0.45; duration: 650; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 1; duration: 650; easing.type: Easing.InOutSine }
+            NumberAnimation { to: -12; duration: 280; easing.type: Easing.OutQuad }
+            NumberAnimation { to: 0; duration: 380; easing.type: Easing.InQuad }
         }
 
         MaterialSymbol {
@@ -150,6 +172,14 @@ Item {
             visible: root.symbol.length === 0 && root.iconPath.length > 0
             source: visible ? root.iconPath : ""
             implicitSize: root.iconSize
+            // Settings > Interface's monochrome dock icons: the picture's own
+            // tones in the main ink, like the symbol apps beside them.
+            layer.enabled: Config.options.dock.monochromeIcons
+            layer.effect: MultiEffect {
+                saturation: -1
+                colorization: 0.9
+                colorizationColor: Tacit.inkMain
+            }
         }
         StyledText {
             anchors.centerIn: parent
@@ -159,57 +189,35 @@ Item {
             font.weight: Font.DemiBold
             color: Tacit.inkMain
         }
+    }
 
-        // running windows: up to three dashes under the icon (the active one on the accent)
-        Row {
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: -4
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: 3
-            visible: root.appIsRunning
+    // running windows: up to three dots under the icon, inside the pill
+    // (the active app's on the accent)
+    Row {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 3
+        visible: root.appIsRunning
 
-            Repeater {
-                model: Math.min(root.toplevels.length, 3)
-                delegate: Rectangle {
-                    required property int index
-                    width: root.toplevels.length <= 3 ? 10 : 4
-                    height: 4
-                    radius: height / 2
-                    color: root.appIsActive ? Tacit.accent : ColorUtils.applyAlpha(Tacit.inkMain, 0.4)
-                }
+        Repeater {
+            model: Math.min(root.toplevels.length, 3)
+            delegate: Rectangle {
+                required property int index
+                width: 4
+                height: 4
+                radius: 2
+                color: root.appIsActive ? Tacit.accent : ColorUtils.applyAlpha(Tacit.inkMain, 0.4)
             }
         }
     }
 
-    // the program's name above it while pointed at
-    Rectangle {
-        visible: opacity > 0
-        opacity: hover.hovered ? 1 : 0
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.top
-        anchors.bottomMargin: 10
-        width: tipText.implicitWidth + 22
-        height: 28
-        radius: Tacit.radius.panel
-        color: Appearance.m3colors.m3surfaceContainerHigh
-        border.width: 1
-        border.color: Tacit.hairline
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: Appearance.animationCurves.expressiveFastSpatialDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
-            }
-        }
-
-        StyledText {
-            id: tipText
-            anchors.centerIn: parent
-            text: root.label
-            font.pixelSize: Appearance.font.pixelSize.smallish
-            color: Tacit.inkMain
-        }
+    // the program's name above it while pointed at: the shared tooltip the
+    // bar buttons use (PopupToolTip), not a dock-local pill
+    PopupToolTip {
+        anchorEdges: Edges.Top
+        extraVisibleCondition: hover.hovered
+        text: root.label
     }
 
     MouseArea {

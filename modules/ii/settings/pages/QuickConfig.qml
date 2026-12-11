@@ -351,18 +351,6 @@ ContentPage {
                         { displayName: Translation.tr("Segmented"), icon: "tablet",        value: "segmented" }
                     ]
                 }
-                ConfigSelectionArray {
-                    Layout.fillWidth: true
-                    icon: "rounded_corner"
-                    text: Translation.tr("Screen round corner")
-                    currentValue: Config.options.appearance.fakeScreenRounding
-                    onSelected: newValue => { Config.options.appearance.fakeScreenRounding = newValue; }
-                    options: [
-                        { displayName: Translation.tr("No"),                  icon: "close",           value: 0 },
-                        { displayName: Translation.tr("Yes"),                 icon: "check",           value: 1 },
-                        { displayName: Translation.tr("When not fullscreen"), icon: "fullscreen_exit", value: 2 }
-                    ]
-                }
             }
         }
 
@@ -512,46 +500,7 @@ ContentPage {
                     
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: screenRoundCol.implicitHeight + 24
-                    radius: Appearance.rounding.normal
-                    color: Appearance.colors.colLayer1
 
-                    ColumnLayout {
-                        id: screenRoundCol
-                        anchors { fill: parent; margins: 12 }
-                        spacing: 8
-
-                        RowLayout {
-                            spacing: 6
-                            MaterialSymbol {
-                                text: "rounded_corner"
-                                iconSize: Appearance.font.pixelSize.normal + 4
-                                color: Appearance.colors.colOnLayer1
-                            }
-                            StyledText {
-                                text: Translation.tr("Screen round corner")
-                                font.pixelSize: Appearance.font.pixelSize.normal
-                                color: Appearance.colors.colOnLayer1
-                                font.weight: Font.Medium
-                            }
-                        }
-
-                        ConfigSelectionArray {
-                            id: screenRoundArray
-                            Layout.fillWidth: false
-                            Layout.alignment: Qt.AlignRight
-                            currentValue: Config.options.appearance.fakeScreenRounding
-                            onSelected: newValue => { Config.options.appearance.fakeScreenRounding = newValue; }
-                            options: [
-                                { displayName: Translation.tr("No"),                  icon: "close",           value: 0 },
-                                { displayName: Translation.tr("Yes"),                 icon: "check",           value: 1 },
-                                { displayName: Translation.tr("When not fullscreen"), icon: "fullscreen_exit", value: 2 }
-                            ]
-                        }
-                    }
-                }
             }
         }
     }

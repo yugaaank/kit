@@ -26,6 +26,15 @@ MouseArea {
         if (root.openWidgetMenu) root.openWidgetMenu.destroy()
     }
 
+    // live alignment guides of the widget being moved or resized (AbstractWidget
+    // sets these from the snap it picked; cleared when the drag ends)
+    property var snapGuidesX: []
+    property var snapGuidesY: []
+    function clearSnapGuides() {
+        root.snapGuidesX = []
+        root.snapGuidesY = []
+    }
+
     function setDragging(active) {
         root.showGrid = active
         if (!active) {
@@ -188,6 +197,31 @@ MouseArea {
         }
         Behavior on opacity {
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+    }
+
+    Repeater {
+        model: root.snapGuidesX
+        delegate: Rectangle {
+            required property real modelData
+            x: modelData
+            width: 1
+            height: root.height
+            color: Appearance.colors.colPrimary
+            opacity: 0.9
+            z: 9997
+        }
+    }
+    Repeater {
+        model: root.snapGuidesY
+        delegate: Rectangle {
+            required property real modelData
+            y: modelData
+            height: 1
+            width: root.width
+            color: Appearance.colors.colPrimary
+            opacity: 0.9
+            z: 9997
         }
     }
 

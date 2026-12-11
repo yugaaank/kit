@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import qs.modules.common
@@ -45,7 +46,11 @@ Item {
             || (Config.options.dock.hoverToReveal && hitbox.containsMouse);
     }
 
-    readonly property int dockHeight: Config.options.dock.iconSize + 24
+    // icon + its button's padding (DockIconButton: iconSize + 16) with the
+    // same 8px air above and below as the pill keeps at its ends
+    readonly property int dockHeight: Config.options.dock.iconSize + 32
+    // one step under the drawers' verylarge: a squarer pill than a full capsule
+    readonly property int pillRadius: Appearance.rounding.large
 
     readonly property int bottomMargin: Tacit.space.m
 
@@ -54,9 +59,23 @@ Item {
 
     readonly property Item hitbox: hitArea
 
+    // The pointer's x in the icon row's own (resting) coordinates, -1 away:
+    // DockIconButton's magnification bell reads it. Scale transforms do not
+    // move layout centres, so the bell is measured against resting centres
+    // and cannot jitter as icons grow.
+    property real pointerX: -1
+
     MouseArea {
         id: hitArea
         hoverEnabled: true
+
+        // a handler, not the MouseArea's own moves: the buttons' MouseAreas
+        // would take the move events over themselves, stalling the bell
+        // exactly on the icons it measures
+        HoverHandler {
+            onPointChanged: root.pointerX = contentRow.mapFromItem(hitArea, point.position.x, point.position.y).x
+            onHoveredChanged: if (!hovered) root.pointerX = -1
+        }
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.reveal ? contentRow.implicitWidth + 32 : parent.width
@@ -102,17 +121,47 @@ Item {
             }
 
             // The notch's own surface: same ground (bar material when the bar is
-            // shown, dock material otherwise), same 14px corners, no outline.
+            // shown, dock material otherwise), one step under the drawers'
+            // corner token (pillRadius above) — the compositor's frost quad
+            // rounds to match. The hairline is the floating drawers'
+            // (BarDrawerBackground): without it the pill vanishes into a
+            // window of the same ground behind it.
+            // the pill's soft shadow, and the glass sheen along its top edge:
+            // the floating-dock material the unixporn rices ship (frosted
+            // pill, light from above), over the same body colour and corner
+            RectangularShadow {
+                anchors.fill: parent
+                anchors.topMargin: 6
+                radius: root.pillRadius
+                blur: 22
+                offset: Qt.vector2d(0, 6)
+                // neutral shadow, as on the notch: the palette tint glows
+                // over a saturated wallpaper instead of shading
+                color: Qt.rgba(0, 0, 0, 0.35)
+                visible: Config.options.dock.showBackground
+            }
             Rectangle {
                 anchors.fill: parent
-                radius: IslandController.geometryFor("idle").r
+                radius: root.pillRadius
                 visible: Config.options.dock.showBackground
                 color: IslandController.bodyColor
+                border.width: 1
+                border.color: Appearance.colors.colLayer0Border
 
                 Behavior on color {
                     ColorAnimation {
                         duration: Appearance.animationCurves.expressiveDefaultEffectsDuration
                     }
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: root.pillRadius
+                visible: Config.options.dock.showBackground
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: ColorUtils.transparentize(Tacit.inkMain, 0.90) }
+                    GradientStop { position: 0.45; color: "transparent" }
                 }
             }
 
@@ -130,6 +179,7 @@ Item {
                     DockIconButton {
                         required property var modelData
                         appToplevel: modelData
+                        pointerX: root.pointerX
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }

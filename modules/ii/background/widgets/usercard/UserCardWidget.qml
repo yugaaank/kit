@@ -14,6 +14,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "userCard"
+    smallSize: 240
     hoverEnabled: true
 
     property string username: Config.options.profile.displayName === "" ? SystemInfo.username : Config.options.profile.displayName
@@ -69,6 +70,7 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         configKey: "userCard"
         cornerRadius: root.cornerRadius
+        contentWidth: root.explicitWidth
 
         ColumnLayout {
             width: parent.width

@@ -12,6 +12,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "todo"
+    smallSize: 270
     cornerRadiusDefault: 30
     hoverEnabled: true
 

@@ -452,6 +452,27 @@ ContentPage {
                     ]
                 }
                 ConfigSelectionArray {
+                    text: Translation.tr("Date position")
+                    icon: "date_range"
+                    Layout.fillWidth: false
+                    currentValue: Config.options.background.widgets.clock.datePosition
+                    onSelected: newValue => {
+                        Config.options.background.widgets.clock.datePosition = newValue;
+                    }
+                    options: [
+                        {
+                            displayName: Translation.tr("Below time"),
+                            icon: "arrow_downward",
+                            value: "below"
+                        },
+                        {
+                            displayName: Translation.tr("Above time"),
+                            icon: "arrow_upward",
+                            value: "above"
+                        },
+                    ]
+                }
+                ConfigSelectionArray {
                     visible: settingsClock.stylesLoaded
                     text: Translation.tr("Clock style")
                     icon: "nest_clock_farsight_analog"

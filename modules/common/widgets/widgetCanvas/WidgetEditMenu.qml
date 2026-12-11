@@ -37,7 +37,8 @@ Item {
             "calendar": Translation.tr("Calendar"),
             "visualizer": Translation.tr("Visualizer")
         }
-        return names[targetWidget?.configEntryName] ?? ""
+        const key = targetWidget?.configEntryName ?? ""
+        return names[key] ?? (key.startsWith("customImage") ? Translation.tr("Picture") : "")
     }
 
     function close() {
@@ -124,6 +125,34 @@ Item {
             }
 
             TacitCaption {
+                text: Translation.tr("Size")
+            }
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                rowSpacing: 6
+                columnSpacing: 6
+                Repeater {
+                    model: (targetWidget?.sizePresetGlyphs ?? []).map(g => ({ "glyph": g }))
+                    MenuTile {
+                        required property var modelData
+                        required property int index
+                        glyph: modelData.glyph
+                        label: targetWidget?.sizePresetNames[index] ?? ""
+                        on: (targetWidget?.currentSizePreset ?? 1) === index
+                        onClicked: {
+                            targetWidget?.applySizePreset(index)
+                            root.close()
+                        }
+                    }
+                }
+            }
+
+            MenuHairline {
+                Layout.fillWidth: true
+            }
+
+            TacitCaption {
                 visible: targetWidget?.radiusEditable ?? false
                 text: Translation.tr("Corner radius")
             }
@@ -168,13 +197,31 @@ Item {
                 }
             }
             MenuRow {
+                glyph: "fullscreen"
+                label: Translation.tr("Reset size")
+                onClicked: {
+                    targetWidget?.resetSize()
+                    root.close()
+                }
+            }
+            MenuRow {
+                glyph: "hide_image"
+                label: Translation.tr("Remove picture")
+                visible: targetWidget?.hasRemovePicture ?? false
+                onClicked: {
+                    targetWidget?.removeCurrentPicture()
+                    root.close()
+                }
+            }
+            MenuRow {
                 glyph: "visibility_off"
                 label: Translation.tr("Remove widget")
                 onClicked: {
-                    if (targetWidget?.configEntry) targetWidget.configEntry.enable = false
+                    targetWidget?.removeWidget()
                     root.close()
                 }
             }
         }
     }
 }
+

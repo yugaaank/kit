@@ -12,6 +12,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "timers"
+    smallSize: 250
     hoverEnabled: true
 
     implicitWidth: card.implicitWidth
@@ -69,6 +70,7 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         configKey: "timers"
         cornerRadius: root.cornerRadius
+        contentWidth: root.explicitWidth
 
         ColumnLayout {
             width: parent.width

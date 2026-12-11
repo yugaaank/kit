@@ -66,7 +66,7 @@ Scope {
     // sliding out): reassigning the screen of a mapped layer surface would move the palette or
     // the dock out from under the pointer.
     function moveToFocusedScreen() {
-        const focusedName = Hyprland.focusedMonitor?.name;
+        const focusedName = Hyprland.focusedMonitor?.name ?? WM.focusedMonitor?.name;
         overviewScope.moveToScreen(Quickshell.screens.find(s => s.name === focusedName));
     }
 
@@ -147,8 +147,12 @@ Scope {
             return;
         const address = overviewScope.switchChoice;
         overviewScope.switcherEnd();
-        if (address.length > 0)
-            Hyprland.dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+        if (address.length > 0) {
+            if (WM.isEs)
+                WM.focusWindow(Number(address));
+            else
+                Hyprland.dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+        }
     }
 
     function switcherEnd() {
@@ -307,9 +311,11 @@ Scope {
                 if (event.key === Qt.Key_Escape || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     GlobalStates.overviewOpen = false;
                 } else if (event.key === Qt.Key_Left) {
-                    Hyprland.dispatch('hl.dsp.focus({workspace = "r-1"})');
+                    if (WM.isEs) WM.switchWorkspaceRelative("prev");
+                    else Hyprland.dispatch('hl.dsp.focus({workspace = "r-1"})');
                 } else if (event.key === Qt.Key_Right) {
-                    Hyprland.dispatch('hl.dsp.focus({workspace = "r+1"})');
+                    if (WM.isEs) WM.switchWorkspaceRelative("next");
+                    else Hyprland.dispatch('hl.dsp.focus({workspace = "r+1"})');
                 }
             }
 

@@ -53,11 +53,11 @@ Singleton {
             { id: "ocr", glyph: "document_scanner", name: "Copy text from the screen", use: "copying text", does: "copies text from the screen", keys: ["Super+Shift+X"] },
             { id: "pick", glyph: "colorize", name: "Pick a colour", use: "picking a colour", does: "picks a colour", keys: ["Super+Shift+C"] } ] },
         { name: "Tacit", rows: [
-            { id: "palette", glyph: "search", name: "Palette", use: "the Palette", does: "opens the Palette", keys: ["Super"], fixed: true },
+            { id: "palette", glyph: "search", name: "App launcher", use: "the launcher (Vicinae)", does: "opens the launcher (Vicinae)", keys: ["Super"], fixed: true },
             { id: "notch", glyph: "notch", name: "Open the notch", use: "the notch", does: "opens the notch", keys: ["Super+space"] },
             { id: "ask", glyph: "assistant", name: "Ask your agent", use: "asking your agent", does: "asks your agent", keys: ["Super+Shift+space"] },
-            { id: "clip", glyph: "content_paste", name: "Clipboard", use: "the Clipboard", does: "opens the Clipboard", keys: ["Super+V"] },
-            { id: "emoji", glyph: "mood", name: "Emoji", use: "Emoji", does: "opens Emoji", keys: ["Super+period"] },
+            { id: "clip", glyph: "content_paste", name: "Clipboard", use: "the Clipboard", does: "opens the Clipboard in Vicinae", keys: ["Super+V"] },
+            { id: "emoji", glyph: "mood", name: "Emoji", use: "Emoji", does: "opens Emoji in Vicinae", keys: ["Super+period"] },
             { id: "panel", glyph: "tune", name: "Control panel", use: "the Control panel", does: "opens the Control panel", keys: ["Super+N"] },
             { id: "session", glyph: "power_settings_new", name: "Session menu", use: "the session menu", does: "opens the session menu", keys: ["Super+Escape"] },
             { id: "lock", glyph: "lock", name: "Lock the screen", use: "locking the screen", does: "locks the screen", keys: ["Super+L"] } ] }

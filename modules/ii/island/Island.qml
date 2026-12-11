@@ -87,8 +87,8 @@ Scope {
 
                 // Top-anchored only (the compositor centres it), at a FIXED size that never
                 // changes: 860 x 540 since the browser's address sheet (820 wide with its shadow,
-                // 2026-10-02); the other sheets keep to 440 (34 header + 150 player + 36 timer
-                // row + 212 rows). Not the screen's width: the compositor blends every mapped
+                // 2026-10-02); the other sheets keep to 440 (34 header + the halves (calendar
+                // and player) + 36 timer row + the rows that fit). Not the screen's width: the compositor blends every mapped
                 // layer over every damaged pixel it overlaps. A window that resized on open/close
                 // was tried and reverted: Hyprland animates a layer's size change, scaling what it
                 // shows, so the notch shrank and swung aside (seen again growing it for the

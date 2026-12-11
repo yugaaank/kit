@@ -11,6 +11,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "resources"
+    smallSize: 240
     hoverEnabled: true
 
     implicitWidth: card.implicitWidth
@@ -32,6 +33,7 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         configKey: "resources"
         cornerRadius: root.cornerRadius
+        contentWidth: root.explicitWidth
 
         ColumnLayout {
             width: parent.width

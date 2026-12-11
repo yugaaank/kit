@@ -238,8 +238,8 @@ Scope {
         }
     }
 
-    // The island owns media day to day: the header's wings and the sheet's player are where what
-    // is playing shows (modules/ii/island/states/IslandSheet.qml). So SUPER+M and `mediaControls
+    // The island owns media day to day: the header's wings and the home sheet's
+    // player (IslandContent's left half) are where what is playing shows. So SUPER+M and `mediaControls
     // toggle/open` open the NOTCH, not this popup - one event, one surface, the way the
     // notification popup stands down for the island's notification peek. openMedia() opens it as
     // SUPER+Space does, on the screen you are on, but leaves the keyboard alone.
