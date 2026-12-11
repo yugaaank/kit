@@ -232,6 +232,8 @@ hypr_lua() {
         "hl.bind(\"SUPER + SHIFT + S\", hl.dsp.exec_cmd(\"$PREFIX/scripts/screenshot-frozen.sh\"), { description = \"Utilities: Screen snip\" })"
     ensure_line "$custom/keybinds.lua" \
         "hl.bind(\"SUPER + I\", hl.dsp.exec_cmd(\"$PREFIX/scripts/settings/open.sh\"), { description = \"Shell: Settings\" })"
+    ensure_line "$custom/keybinds.lua" \
+        "hl.bind(\"SUPER + comma\", hl.dsp.global(\"quickshell:wallpaperSelectorToggle\"), { description = \"Shell: Wallpaper picker\" })"
 }
 
 # ---------------------------------------------------------------- hyprland (classic conf)
@@ -255,6 +257,7 @@ hypr_conf() {
         printf 'bind = SUPER, period, exec, bash %s/scripts/vicinae-launch.sh cmd launch core:search-emojis\n' "$PREFIX"
         printf 'bind = SUPER SHIFT, S, exec, %s/scripts/screenshot-frozen.sh\n' "$PREFIX"
         printf 'bind = SUPER, I, exec, %s/scripts/settings/open.sh\n' "$PREFIX"
+        printf 'bind = SUPER, comma, global, quickshell:wallpaperSelectorToggle\n'
         printf '%s end\n' "$CTAG"
     } >> "$conf"
     log "appended kit block to $conf"
@@ -283,6 +286,7 @@ eswm() {
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
     fi
     ensure_line "$conf" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
+    ensure_line "$conf" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
     # Vicinae is the launcher here too, bound directly so it answers even when the

@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Io
 import qs
@@ -9,7 +9,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 /**
- * The wallpaper selector (CTRL+SUPER+T): a strip docked into the bottom edge, and behind it the
+ * The wallpaper selector (SUPER+,): a strip docked into the bottom edge, and behind it the
  * whole screen showing the picture pointed at. Enter or a click keeps it (switchwall.sh recolours
  * the desktop from it); Esc, or a click outside the strip, puts back what you had.
  * Dragging the picture on the screen moves the part of it that is shown (kept with the wallpaper, Wallpapers.setFocus).
@@ -112,12 +112,14 @@ Item {
             }
         }
     }
-    // the folders are only walked once their tab is first shown
+    // the folders are walked when the strip opens, so every tab is ready at once; the finds
+    // are quick, and waiting for a tab switch to start one only made that tab late
     function scanSource() {
-        if (root.source === "pictures" && !picturesScan.running && !root.picturesScanned) {
+        if (!picturesScan.running && !root.picturesScanned) {
             root.picturesScanned = true;
             picturesScan.running = true;
-        } else if (root.source === "downloads" && !downloadsScan.running && !root.downloadsScanned) {
+        }
+        if (!downloadsScan.running && !root.downloadsScanned) {
             root.downloadsScanned = true;
             downloadsScan.running = true;
         }
@@ -556,6 +558,10 @@ Item {
             leftMargin: 12
             rightMargin: 12
             model: tiles
+            // tiles are reused and the next ones decoded ahead, so stepping and scrolling
+            // never wait on a picture being made or read
+            reuseItems: true
+            cacheBuffer: Math.max(0, width * 1.5)
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
                 id: cell
@@ -565,17 +571,7 @@ Item {
                 readonly property bool isPointed: cell.index === root.pointed
                 width: 184
                 height: 124
-                opacity: 0
-                transform: Translate { id: arrive; y: 10 }
-                Component.onCompleted: arriveAnim.start()
-                SequentialAnimation {
-                    id: arriveAnim
-                    PauseAnimation { duration: 160 + Math.min(cell.index, 8) * 35 }
-                    ParallelAnimation {
-                        NumberAnimation { target: cell; property: "opacity"; to: 1; duration: Appearance.animationCurves.expressiveEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveEffects }
-                        NumberAnimation { target: arrive; property: "y"; to: 0; duration: Appearance.animationCurves.expressiveDefaultSpatialDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial }
-                    }
-                }
+                // no staged arrival: a tile shows as soon as its picture is decoded
                 Item {
                     id: frame
                     width: 184
@@ -598,30 +594,52 @@ Item {
                         radius: Appearance.rounding.normal
                         color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.93)
                     }
+                    // a cached thumbnail made once (ThumbnailImage), decoded at card size,
+                    // instead of the picture itself every time the strip opens; an online
+                    // tile has only the provider's thumbnail to show. Drawn directly with
+                    // the grid's mask (WallpaperDirectoryItem.qml): through a MultiEffect
+                    // source a StyledImage's fade never reaches the screen.
                     Loader {
-                        id: picture
                         anchors.fill: parent
-                        visible: false
-                        // decoded at card size, straight from the picture (JPEG decodes scaled)
-                        sourceComponent: Image {
-                            source: cell.path ? FileUtils.fileUrl(cell.path) : cell.thumb
+                        sourceComponent: cell.path ? localPicture : onlinePicture
+                    }
+                    Component {
+                        id: localPicture
+                        ThumbnailImage {
+                            anchors.fill: parent
+                            // without this a thumbnail that was missing on first load stays
+                            // failed in the pixmap cache even once it has been made
+                            cache: false
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize: Qt.size(368, 208)
+                            sourcePath: cell.path
+                            layer.enabled: true
+                            layer.effect: OpacityMask {
+                                maskSource: Rectangle {
+                                    width: frame.width
+                                    height: frame.height
+                                    radius: Appearance.rounding.normal
+                                }
+                            }
+                        }
+                    }
+                    Component {
+                        id: onlinePicture
+                        Image {
+                            anchors.fill: parent
+                            source: cell.thumb
                             asynchronous: true
                             sourceSize: Qt.size(368, 208)
                             fillMode: Image.PreserveAspectCrop
+                            layer.enabled: true
+                            layer.effect: OpacityMask {
+                                maskSource: Rectangle {
+                                    width: frame.width
+                                    height: frame.height
+                                    radius: Appearance.rounding.normal
+                                }
+                            }
                         }
-                    }
-                    Rectangle {
-                        id: pictureMask
-                        anchors.fill: parent
-                        radius: Appearance.rounding.normal
-                        visible: false
-                        layer.enabled: true
-                    }
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: picture
-                        maskEnabled: true
-                        maskSource: pictureMask
                     }
                     // the wallpaper you have now
                     Rectangle {

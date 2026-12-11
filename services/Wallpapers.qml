@@ -65,7 +65,7 @@ Singleton {
     
     // Choosing a file for the wallpaper (or the lock): Files in pick mode, answered through
     // `wallpapers picked`. The KDE picker (kdialog in switchwall.sh) is left only for the key used
-    // when the shell is dead (keybinds.lua, CTRL+SUPER+T).
+    // when the shell is dead (keybinds.lua, SUPER+,).
     property bool pickDarkMode: true
     property string pickTarget: "wallpaper"
     function openFallbackPicker(darkMode = Appearance.m3colors.darkmode, startDir = "") {
