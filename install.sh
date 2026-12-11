@@ -304,6 +304,7 @@ eswm() {
     ensure_line "$conf" "es.bind_cmd(\"Super+Space\", \"bash $PREFIX/scripts/vicinae-launch.sh toggle\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
+    ensure_line "$conf" "es.bind_cmd(\"Super+v\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
 }
 
 uninstall_compositors() {
