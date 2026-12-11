@@ -144,7 +144,7 @@ EOF
     if command -v pacman >/dev/null 2>&1 \
         && ! pacman -Qq libdbusmenu-qtilities6 >/dev/null 2>&1 \
         && ! pacman -Qq libdbusmenu-qtilities6-git >/dev/null 2>&1; then
-        warn "libdbusmenu-qtilities6-git missing (Qt6 apps' menus in the bar need it): yay -S libdbusmenu-qtilities6-git"
+        warn "libdbusmenu-qtilities6-git missing (Qt6 apps' menus in the bar need it): yay -S libdbusmenu-qtilities6-git (its build also compiles the Qt5 variant, so install qt5-base first)"
     fi
 }
 
