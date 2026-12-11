@@ -3,6 +3,3 @@ NiriOverview 1.0 NiriOverview.qml
 Overview 1.0 Overview.qml
 OverviewWidget 1.0 OverviewWidget.qml
 OverviewWindow 1.0 OverviewWindow.qml
-PaletteDock 1.0 PaletteDock.qml
-SearchItem 1.0 SearchItem.qml
-SearchWidget 1.0 SearchWidget.qml

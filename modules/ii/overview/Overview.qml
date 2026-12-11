@@ -3,7 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-import Qt.labs.synchronizer
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,13 +13,6 @@ import Quickshell.Hyprland
 
 Scope {
     id: overviewScope
-    property bool dontAutoCancelSearch: false
-    // Which prefix hotkey opened the palette, if any. One shared "opened by a hotkey" flag
-    // made each of the four hotkeys read every other one as "pressed again, so close".
-    property string prefixMode: ""
-    // The palette (Super) and the workspace grid (Super+Tab) share this window but
-    // never show at the same time.
-    property bool paletteMode: true
     // The workspace sheet lives from its opening until it has shrunk back into the notch, so the
     // Loader keeps it (it used to follow overviewOpen and destroyed the sheet before the close ran).
     property bool gridAlive: false
@@ -36,59 +28,13 @@ Scope {
     // Back in the notch: the notch is shown again first, the sheet goes two frames later and its
     // window after that. Unmapped at once, the screen showed one empty frame before the notch.
     property bool sheetHome: false
-    // The palette slides back into the bottom edge after a close: the window stays up, without
-    // input, until SearchWidget says it is in (its `closed`), and the query is cleared only then,
-    // so the results ride down with it instead of vanishing first.
-    property bool paletteAlive: false
-    // The dock mode of this palette (kept for the search dock IPC): the palette's shape without
-    // its field; dockAlive keeps the window up while it slides back into the edge. The
-    // always-present floating dock is modules/ii/dock, which owns the bottom edge now.
-    property bool dockShown: false
-    property bool dockAlive: false
-    // Super raises the dock holding the keyboard (dockByKeys); the first letter typed turns it into
-    // the search (searchActive). A prefix hotkey, the disc, or IPC open go straight to the search.
-    property bool searchActive: true
-    property bool dockByKeys: false
-    function openDock() {
-        if (GlobalStates.overviewOpen) {
-            GlobalStates.overviewOpen = false;
-            return;
-        }
-        overviewScope.paletteMode = true;
-        overviewScope.prefixMode = "";
-        overviewScope.searchActive = false;
-        searchWidget.cancelSearch();
-        overviewScope.moveToFocusedScreen();
-        overviewScope.dockByKeys = true;
-        overviewScope.dockAlive = true;
-        overviewScope.dockShown = true;
-        GlobalStates.overviewOpen = true;
-    }
-    // the window band holds the dock up while a window is carried down to it (WindowBand.holdDock)
-    Connections {
-        target: WindowBand
-        function onHoldDockChanged() {
-            if (WindowBand.holdDock)
-                overviewScope.showDock();
-        }
-    }
-    // `target` is the screen whose bottom edge was touched; without one (IPC, a carried window)
-    // the dock comes up on the focused screen.
-    function showDock(target) {
-        if (GlobalStates.overviewOpen || GlobalStates.screenLocked)
-            return;
-        if (target)
-            overviewScope.moveToScreen(target);
-        else
-            overviewScope.moveToFocusedScreen();
-        overviewScope.paletteMode = true;
-        overviewScope.dockAlive = true;
-        overviewScope.dockShown = true;
-    }
+    // Super raises Vicinae, the launcher now: its own toggle opens and closes.
+    // This window is the workspace grid (and the Alt+Tab switcher) only; the
+    // palette/search that shared it is gone.
     Binding {
         target: GlobalStates
         property: "gridOver"
-        value: overviewScope.gridAlive && !overviewScope.paletteMode && !overviewScope.sheetHome
+        value: overviewScope.gridAlive && !overviewScope.sheetHome
     }
     function handBack() {
         if (GlobalStates.overviewOpen || overviewScope.sheetHome)
@@ -131,42 +77,16 @@ Scope {
             panelWindow.screen = target;
     }
 
-    function openPalette(toggle) {
-        if (toggle && GlobalStates.overviewOpen && overviewScope.paletteMode) {
-            GlobalStates.overviewOpen = false;
-            return;
-        }
-        overviewScope.paletteMode = true;
-        overviewScope.prefixMode = "";
-        overviewScope.searchActive = true;
-        // Cleared here and not left to onOverviewOpenChanged: opening the palette over the
-        // already-open workspace grid does not change overviewOpen, so nothing fired.
-        searchWidget.cancelSearch();
-        overviewScope.moveToFocusedScreen();
-        GlobalStates.overviewOpen = true;
-    }
-
     function openWorkspaces() {
-        if (GlobalStates.overviewOpen && !overviewScope.paletteMode) {
+        if (GlobalStates.overviewOpen) {
             GlobalStates.overviewOpen = false;
             return;
         }
         // switched off in Settings: nothing to show, and the scrim and the keyboard grab would stay
         if (!(Config?.options.overview.enable ?? true))
             return;
-        overviewScope.paletteMode = false;
-        overviewScope.paletteAlive = false;
-        overviewScope.dockShown = false;
-        overviewScope.prefixMode = "";
-        searchWidget.cancelSearch();
         overviewScope.moveToFocusedScreen();
-        overviewScope.gridRequested = true;
-        // already open (the palette or dock): overviewOpen does not change, so the handler never brings the grid up
-        if (GlobalStates.overviewOpen)
-            overviewScope.gridAlive = true;
         GlobalStates.overviewOpen = true;
-        // no change when it was already open (the palette): cleared here, not only in the handler
-        overviewScope.gridRequested = false;
     }
 
     // Alt+Tab: the workspace sheet as a window switcher. The windows in the order they were last in use
@@ -215,17 +135,10 @@ Scope {
         if (!(Config?.options.overview.enable ?? true))
             return;
         overviewScope.switchShown = true;
-        overviewScope.paletteMode = false;
-        overviewScope.paletteAlive = false;
-        overviewScope.dockShown = false;
-        overviewScope.prefixMode = "";
-        searchWidget.cancelSearch();
         overviewScope.moveToFocusedScreen();
-        overviewScope.gridRequested = true;
         if (GlobalStates.overviewOpen)
             overviewScope.gridAlive = true;
         GlobalStates.overviewOpen = true;
-        overviewScope.gridRequested = false;
     }
 
     // Alt let go (or Enter): focus the choice
@@ -252,41 +165,25 @@ Scope {
         onTriggered: overviewScope.showSwitcher()
     }
 
-    // Only SUPER+Tab opens the grid. The corners and the dock set overviewOpen directly, and
-    // after one SUPER+Tab they opened the grid instead of the palette: paletteMode stayed false.
-    property bool gridRequested: false
     Connections {
         target: GlobalStates
         function onOverviewOpenChanged() {
-            if (GlobalStates.overviewOpen && !overviewScope.gridRequested) {
-                overviewScope.paletteMode = true;
-                // Opened by the corner, the launcher button or a corner action (they set overviewOpen directly): the
-                // search, not the dock. Super then Esc left searchActive false, so the next such open slid nothing
-                // out and still held the keyboard. Super's own dock (openDock) is opened with dockByKeys already set.
-                if (!overviewScope.dockByKeys)
-                    overviewScope.searchActive = true;
-            }
+            // Opened directly (corner, launcher button): bring the grid up.
+            if (GlobalStates.overviewOpen)
+                overviewScope.gridAlive = true;
             // closed by a click, the focus grab or Super+Tab while switching: nothing is chosen any more
             if (!GlobalStates.overviewOpen && overviewScope.switching)
                 overviewScope.switcherEnd();
         }
     }
 
-    // Palette open state, as declared in GlobalStates.qml; it stays on while the palette slides out
-    Binding {
-        target: GlobalStates
-        property: "searchOpen"
-        value: (GlobalStates.overviewOpen || overviewScope.paletteAlive) && overviewScope.paletteMode
-    }
-
     PanelWindow {
         id: panelWindow
-        property string searchingText: ""
         readonly property HyprlandMonitor monitor: Hyprland.monitorFor(panelWindow.screen)
         property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
         // gridAlive, not gridClosing: gridClosing is derived from overviewOpen, and read while
         // overviewOpen changes it can still be stale, which unmapped the window for a frame
-        visible: GlobalStates.overviewOpen || overviewScope.gridAlive || overviewScope.paletteAlive || overviewScope.dockAlive
+        visible: GlobalStates.overviewOpen || overviewScope.gridAlive
 
         WlrLayershell.namespace: "quickshell:overview"
         // Hyprland buries the Top layer under a fullscreen window: opened there (Super, Super+Tab), the palette, the dock
@@ -305,7 +202,7 @@ Scope {
         color: "transparent"
 
         mask: Region {
-            item: GlobalStates.overviewOpen || overviewScope.dockShown ? columnLayout : null
+            item: GlobalStates.overviewOpen ? columnLayout : null
         }
 
         anchors {
@@ -326,20 +223,7 @@ Scope {
                     } else {
                         overviewScope.gridAlive = false;
                     }
-                    searchWidget.disableExpandAnimation();
-                    overviewScope.dontAutoCancelSearch = false;
-                    overviewScope.prefixMode = "";
-                    // The query used to survive the close, which left every section binding
-                    // live on it for the rest of the session. In palette mode it is cleared once
-                    // the palette is back in the edge (onClosed below).
-                    if (!overviewScope.paletteAlive)
-                        searchWidget.cancelSearch();
                     GlobalFocusGrab.removeDismissable(panelWindow);
-                    // the dock Super raised goes with it
-                    if (overviewScope.dockByKeys) {
-                        overviewScope.dockByKeys = false;
-                        overviewScope.dockShown = false;
-                    }
                 } else {
                     closeLimit.stop();
                     sheetHide.stop();
@@ -347,17 +231,11 @@ Scope {
                     overviewScope.sheetHome = false;
                     if (overviewLoader.item)
                         overviewLoader.item.bodyHidden = false;
-                    if (overviewScope.paletteMode) {
-                        overviewScope.gridAlive = false;
-                        overviewScope.paletteAlive = true;
-                    } else if (overviewScope.gridAlive && overviewLoader.item && typeof overviewLoader.item.reopen === "function") {
+                    if (overviewScope.gridAlive && overviewLoader.item && typeof overviewLoader.item.reopen === "function") {
                         // opened again while it was going back into the notch: it grows out again
                         overviewLoader.item.reopen();
                     } else {
                         overviewScope.gridAlive = true;
-                    }
-                    if (!overviewScope.dontAutoCancelSearch) {
-                        searchWidget.cancelSearch();
                     }
                     GlobalFocusGrab.addDismissable(panelWindow);
                 }
@@ -387,18 +265,13 @@ Scope {
         implicitWidth: columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
 
-        function setSearchingText(text) {
-            searchWidget.setSearchingText(text);
-            searchWidget.focusFirstItem();
-        }
-
         Rectangle {
             // Subtle scrim behind the workspace grid. Deliberately outside the input mask, so
             // clicks still fall through to whatever is underneath and the focus grab dismisses
             // as before. The palette has none: it is part of the edge, not a dialog.
             anchors.fill: parent
             color: ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.75)
-            opacity: GlobalStates.overviewOpen && !overviewScope.paletteMode ? 1 : 0
+            opacity: GlobalStates.overviewOpen ? 1 : 0
             Behavior on opacity {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
@@ -406,22 +279,16 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen || overviewScope.gridAlive || overviewScope.paletteAlive || overviewScope.dockAlive
+            visible: GlobalStates.overviewOpen || overviewScope.gridAlive
             anchors.horizontalCenter: parent.horizontalCenter
-            // The palette sits on the bottom edge and slides up by a transform in
-            // SearchWidget.qml. It used to slide by animating a bottomMargin from below the
-            // window; the column (and with it the input mask) then started outside the surface,
-            // and on 2026-09-29 the palette stopped reaching the screen although the shell drew
-            // it. The workspace overview keeps its place at the top.
-            // Placed by y, not by switching top/bottom anchors: when the two anchor bindings
-            // changed in the wrong order the column was briefly anchored to both edges, kept the
-            // full window height after, and the dock drew at the top of the screen (2026-10-02).
-            y: overviewScope.paletteMode ? parent.height - columnLayout.height : 0
+            // The workspace sheet docks into the top edge over the notch. Placed by y, not by
+            // switching top/bottom anchors: when the two anchor bindings changed in the wrong
+            // order the column was briefly anchored to both edges (2026-10-02).
+            y: 0
             spacing: -8
 
-            // The handler below only runs while something in this window holds active focus,
-            // and in palette mode the search input holds it.
-            focus: GlobalStates.overviewOpen && !overviewScope.paletteMode
+            // The handler below only runs while something in this window holds active focus.
+            focus: GlobalStates.overviewOpen
 
             Keys.onPressed: event => {
                 // Left and Right already move to the workspace; Enter stays on the one shown
@@ -440,55 +307,15 @@ Scope {
                 if (event.key === Qt.Key_Escape || event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     GlobalStates.overviewOpen = false;
                 } else if (event.key === Qt.Key_Left) {
-                    if (!panelWindow.searchingText)
-                        Hyprland.dispatch('hl.dsp.focus({workspace = "r-1"})');
+                    Hyprland.dispatch('hl.dsp.focus({workspace = "r-1"})');
                 } else if (event.key === Qt.Key_Right) {
-                    if (!panelWindow.searchingText)
-                        Hyprland.dispatch('hl.dsp.focus({workspace = "r+1"})');
-                }
-            }
-
-            SearchWidget {
-                id: searchWidget
-                visible: overviewScope.paletteMode
-                paletteMode: overviewScope.paletteMode
-                dockShown: overviewScope.dockShown
-                searchActive: overviewScope.searchActive
-                anchors.horizontalCenter: parent.horizontalCenter
-                Synchronizer on searchingText {
-                    property alias source: panelWindow.searchingText
-                }
-                onClosed: {
-                    if (GlobalStates.overviewOpen || overviewScope.dockShown)
-                        return;
-                    overviewScope.paletteAlive = false;
-                    overviewScope.dockAlive = false;
-                    searchWidget.cancelSearch();
-                }
-                onSearchRequested: {
-                    if (GlobalStates.overviewOpen)
-                        overviewScope.searchActive = true;
-                    else
-                        overviewScope.openPalette(false);
-                }
-                onBackToDock: {
-                    if (overviewScope.dockByKeys) {
-                        searchWidget.cancelSearch();
-                        overviewScope.searchActive = false;
-                    } else {
-                        GlobalStates.overviewOpen = false;
-                    }
-                }
-                onDockDone: {
-                    overviewScope.dockShown = false;
-                    overviewScope.dockByKeys = false;
-                    GlobalStates.overviewOpen = false;
+                    Hyprland.dispatch('hl.dsp.focus({workspace = "r+1"})');
                 }
             }
 
             Loader {
                 id: overviewLoader
-                active: overviewScope.gridAlive && !overviewScope.paletteMode && (Config?.options.overview.enable ?? true)
+                active: overviewScope.gridAlive && (Config?.options.overview.enable ?? true)
                 // A Loader keeps its last item's height after it unloads; left visible, the column
                 // counted that height and the dock sat 205 px above the edge after any workspace
                 // grid (2026-10-02). Hidden, the Column skips it.
@@ -502,7 +329,6 @@ Scope {
                         screen: panelWindow.screen
                         switching: overviewScope.switching
                         choiceAddress: overviewScope.switchChoice
-                        visible: !overviewScope.paletteMode
                     }
                 }
 
@@ -511,7 +337,6 @@ Scope {
                     NiriOverview {
                         screen: panelWindow.screen
                         panelWindow: panelWindow
-                        visible: !overviewScope.paletteMode
                     }
                 }
             }
@@ -519,59 +344,36 @@ Scope {
     }
 
 
-    /**
-     * A prefix hotkey: opens the palette on one section, and closes it only when the same
-     * hotkey is pressed again. Pressing a different one switches section, which is what the
-     * shared dontAutoCancelSearch test used to get wrong.
-     */
-    function togglePrefix(mode, prefix) {
-        if (GlobalStates.overviewOpen && overviewScope.prefixMode === mode) {
-            GlobalStates.overviewOpen = false;
-            return;
-        }
-        overviewScope.dontAutoCancelSearch = true;
-        overviewScope.prefixMode = mode;
-        overviewScope.paletteMode = true;
-        overviewScope.searchActive = true;
-        overviewScope.moveToFocusedScreen();
-        panelWindow.setSearchingText(prefix);
-        GlobalStates.overviewOpen = true;
-    }
-
+    // Clipboard, emoji and symbols are Vicinae commands now (Super+V, Super+Period,
+    // the search IPC): the palette's own prefixed sections stay reachable only from
+    // inside the palette, which the keybinds sheet below still opens.
     function toggleClipboard() {
-        overviewScope.togglePrefix("clipboard", Config.options.search.prefix.clipboard);
+        Vicinae.launch("clipboard:history");
     }
 
     function toggleEmojis() {
-        overviewScope.togglePrefix("emoji", Config.options.search.prefix.emojis);
+        Vicinae.launch("core:search-emojis");
     }
 
     function toggleSymbols() {
-        overviewScope.togglePrefix("symbols", Config.options.search.prefix.symbols);
-    }
-
-    // SUPER+/ was bound to "quickshell:cheatsheetToggle", which nothing in this build
-    // registers - the separate cheatsheet panel does not exist here, so the key was dead
-    // while still being listed as "Shell: Toggle cheatsheet". The palette already indexes
-    // every Hyprland bind behind the `<` prefix, so the key now opens that.
-    function toggleKeybinds() {
-        overviewScope.togglePrefix("keybinds", Config.options.search.prefix.keybinds);
+        Vicinae.launch("core:search-emojis");
     }
 
     IpcHandler {
         target: "search"
 
         function toggle() {
-            overviewScope.openDock();
+            Vicinae.toggle();
         }
         function workspacesToggle() {
             overviewScope.openWorkspaces();
         }
         function close() {
             GlobalStates.overviewOpen = false;
+            Vicinae.close();
         }
         function open() {
-            overviewScope.openPalette(false);
+            Vicinae.open();
         }
         function toggleReleaseInterrupt() {
             GlobalStates.superReleaseMightTrigger = false;
@@ -580,27 +382,23 @@ Scope {
             overviewScope.toggleClipboard();
         }
 
-        function keybindsToggle() {
-            overviewScope.toggleKeybinds();
-        }
         // Opens the palette with a query in it, as if typed (scripts, and checking the palette
         // without sending keys)
-        // Raises the dock as touching the bottom edge does
+        // The launcher window, as the dock's own search button opens it
         function dock(): void {
-            overviewScope.showDock();
+            Vicinae.open();
         }
         function query(text: string): void {
-            overviewScope.openPalette(false);
-            searchWidget.setSearchingText(text);
+            Vicinae.open(text);
         }
     }
 
     CompositorGlobalShortcut {
         name: "searchToggle"
-        description: "Raises the dock (type to search) on press"
+        description: "Toggles the Vicinae launcher on press"
 
         onPressed: {
-            overviewScope.openDock();
+            Vicinae.toggle();
         }
     }
     CompositorGlobalShortcut {
@@ -666,7 +464,9 @@ Scope {
                 GlobalStates.superReleaseMightTrigger = true;
                 return;
             }
-            overviewScope.openDock();
+            // A bare Super tap toggles the launcher; the interrupt (set by every
+            // Super combo, in the session's keybinds) keeps a combo from landing here.
+            Vicinae.toggle();
         }
     }
     CompositorGlobalShortcut {
@@ -704,14 +504,4 @@ Scope {
         }
     }
 
-    // Keeps the historical name so the existing SUPER+/ bind ("quickshell:cheatsheetToggle")
-    // starts working again without touching every keybind list that mentions it.
-    CompositorGlobalShortcut {
-        name: "cheatsheetToggle"
-        description: "Open the palette on the keybinds section"
-
-        onPressed: {
-            overviewScope.toggleKeybinds();
-        }
-    }
 }

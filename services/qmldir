@@ -37,7 +37,6 @@ singleton IslandController 1.0 IslandController.qml
 singleton Jobs 1.0 Jobs.qml
 singleton Journal 1.0 Journal.qml
 singleton KeyringStorage 1.0 KeyringStorage.qml
-singleton LauncherSearch 1.0 LauncherSearch.qml
 singleton LyricsService 1.0 LyricsService.qml
 singleton MaterialSymbolsSearch 1.0 MaterialSymbolsSearch.qml
 singleton MaterialThemeLoader 1.0 MaterialThemeLoader.qml
@@ -48,13 +47,6 @@ singleton Notes 1.0 Notes.qml
 singleton Notifications 1.0 Notifications.qml
 singleton OnlineWallpapers 1.0 OnlineWallpapers.qml
 singleton Origins 1.0 Origins.qml
-singleton PaletteApps 1.0 PaletteApps.qml
-singleton PaletteFiles 1.0 PaletteFiles.qml
-singleton PaletteFrecency 1.0 PaletteFrecency.qml
-singleton PaletteRecent 1.0 PaletteRecent.qml
-singleton PaletteSearch 1.0 PaletteSearch.qml
-singleton PaletteSystemActions 1.0 PaletteSystemActions.qml
-singleton PaletteWindows 1.0 PaletteWindows.qml
 singleton PhoneLink 1.0 PhoneLink.qml
 singleton PolkitService 1.0 PolkitService.qml
 singleton PowerMode 1.0 PowerMode.qml
@@ -74,6 +66,7 @@ singleton Todo 1.0 Todo.qml
 singleton Translation 1.0 Translation.qml
 singleton TrayService 1.0 TrayService.qml
 singleton Updates 1.0 Updates.qml
+singleton Vicinae 1.0 Vicinae.qml
 singleton Voice 1.0 Voice.qml
 singleton Vpn 1.0 Vpn.qml
 singleton WM 1.0 WM.qml
