@@ -412,6 +412,8 @@ Item {
             return briefRightWing;
         case "workspace":
             return workspaceNumeralWing;
+        case "wallpaper":
+            return undoPillWing;
         case "window":
             return IslandController.payload?.pill ? windowPillWing : messageGlyphWing;
         case "flow":
@@ -770,6 +772,21 @@ Item {
                 horizontalAlignment: Text.AlignRight
                 // a question rather than a permission is answered in the sheet
                 text: root.loadedState === "claudeAsk" ? "needs an answer" : root.parts(root.loadedState, IslandController.payload).rest
+            }
+        }
+    }
+
+    // -- wallpaper: the one peek with a control. A slip of the hand changed the whole desktop;
+    // the way back is a pill, not a hint.
+    Component {
+        id: undoPillWing
+        Item {
+            StripPill {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Undo"
+                ring: true
+                action: () => IslandController.wallpaperUndo()
             }
         }
     }

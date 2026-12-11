@@ -38,6 +38,7 @@ ShellRoot {
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()
         Cliphist.refresh()
+        Wallpapers.load()
     }
     
     // GlobalStates' shortcuts and IPC, here so only the shell holds them. GlobalStates is also
@@ -50,6 +51,18 @@ ShellRoot {
         onPressed: GlobalStates.superDown = true
         onReleased: GlobalStates.superDown = false
     }
+    CompositorGlobalShortcut {
+        name: "centeredWallpaperToggle"
+        description: "Toggles centered wallpaper"
+        onPressed: Config.options.background.centeredWallpaper = !Config.options.background.centeredWallpaper
+    }
+    IpcHandler {
+        target: "background"
+        function toggleCenteredWallpaper(): void {
+            Config.options.background.centeredWallpaper = !Config.options.background.centeredWallpaper
+        }
+    }
+
     PanelFamilyLoader {
         identifier: "ii"
         component: IllogicalImpulseFamily {}

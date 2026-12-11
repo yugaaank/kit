@@ -20,6 +20,7 @@ import qs.modules.ii.sidebarRight
 import qs.modules.ii.overlay
 import qs.modules.ii.volumePopup
 import qs.modules.ii.systemDrawer
+import qs.modules.ii.wallpaperSelector
 import qs.modules.ii.desktopMenu
 import qs.modules.ii.desktopIcons
 import qs.modules.ii.windowMenu
@@ -140,6 +141,7 @@ Scope {
     PanelLoader { component: ScreenCorners {} }
     PanelLoader { component: SessionScreen {} }
     PanelLoader { component: SidebarRight {} }
+    PanelLoader { component: WallpaperSelector {} }
     PanelLoader { component: Settings {} }
     PanelLoader { component: DesktopMenu {} }
     // the Desktop folder's files as tags on the wallpaper

@@ -1,7 +1,9 @@
 module qs.modules.ii.desktopMenu
 DesktopMenu 1.0 DesktopMenu.qml
 MenuHairline 1.0 MenuHairline.qml
+MenuPictures 1.0 MenuPictures.qml
 MenuRow 1.0 MenuRow.qml
 MenuSwitch 1.0 MenuSwitch.qml
 MenuTile 1.0 MenuTile.qml
+WallpaperPanel 1.0 WallpaperPanel.qml
 WidgetsPanel 1.0 WidgetsPanel.qml

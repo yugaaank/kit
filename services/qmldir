@@ -46,6 +46,7 @@ singleton Network 1.0 Network.qml
 singleton NiriBackend 1.0 NiriBackend.qml
 singleton Notes 1.0 Notes.qml
 singleton Notifications 1.0 Notifications.qml
+singleton OnlineWallpapers 1.0 OnlineWallpapers.qml
 singleton Origins 1.0 Origins.qml
 singleton PaletteApps 1.0 PaletteApps.qml
 singleton PaletteFiles 1.0 PaletteFiles.qml
@@ -76,6 +77,7 @@ singleton Updates 1.0 Updates.qml
 singleton Voice 1.0 Voice.qml
 singleton Vpn 1.0 Vpn.qml
 singleton WM 1.0 WM.qml
+singleton Wallpapers 1.0 Wallpapers.qml
 singleton Weather 1.0 Weather.qml
 singleton WindowBand 1.0 WindowBand.qml
 singleton WorldClock 1.0 WorldClock.qml

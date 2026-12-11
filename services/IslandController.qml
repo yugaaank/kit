@@ -1374,6 +1374,28 @@ Singleton {
         }
     }
 
+    // ------------------------------------------------------------------ wallpaper
+    // A picture held over the desktop became the wallpaper: say so, and a tap on the peek
+    // puts the old one back.
+    property string wallpaperBefore: ""
+    function wallpaperSet(path) {
+        // Already the wallpaper: say that instead of claiming a change nothing would show.
+        if (path === Config.options.background.wallpaperPath) {
+            root.request("copied", { "icon": "wallpaper", "text": "Already your wallpaper" }, 65);
+            return;
+        }
+        root.wallpaperBefore = Config.options.background.wallpaperPath;
+        Wallpapers.apply(path);
+        root.request("wallpaper", { "icon": "wallpaper", "text": "Wallpaper set", "tone": "notify" }, 65);
+    }
+    function wallpaperUndo() {
+        if (root.wallpaperBefore.length === 0)
+            return;
+        Wallpapers.apply(root.wallpaperBefore);
+        root.wallpaperBefore = "";
+        root.request("copied", { "icon": "undo", "text": "Wallpaper back" }, 70);
+    }
+
     // The rows under the sheet are FROZEN at open (IslandContent.openSheet -> snapshotRows):
     // items arriving or expiring while you look must not reflow under the pointer. Six rows at
     // most; sessions first (they are "now"), recents fill the rest; two with a player showing.

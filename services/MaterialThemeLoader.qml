@@ -50,13 +50,15 @@ Singleton {
                 // Convert snake_case to CamelCase
                 const camelCaseKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
                 const m3Key = `m3${camelCaseKey}`
-                if (Appearance.m3colors[m3Key] !== undefined)
-                    Appearance.m3colors[m3Key] = json[key]
+                Appearance.m3colors[m3Key] = json[key]
             }
         }
         Appearance.m3colors.darkmode = (Appearance.m3colors.m3background.hslLightness < 0.5)
     }
 
+    function resetFilePathNextTime() {
+        resetFilePathNextWallpaperChange.enabled = true
+    }
 
     function useLockTheme() {
         root.filePath = ""
@@ -66,6 +68,17 @@ Singleton {
     function useLiveTheme() {
         root.filePath = ""
         root.filePath = Directories.generatedMaterialThemePath
+    }
+
+    Connections {
+        id: resetFilePathNextWallpaperChange
+        enabled: false
+        target: Config.options.background
+        function onWallpaperPathChanged() {
+            root.filePath = ""
+            root.filePath = Directories.generatedMaterialThemePath
+            resetFilePathNextWallpaperChange.enabled = false
+        }
     }
 
     // A colors.json that is not there yet (a new account's first session: matugen makes its folder on its first run) has
@@ -124,8 +137,9 @@ Singleton {
                 console.error(`[MaterialThemeLoader]   missing or unreadable file: ${root.filePath}`);
                 console.error(`[MaterialThemeLoader]   FileView error code: ${error}`);
                 console.error("[MaterialThemeLoader]   The shell WILL still start. Every colour now falls back to the literal defaults hard-coded in modules/common/Appearance.qml (m3colors.m3background \"#141313\", m3onBackground \"#e6e1e1\", m3primary \"#cbc4cb\", and the rest), so the desktop will look wrong - untinted, not matched to the wallpaper - but nothing has crashed.");
-                console.error("[MaterialThemeLoader]   No palette is generated anymore (wallpaper management removed); restore the frozen colors.json in the shell state dir.");
+                console.error(`[MaterialThemeLoader]   Regenerate it by running ${Directories.wallpaperSwitchScriptPath}, or by picking a wallpaper.`);
             }
+            root.resetFilePathNextTime();
             if (root.filePath.length > 0)
                 root.missingPath = root.filePath;
         }

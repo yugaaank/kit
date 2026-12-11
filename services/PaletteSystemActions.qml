@@ -61,6 +61,24 @@ Singleton {
             run: () => root.powerProfile.mainAction()
         },
         {
+            name: Translation.tr("Wallpaper"),
+            subtitle: Translation.tr("Pick a new one"),
+            verb: Translation.tr("Open"),
+            icon: "wallpaper",
+            keywords: "wallpaper background picture",
+            run: () => {
+                GlobalStates.wallpaperSelectorOpen = true;
+            }
+        },
+        {
+            name: Translation.tr("Screen recording"),
+            subtitle: IslandController.recording ? Translation.tr("Recording now") : Translation.tr("Whole screen, an area or a window"),
+            verb: IslandController.recording ? Translation.tr("Stop") : Translation.tr("Record"),
+            icon: IslandController.recording ? "stop_circle" : "screen_record",
+            keywords: "record recording screen video capture screencast",
+            run: () => IslandController.recording ? IslandController.stopRecording() : IslandController.openRecordSoon()
+        },
+        {
             // The id of the desktop entry that opens the same window (session/applications/settings.desktop),
             // so the palette can show this row and that app once, not twice.
             id: "settings",

@@ -213,6 +213,18 @@ Scope {
                     clip: true
                     color: Tacit.ground
 
+                    Image {
+                        anchors.fill: parent
+                        readonly property string wallpaper: Config.options.background.wallpaperPath ?? ""
+                        readonly property string path: wallpaper
+                        // nothing while work safety hides the wallpaper on the desktop; a path made a url segment by
+                        // segment, as the desktop's (Background.qml), or a "#" or "?" in a name cut it short
+                        source: path.length === 0 || Wallpapers.hiddenByWorkSafety(wallpaper) ? "" : path.startsWith("/") ? FileUtils.fileUrl(path) : path
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize.width: 464
+                        asynchronous: true
+                        opacity: status === Image.Ready ? 1 : 0
+                    }
                     Rectangle {
                         anchors.fill: parent
                         color: ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.7)

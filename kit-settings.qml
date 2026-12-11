@@ -1143,6 +1143,55 @@ ApplicationWindow {
             id: look
             spacing: 0
 
+            readonly property string folder: Config.options.wallpaperSelector.userPath.length > 0
+                ? Config.options.wallpaperSelector.userPath : `${FileUtils.trimFileProtocol(Directories.pictures)}/Wallpapers`
+            readonly property string wallPath: Config.options.background.wallpaperPath
+            // where a pick starts: the folder the last picture came from (Discord, Axy: it always went back to Pictures)
+            readonly property string pickFrom: Config.options.wallpaperSelector.userPath.length > 0
+                ? Config.options.wallpaperSelector.userPath : FileUtils.trimFileProtocol(Directories.pictures)
+            // a video wallpaper is drawn from its still
+            readonly property string stillPath: /\.(mp4|webm|mkv|mov|avi)$/i.test(look.wallPath)
+                ? Config.options.background.thumbnailPath : look.wallPath
+            property bool showAll: false
+            // The accent eyedropper is hyprpicker, run by switchwall.sh. Without it Pick ended at once and said
+            // nothing, so the button is shown only where it is installed (as the control panel's picker is), and a
+            // second press waits for the first picker to end instead of stacking another.
+            property bool pickerFound: false
+            Process {
+                running: true
+                command: ["bash", "-c", "command -v hyprpicker"]
+                onExited: code => look.pickerFound = code === 0
+            }
+            Process {
+                id: accentPicker
+                command: [Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"]
+            }
+            FolderListModel {
+                id: wallFiles
+                // each part encoded: a # or % in the folder's name would cut or change the url
+                folder: "file://" + look.folder.split("/").map(encodeURIComponent).join("/")
+                nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.avif"]
+                caseSensitive: false
+                showDirs: false
+                sortField: FolderListModel.Time
+            }
+            // the picture in use first, then the folder's; the last tile adds one from elsewhere.
+            // Only files inside the folder: for a folder that does not exist FolderListModel lists
+            // the working directory instead, which offered stray PNGs from ~ as wallpapers.
+            readonly property var pictures: {
+                const out = look.stillPath.length > 0 ? [look.stillPath] : [];
+                for (let i = 0; i < wallFiles.count; i++) {
+                    const f = wallFiles.get(i, "filePath");
+                    if (f && f.startsWith(`${look.folder}/`) && f !== look.wallPath && f !== look.stillPath)
+                        out.push(f);
+                }
+                return out;
+            }
+            // 14 pictures and the add tile make five full rows of three: the Horizons Tacit gives every account (14) show in
+            // full, and only a bigger folder waits behind "All". With 5 it looked as if the others did not exist.
+            readonly property int shownPictures: 14
+            readonly property var tiles: [...(look.showAll ? look.pictures : look.pictures.slice(0, look.shownPictures)), ""]
+
             // see-through as three looks: Solid is off, Frosted decides itself per wallpaper,
             // Clear is a hand-set amount (raised to 40 % when it was lower, so it reads clearer than Frosted)
             readonly property string glass: !Config.options.appearance.transparency.enable ? "solid"
@@ -1161,7 +1210,221 @@ ApplicationWindow {
             }
 
             Group {
-                title: "Appearance"
+                title: "Wallpaper"
+                Item {
+                    id: wallRow
+                    Layout.fillWidth: true
+                    readonly property bool wide: width >= 760
+                    readonly property real screenW: wide ? Math.min(480, (width - 40) * 0.56) : width - 40
+                    readonly property real choicesX: wide ? 20 + screenW + 28 : 20
+                    readonly property real choicesW: wide ? width - choicesX - 20 : width - 40
+                    readonly property real tileW: Math.min(150, (choicesW - 24) / 3)
+                    implicitHeight: (wide ? Math.max(mini.height, choices.implicitHeight) : mini.height + 20 + choices.implicitHeight) + 16
+
+                    Miniature {
+                        id: mini
+                        x: 20
+                        y: 4
+                        width: wallRow.screenW
+                        height: width * 9 / 16
+                        wallpaper: look.stillPath
+                        ground: root.termBase
+                        seeThrough: root.seeThroughSetting
+                    }
+
+                    Column {
+                        id: choices
+                        x: wallRow.choicesX
+                        y: wallRow.wide ? 4 : mini.height + 24
+                        width: wallRow.choicesW
+                        spacing: 18
+
+                        Grid {
+                            columns: 3
+                            spacing: 12
+                            Repeater {
+                                model: look.tiles
+                                Rectangle {
+                                    id: tile
+                                    required property string modelData
+                                    readonly property bool adds: modelData.length === 0
+                                    readonly property bool inUse: modelData === look.stillPath
+                                    readonly property bool keyboardFocus: tile.activeFocus
+                                        && (tile.focusReason === Qt.TabFocusReason || tile.focusReason === Qt.BacktabFocusReason)
+                                    width: wallRow.tileW
+                                    height: width * 9 / 16
+                                    radius: 9
+                                    color: tile.adds ? ColorUtils.transparentize(Appearance.m3colors.m3onSurface, tileArea.containsMouse ? 0.92 : 0.96) : "transparent"
+                                    border.width: tile.inUse || tile.keyboardFocus ? 2 : (tile.adds ? 1 : 0)
+                                    border.color: tile.inUse ? Appearance.colors.colPrimary
+                                        : tile.keyboardFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
+                                        : ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.93)
+                                    activeFocusOnTab: true
+                                    function choose() {
+                                        if (tile.adds)
+                                            root.pickFile("A picture for the desktop", look.pickFrom, path => {
+                                                // its folder is the wallpaper folder from now on: the pictures here, the rotation
+                                                Config.options.wallpaperSelector.userPath = path.replace(/\/[^/]*$/, "");
+                                                root.applyWallpaper(path);
+                                            });
+                                        else if (!tile.inUse)
+                                            root.applyWallpaper(tile.modelData);
+                                    }
+                                    Keys.onReturnPressed: tile.choose()
+                                    Keys.onEnterPressed: tile.choose()
+                                    Keys.onSpacePressed: tile.choose()
+
+                                    ThumbnailImage {
+                                        id: thumb
+                                        visible: !tile.adds
+                                        anchors.fill: parent
+                                        anchors.margins: tile.inUse ? 4 : 0
+                                        sourcePath: tile.modelData
+                                        sourceSize.width: 256
+                                        sourceSize.height: 256
+                                        fillMode: Image.PreserveAspectCrop
+                                        layer.enabled: true
+                                        layer.effect: OpacityMask {
+                                            maskSource: Rectangle {
+                                                width: thumb.width
+                                                height: thumb.height
+                                                radius: tile.inUse ? 6 : 9
+                                            }
+                                        }
+                                    }
+                                    MaterialSymbol {
+                                        visible: tile.adds
+                                        anchors.centerIn: parent
+                                        text: "add"
+                                        iconSize: 20
+                                        color: Tacit.inkSec
+                                    }
+                                    MouseArea {
+                                        id: tileArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: tile.choose()
+                                    }
+                                }
+                            }
+                        }
+                        StyledText {
+                            visible: look.pictures.length <= 1
+                            width: parent.width
+                            // the folder by its name, not its path
+                            text: `Your ${look.folder.split("/").filter(x => x).pop() ?? "wallpaper"} folder has no pictures yet`
+                            font.pixelSize: 13
+                            color: Tacit.inkMeta
+                            wrapMode: Text.Wrap
+                        }
+                        TextButton {
+                            visible: look.pictures.length > look.shownPictures
+                            x: -10
+                            glyph: look.showAll ? "expand_less" : "expand_more"
+                            label: look.showAll ? "Fewer" : `All ${look.pictures.length}`
+                            onPressed: look.showAll = !look.showAll
+                        }
+                        // Wallpapers.qml's timer; the other intervals are under Advanced
+                        Column {
+                            spacing: 8
+                            StyledText {
+                                text: "New wallpaper"
+                                font.pixelSize: 15
+                                color: Tacit.inkSec
+                            }
+                            Words {
+                                readonly property int now: Config.options.wallpaperSelector.changeInterval
+                                options: {
+                                    const base = [{ value: 0, label: "Never" }, { value: 3600000, label: "Every hour" }, { value: 86400000, label: "Every day" }];
+                                    return base.some(o => o.value === now) ? base : [...base, { value: now, label: root.durationText(now / 1000) }];
+                                }
+                                current: now
+                                onPicked: value => Config.options.wallpaperSelector.changeInterval = value
+                            }
+                        }
+                        TextButton {
+                            x: -10
+                            glyph: "folder_open"
+                            label: "Change the folder"
+                            onPressed: root.pickFolder("Your wallpaper folder", look.pickFrom, path => Config.options.wallpaperSelector.userPath = path)
+                        }
+                    }
+                }
+            }
+
+            Group {
+                title: "Colour and light"
+                SettingRow {
+                    label: "Colours from the wallpaper"
+                    clickable: false
+                    control: Row {
+                        spacing: 8
+                        Repeater {
+                            model: [Appearance.colors.colPrimary, Appearance.colors.colSecondary, Appearance.m3colors.m3tertiary,
+                                Appearance.m3colors.m3primaryContainer, Appearance.colors.colSecondaryContainer, Appearance.m3colors.m3surfaceContainerHighest]
+                            Rectangle {
+                                required property var modelData
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: modelData
+                                border.width: 1
+                                border.color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
+                            }
+                        }
+                    }
+                }
+                ChoiceRow {
+                    label: "Colour style"
+                    description: ({
+                        "auto": "Picks a style that suits each wallpaper",
+                        "scheme-fidelity": "Keeps the picture's own colours",
+                        "scheme-content": "One quiet tone taken from the picture"
+                    })[Config.options.appearance.palette.type] ?? ""
+                    options: [
+                        { value: "auto", label: "Automatic" },
+                        { value: "scheme-fidelity", label: "True to the picture" },
+                        { value: "scheme-content", label: "One tone" }
+                    ]
+                    current: Config.options.appearance.palette.type
+                    onPicked: value => {
+                        Config.options.appearance.palette.type = value;
+                        // config.json is written late; the script would read the previous scheme
+                        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--type", value]);
+                    }
+                }
+                SettingRow {
+                    label: "Accent"
+                    description: accentPicker.running ? "Click any colour on the screen, or press Esc"
+                        : (Config.options.appearance.palette.accentColor ?? "").length > 0 ? "Picked by you" : "Taken from the wallpaper"
+                    clickable: false
+                    control: Row {
+                        spacing: 4
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 22
+                            height: 22
+                            radius: 11
+                            color: (Config.options.appearance.palette.accentColor ?? "").length > 0
+                                ? Config.options.appearance.palette.accentColor : Appearance.colors.colPrimary
+                            border.width: 1
+                            border.color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
+                        }
+                        Item { width: 4; height: 1 }
+                        TextButton {
+                            visible: look.pickerFound
+                            enabled: !accentPicker.running
+                            label: "Pick"
+                            onPressed: accentPicker.running = true
+                        }
+                        TextButton {
+                            visible: (Config.options.appearance.palette.accentColor ?? "").length > 0
+                            label: "Use the wallpaper's"
+                            onPressed: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", "clear"])
+                        }
+                    }
+                }
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: 130
@@ -1198,7 +1461,7 @@ ApplicationWindow {
                             GlassChoice {
                                 required property var modelData
                                 word: modelData.word
-                                wallpaper: Config.options.background.wallpaperPath
+                                wallpaper: look.stillPath
                                 ground: root.termBase
                                 seeThrough: modelData.see
                                 blurred: modelData.blur
@@ -1227,11 +1490,48 @@ ApplicationWindow {
             }
 
             Advanced {
+                ChoiceRow {
+                    label: "Change the wallpaper"
+                    description: "Each change recolours the whole desktop from the new picture"
+                    options: [
+                        { value: 0, label: "Never" }, { value: 900000, label: "Every 15 min" },
+                        { value: 1800000, label: "Every 30 min" }, { value: 3600000, label: "Every hour" },
+                        { value: 10800000, label: "Every 3 hours" }, { value: 86400000, label: "Every day" }
+                    ]
+                    current: Config.options.wallpaperSelector.changeInterval
+                    onPicked: value => Config.options.wallpaperSelector.changeInterval = value
+                }
+                SwitchRow {
+                    label: "Blur the wallpaper"
+                    description: "A soft picture behind the desktop instead of a sharp one"
+                    checked: Config.options.background.showBlur
+                    onToggled: value => Config.options.background.showBlur = value
+                }
+                // the bar's frame (modules/ii/frame/ScreenFrame.qml), which lost its switch with the Bar page
                 SwitchRow {
                     label: "Screen frame"
                     description: "A thin band round the edges of the screen, with the windows inside it"
                     checked: Config.options.bar.showFrame
                     onToggled: value => Config.options.bar.showFrame = value
+                }
+                SettingRow {
+                    label: "Lock screen picture"
+                    description: Config.options.background.lockWall.length > 0
+                        ? `${Config.options.background.lockWall.split("/").pop()} · shows after sign-in` : "The same picture as the desktop"
+                    clickable: false
+                    control: Row {
+                        spacing: 2
+                        TextButton {
+                            visible: Config.options.background.lockWall.length > 0
+                            label: "Use the desktop's"
+                            onPressed: Config.options.background.lockWall = ""
+                        }
+                        TextButton {
+                            label: "Choose"
+                            onPressed: root.pickFile("A picture for the lock screen", look.pictures.length > 1 ? look.folder : FileUtils.trimFileProtocol(Directories.pictures),
+                                path => Config.options.background.lockWall = path)
+                        }
+                    }
                 }
                 StepperRow {
                     visible: look.glass === "clear"
@@ -1243,6 +1543,25 @@ ApplicationWindow {
                     stepSize: 5
                     suffix: "%"
                     onMoved: value => Config.options.appearance.transparency.backgroundTransparency = value / 100
+                }
+                // switchwall.sh reads these each time the wallpaper changes
+                SwitchRow {
+                    label: "Colours follow the wallpaper"
+                    description: "The desktop and apps are recoloured each time the wallpaper changes"
+                    checked: Config.options.appearance.wallpaperTheming.enableAppsAndShell
+                    onToggled: value => Config.options.appearance.wallpaperTheming.enableAppsAndShell = value
+                }
+                SwitchRow {
+                    visible: Config.options.appearance.wallpaperTheming.enableAppsAndShell
+                    label: "Qt and KDE apps follow too"
+                    checked: Config.options.appearance.wallpaperTheming.enableQtApps
+                    onToggled: value => Config.options.appearance.wallpaperTheming.enableQtApps = value
+                }
+                SwitchRow {
+                    visible: Config.options.appearance.wallpaperTheming.enableAppsAndShell
+                    label: "The terminal follows too"
+                    checked: Config.options.appearance.wallpaperTheming.enableTerminal
+                    onToggled: value => Config.options.appearance.wallpaperTheming.enableTerminal = value
                 }
             }
         }

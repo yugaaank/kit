@@ -98,6 +98,8 @@ Singleton {
         // Not a folder: the daemon sends files. Before a phone is connected it leads to the phone's page in Files.
         if (t.kind !== "folder")
             list.push({ "id": "phone", "label": PhoneLink.menuWords, "glyph": "smartphone", "run": () => root.toPhone(path) });
+        if (t.kind === "image")
+            list.push({ "id": "wallpaper", "label": "Set as wallpaper", "glyph": "wallpaper", "run": () => Wallpapers.apply(path) });
         list.push({ "id": "path", "label": "Copy path", "glyph": "content_copy", "run": () => root.copyPath(path) });
         if (t.origin)
             list.push({ "id": "forget", "label": "Forget where it came from", "glyph": "visibility_off", "run": () => Origins.forget(path) });

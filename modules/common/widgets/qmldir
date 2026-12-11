@@ -54,6 +54,7 @@ GroupedList 1.0 GroupedList.qml
 IconToolbarButton 1.0 IconToolbarButton.qml
 KeyboardKey 1.0 KeyboardKey.qml
 LayoutSection 1.0 LayoutSection.qml
+LightDarkPreferenceButton 1.0 LightDarkPreferenceButton.qml
 Lyrics 1.0 Lyrics.qml
 MaskMultiEffect 1.0 MaskMultiEffect.qml
 MaterialCookie 1.0 MaterialCookie.qml
@@ -125,6 +126,7 @@ StyledTextInput 1.0 StyledTextInput.qml
 StyledToolTip 1.0 StyledToolTip.qml
 StyledToolTipContent 1.0 StyledToolTipContent.qml
 SymbolMotion 1.0 SymbolMotion.qml
+ThumbnailImage 1.0 ThumbnailImage.qml
 Toolbar 1.0 Toolbar.qml
 ToolbarButton 1.0 ToolbarButton.qml
 ToolbarPairedFab 1.0 ToolbarPairedFab.qml

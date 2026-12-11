@@ -706,6 +706,93 @@ ContentPage {
         }
 
         ContentSection {
+            shape: MaterialShape.Shape.Puffy
+            icon: "panorama"
+            title: Translation.tr("Wallpaper selector")
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "ad"
+                    text: Translation.tr('Use system file picker')
+                    checked: Config.options.wallpaperSelector.useSystemFileDialog
+                    onSwitched: (value) => {
+                        Config.options.wallpaperSelector.useSystemFileDialog = value;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "home"
+                    text: Translation.tr('Show home directory in quick access')
+                    checked: Config.options.wallpaperSelector.showHomePath
+                    onSwitched: (value) => {
+                        Config.options.wallpaperSelector.showHomePath = value;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "done"
+                    text: Translation.tr('Close after selection')
+                    checked: Config.options.wallpaperSelector.closeAfterSelection
+                    onSwitched: (value) => {
+                        Config.options.wallpaperSelector.closeAfterSelection = value;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "blur_on"
+                    text: Translation.tr('Show blur background')
+                    checked: Config.options.wallpaperSelector.showBlurBackground
+                    onSwitched: (value) => {
+                        Config.options.wallpaperSelector.showBlurBackground = value;
+                    }
+                }
+
+                ConfigSpinBox {
+                    icon: "grid_on"
+                    text: Translation.tr("Columns in grid view")
+                    value: Config.options.wallpaperSelector.columns
+                    from: 3
+                    to: 10
+                    stepSize: 1
+                    onValueChanged: {
+                        Config.options.wallpaperSelector.columns = value;
+                    }
+                }
+
+                ConfigSwitch {
+                    buttonIcon: "search"
+                    text: Translation.tr('Always show search bar')
+                    checked: Config.options.wallpaperSelector.showSearchbar
+                    onSwitched: (value) => {
+                        Config.options.wallpaperSelector.showSearchbar = value;
+                    }
+                }
+                ConfigTextArea {
+                    id: userPathField
+                    Layout.fillWidth: true
+                    buttonIcon: "folder"
+                    text: Translation.tr("Custom Wallpaper Folder")
+                    placeholderText: Translation.tr("e.g., /home/user/Pictures")
+                    fieldWidth: 300
+                    value: Config.options.wallpaperSelector.userPath ?? ""
+
+                    onValueChanged: {
+                        userPathDebounceTimer.restart()
+                    }
+
+                    Timer {
+                        id: userPathDebounceTimer
+                        interval: 1000
+                        running: false
+                        onTriggered: {
+                            Config.options.wallpaperSelector.userPath = userPathField.value
+                        }
+                    }
+                }
+            }
+        }
+
+        ContentSection {
             icon: "text_format"
             shape: MaterialShape.Shape.Arrow
             title: Translation.tr("Fonts")
@@ -853,6 +940,67 @@ ContentPage {
             }
         }
 
+        ContentSection {
+            icon: "colors"
+            title: Translation.tr("Color generation")
+            shape: MaterialShape.Shape.VerySunny
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "hardware"
+                    text: Translation.tr("Shell & utilities")
+                    checked: Config.options.appearance.wallpaperTheming.enableAppsAndShell
+                    onSwitched: (value) => { Config.options.appearance.wallpaperTheming.enableAppsAndShell = value }
+                }
+                ConfigSwitch {
+                    buttonIcon: "tv_options_input_settings"
+                    text: Translation.tr("Qt apps")
+                    checked: Config.options.appearance.wallpaperTheming.enableQtApps
+                    onSwitched: (value) => { Config.options.appearance.wallpaperTheming.enableQtApps = value }
+                }
+                ConfigSwitch {
+                    buttonIcon: "terminal"
+                    text: Translation.tr("Terminal")
+                    checked: Config.options.appearance.wallpaperTheming.enableTerminal
+                    onSwitched: (value) => { Config.options.appearance.wallpaperTheming.enableTerminal = value }
+                }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "dark_mode"
+                        text: Translation.tr("Force dark mode in terminal")
+                        checked: Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode
+                        onSwitched: (value) => { Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode = value }
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "invert_colors"
+                    text: Translation.tr("Terminal: Harmony (%)")
+                    value: Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100)
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: {
+                        if (value === Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100)) return;
+                        Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony = value / 100;
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "gradient"
+                    text: Translation.tr("Terminal: Harmonize threshold")
+                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold = value }
+                }
+                ConfigSpinBox {
+                    icon: "format_color_text"
+                    text: Translation.tr("Terminal: Foreground boost (%)")
+                    value: Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100)
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: {
+                        if (value === Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100)) return;
+                        Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost = value / 100;
+                    }
+                }
+            }
         }
     }
 }

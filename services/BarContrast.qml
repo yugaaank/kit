@@ -81,8 +81,8 @@ Singleton {
         }
     }
 
-    // The measurement is frozen with the generated palette (wallpaper
-    // management removed); reload in case the file was restored by hand.
+    // Re-measure when wallpaper changes. The script is run by switchwall; this is a
+    // fallback to keep values fresh in the current session.
     Connections {
         target: Config.options.background
         function onWallpaperPathChanged() { luminanceFile.reload() }

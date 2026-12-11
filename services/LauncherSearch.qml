@@ -68,6 +68,14 @@ Singleton {
 
     property var searchActions: [
         {
+            action: "accentcolor",
+            label: Translation.tr("Accent colour"),
+            hint: Translation.tr("Sets the accent colour from a hex code, e.g. #674737"),
+            execute: args => {
+                Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", ...(args != '' ? [`${args}`] : [])]);
+            }
+        },
+        {
             action: "superpaste",
             label: Translation.tr("Paste several"),
             hint: Translation.tr("Pastes the last N clipboard entries; 4i pastes the last 4 images"),
@@ -89,6 +97,13 @@ Singleton {
             hint: Translation.tr("Adds the text after it to your to-do list"),
             execute: args => {
                 Todo.addTask(args);
+            }
+        },
+        {
+            action: "wallpaper",
+            hidden: true, // repeats the palette's System row
+            execute: () => {
+                Hyprland.dispatch(`hl.dsp.global("quickshell:wallpaperSelectorToggle")`)
             }
         },
         {
