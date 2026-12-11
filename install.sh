@@ -123,7 +123,6 @@ magick:imagemagick
 wtype:wtype
 xdg-user-dir:xdg-user-dirs
 python3:python
-skwd-wall-v2:skwd-wall-v2-bin (AUR)
 EOF
     if [[ ${#missing[@]} -gt 0 ]]; then
         warn "optional runtime tools missing (shell still installs): ${missing[*]}"
@@ -131,6 +130,8 @@ EOF
     fi
     command -v hyprpicker >/dev/null 2>&1 \
         || warn "hyprpicker missing (only the Settings eyedropper needs it): sudo pacman -S hyprpicker"
+    command -v vicinae >/dev/null 2>&1 \
+        || warn "vicinae missing (it is the app launcher; the keys will have nothing to open): sudo pacman -S vicinae"
 }
 
 # ---------------------------------------------------------------- detection
@@ -214,14 +215,19 @@ hypr_lua() {
     else
         ensure_line "$custom/execs.lua" "hl.exec_cmd(\"$PREFIX/run.sh -d\")"
     fi
-    # skwd-walld is a user service started under the first compositor that
-    # logged in; restart it per session so its wallpaper process inherits
-    # THIS session's WAYLAND_DISPLAY (a stale one never maps on eswm)
-    ensure_line "$custom/execs.lua" \
-        'hl.exec_cmd("systemctl --user restart skwd-walld.service")'
 
-    ensure_line "$custom/keybinds.lua" \
-        'hl.bind("SUPER + Comma", hl.dsp.exec_cmd("skwd-wall-v2"), { description = "Wallpaper: Skwd-wall picker" })'
+    # Vicinae is the launcher: the shell's palette shortcuts (Super tap, Super+V,
+    # Super+Period) all go to it now, so its server has to be up at login. No new
+    # binds are added for it here - Hyprland appends binds, and the existing ones
+    # dispatch the same shortcut names the shell now answers with Vicinae.
+    # --replace: the server binds the display it starts on and stays bound, so a
+    # session switch (another compositor on another TTY) must rebind it.
+    if grep -qs 'vicinae server' "$custom/execs.lua" "$CFGHOME/hypr/port/hyprland/execs.lua" 2>/dev/null; then
+        log "a vicinae autostart exec already exists — not adding another"
+    else
+        ensure_line "$custom/execs.lua" 'hl.exec_cmd("vicinae server --replace")'
+    fi
+
     ensure_line "$custom/keybinds.lua" \
         "hl.bind(\"SUPER + SHIFT + S\", hl.dsp.exec_cmd(\"$PREFIX/scripts/screenshot-frozen.sh\"), { description = \"Utilities: Screen snip\" })"
     ensure_line "$custom/keybinds.lua" \
@@ -243,7 +249,10 @@ hypr_conf() {
     {
         printf '%s begin (managed by install.sh)\n' "$CTAG"
         printf 'exec-once = %s/run.sh -d\n' "$PREFIX"
-        printf 'bind = SUPER, comma, exec, skwd-wall-v2\n'
+        printf 'exec-once = vicinae server --replace\n'
+        printf 'bind = SUPER, Space, exec, bash %s/scripts/vicinae-launch.sh toggle\n' "$PREFIX"
+        printf 'bind = SUPER, V, exec, bash %s/scripts/vicinae-launch.sh cmd launch clipboard:history\n' "$PREFIX"
+        printf 'bind = SUPER, period, exec, bash %s/scripts/vicinae-launch.sh cmd launch core:search-emojis\n' "$PREFIX"
         printf 'bind = SUPER SHIFT, S, exec, %s/scripts/screenshot-frozen.sh\n' "$PREFIX"
         printf 'bind = SUPER, I, exec, %s/scripts/settings/open.sh\n' "$PREFIX"
         printf '%s end\n' "$CTAG"
@@ -266,10 +275,6 @@ eswm() {
         run mkdir -p "$(dirname "$conf")"
         [[ $DRY_RUN -eq 1 ]] || printf -- '-- eswm config (created by kit install.sh)\n' > "$conf"
     fi
-    # restart skwd-walld so its wallpaper process binds to this session's
-    # display (the user service otherwise keeps the first login's env
-    # across Hyprland <-> eswm session switches and never maps here)
-    ensure_line "$conf" 'es.dsp.exec_cmd("systemctl --user restart skwd-walld.service")'
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -q 'kit/run\.sh\|/run\.sh' "$conf" 2>/dev/null; then
@@ -277,10 +282,28 @@ eswm() {
     else
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
     fi
-    ensure_line "$conf" 'es.bind_cmd("Super+comma", "skwd-wall-v2")'
+    ensure_line "$conf" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")"
     ensure_line "$conf" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+Space\", \"qs -p $PREFIX/shell.qml ipc call search open\")"
+    # Vicinae is the launcher here too, bound directly so it answers even when the
+    # shell does not. Its server autostarts with the session, like the kit shell.
+    # --replace: the server binds the display it starts on and stays bound, so a
+    # session switch (another compositor on another TTY) must rebind it.
+    ensure_line "$conf" 'es.dsp.exec_cmd("vicinae server --replace")'
+    # An older kit install bound Super+Space to the shell's own palette over IPC;
+    # drop that tagged line rather than bind the key twice (an untagged line of
+    # the person's own is theirs to move).
+    if [[ $DRY_RUN -eq 0 ]] && grep -Fq 'ipc call search open' "$conf"; then
+        awk -v pat='ipc call search open' -v tag="$TAG" \
+            'index($0, pat) && index($0, tag) { next } { print }' \
+            "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+        log "removed the old kit Super+Space palette bind from $conf"
+    fi
+    # through vicinae-launch.sh, not vicinae directly: it rebinds the server to
+    # this display when it was started under the other compositor
+    ensure_line "$conf" "es.bind_cmd(\"Super+Space\", \"bash $PREFIX/scripts/vicinae-launch.sh toggle\")"
+    ensure_line "$conf" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
+    ensure_line "$conf" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
 }
 
 uninstall_compositors() {
@@ -346,7 +369,9 @@ cat <<EOF
 Kit installed to $PREFIX
 
 Compositors: Hyprland $hyp_word, eswm $esw_word
-Picker: Super+, opens skwd-wall (its daemon draws the wallpaper in both sessions)
+Picker: Ctrl+Super+T (Hyprland) / Ctrl+Alt+W (eswm) opens Kit's wallpaper selector
+Launcher: Vicinae - Hyprland Super tap / Super+V (clipboard) / Super+. (emoji);
+          eswm Super+Space / Super+Alt+Return / Super+.
 
 Start / restart it with:  $PREFIX/run.sh -d
 Stop it with:             qs kill -p $PREFIX/shell.qml
