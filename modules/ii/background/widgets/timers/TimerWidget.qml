@@ -68,8 +68,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "timers"
-        glyph: "timer"
-        title: Translation.tr("Timers")
+        cornerRadius: root.cornerRadius
 
         ColumnLayout {
             width: parent.width

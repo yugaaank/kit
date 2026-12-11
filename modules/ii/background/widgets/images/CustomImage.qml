@@ -37,8 +37,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "customImage"
-        glyph: "imagesmode"
-        title: Translation.tr("Picture")
+        cornerRadius: root.cornerRadius
 
         TacitPicture {
             id: picture

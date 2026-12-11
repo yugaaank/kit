@@ -37,8 +37,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "clock"
-        glyph: "schedule"
-        title: Translation.tr("Clock")
+        cornerRadius: root.cornerRadius
         closable: !GlobalStates.screenLocked
 
         ColumnLayout {
@@ -48,15 +47,15 @@ AbstractBackgroundWidget {
             RowLayout {
                 visible: root.shouldShow
                 Layout.fillWidth: true
-                Layout.bottomMargin: 6
                 TacitFigure {
                     text: DateTime.time
-                    font.pixelSize: 44
+                    font.pixelSize: 48
                 }
                 Item {
                     Layout.fillWidth: true
                 }
                 TacitCaption {
+                    Layout.alignment: Qt.AlignBottom
                     horizontalAlignment: Text.AlignRight
                     text: Qt.locale().toString(DateTime.clock.date, "dddd\nd MMMM")
                 }

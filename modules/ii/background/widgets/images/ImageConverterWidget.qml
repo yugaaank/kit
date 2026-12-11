@@ -156,8 +156,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "images"
-        glyph: "image"
-        title: Translation.tr("Image converter")
+        cornerRadius: root.cornerRadius
 
         ColumnLayout {
             width: parent.width

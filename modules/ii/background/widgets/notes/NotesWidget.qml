@@ -12,6 +12,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "notes"
+    cornerRadiusDefault: 30
     hoverEnabled: true
 
     implicitWidth: 276
@@ -79,8 +80,8 @@ AbstractBackgroundWidget {
         Rectangle {
             id: contentRect
             anchors.fill: parent
-            color: Appearance.colors.colPrimaryContainer
-            radius: Appearance.rounding?.verylarge ?? 30
+            color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
+            radius: root.cornerRadius
 
             FastBlurred {
                 anchors.fill: parent

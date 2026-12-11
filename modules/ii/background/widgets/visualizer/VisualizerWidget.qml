@@ -11,6 +11,7 @@ AbstractBackgroundWidget {
     id: root
 
     configEntryName: "visualizer"
+    radiusEditable: false
 
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     readonly property bool isPlaying: activePlayer?.isPlaying ?? false

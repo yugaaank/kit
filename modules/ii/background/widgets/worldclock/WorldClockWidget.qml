@@ -29,8 +29,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "worldClock"
-        glyph: "public"
-        title: Translation.tr("World clock")
+        cornerRadius: root.cornerRadius
 
         buttons: [
             OverlayRoundButton {
@@ -65,7 +64,7 @@ AbstractBackgroundWidget {
                     }
                     TacitFigure {
                         text: cityRow.city?.time ?? ""
-                        font.pixelSize: 18
+                        font.pixelSize: 20
                     }
                 }
             }

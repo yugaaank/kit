@@ -31,30 +31,47 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "resources"
-        glyph: "monitor_heart"
-        title: Translation.tr("System resources")
+        cornerRadius: root.cornerRadius
 
         ColumnLayout {
             width: parent.width
-            spacing: 0
+            spacing: 10
 
             Repeater {
                 model: Battery.available ? 4 : 3
-                delegate: TacitRow {
+                delegate: ColumnLayout {
                     required property int index
-                    first: index === 0
-                    glyph: root.items[index].glyph
-                    label: root.items[index].label
-                    labelWidth: 64
+                    Layout.fillWidth: true
+                    spacing: 5
+
+                    TacitHair {
+                        visible: index > 0
+                        Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        MaterialSymbol {
+                            text: root.items[index].glyph
+                            iconSize: 16
+                            color: Appearance.colors.colSubtext
+                        }
+                        StyledText {
+                            text: root.items[index].label
+                            font.pixelSize: 15
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                        }
+                        TacitFigure {
+                            horizontalAlignment: Text.AlignRight
+                            text: Math.round(root.valueFor(index) * 100) + "%"
+                            font.pixelSize: 15
+                        }
+                    }
                     TacitMeter {
                         Layout.fillWidth: true
                         value: root.valueFor(index)
-                    }
-                    TacitFigure {
-                        Layout.preferredWidth: 34
-                        horizontalAlignment: Text.AlignRight
-                        text: Math.round(root.valueFor(index) * 100) + "%"
-                        font.pixelSize: 13
                     }
                 }
             }

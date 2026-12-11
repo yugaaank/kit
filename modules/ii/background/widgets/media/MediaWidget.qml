@@ -20,6 +20,7 @@ AbstractBackgroundWidget {
     signal requestReset()
 
     configEntryName: "media"
+    cornerRadiusDefault: 30
     hoverEnabled: true
 
     readonly property var playerList: MprisController.players
@@ -156,8 +157,8 @@ AbstractBackgroundWidget {
         implicitHeight: (root.sizeMode === "2x3" || root.sizeMode === "2x2")
             ? root.doubleCardHeight
             : (root.cardHeight + (root.sizeMode === "1x3" && root.showLyrics ? 264 : 0))
-        radius: Appearance.rounding?.verylarge ?? 30
-        color: Appearance.colors.colPrimaryContainer
+        radius: root.cornerRadius
+        color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
         clip: true
 
         Behavior on implicitHeight {

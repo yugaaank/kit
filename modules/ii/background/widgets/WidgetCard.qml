@@ -1,19 +1,22 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
+import qs.modules.common.widgets
 import qs.modules.tacit.card
 import qs.modules.tacit.overlay
 
-// The desktop widgets' card: Super+G's card (TacitCard) with the widget's rows as its body and a
-// close button that switches the widget off, as its Settings switch does.
+// The desktop widgets' card: Super+G's card (TacitCard) holding only the widget's content,
+// as a platform widget does — no title strip. The close button and any extra buttons float
+// in the top-right corner and appear on hover, like widget edit chrome; the widget can
+// always be switched off again from the Widgets panel or Settings.
 Item {
     id: root
     required property string configKey
-    property string glyph: ""
-    property string title: ""
     property real bodyWidth: 336
     property bool closable: true
-    // Buttons between the title and the close button.
+    // this widget's own saved corner radius (AbstractBackgroundWidget.cornerRadius)
+    property real cornerRadius: 24
+    // Buttons beside the close button, in the floating corner cluster.
     property alias buttons: extraButtons.data
     default property alias content: body.data
     readonly property alias body: body
@@ -21,31 +24,50 @@ Item {
     implicitWidth: card.implicitWidth
     implicitHeight: card.implicitHeight
 
+    HoverHandler {
+        id: hover
+    }
+
     TacitCard {
         id: card
         anchors.fill: parent
-        glyph: root.glyph
-        title: root.title
+        cornerRadius: root.cornerRadius
+        headerHeight: 0
+        headerShown: false
         masked: false
-
-        headerData: [
-            Row {
-                id: extraButtons
-                spacing: 4
-            },
-            OverlayRoundButton {
-                visible: root.closable
-                glyph: "close"
-                onClicked: Config.options.background.widgets[root.configKey].enable = false
-            }
-        ]
 
         Item {
             id: body
             Layout.fillWidth: true
-            Layout.margins: 12
+            Layout.margins: 16
             implicitWidth: root.bodyWidth
             implicitHeight: childrenRect.height
+        }
+    }
+
+    Row {
+        id: controls
+        anchors {
+            top: parent.top
+            right: parent.right
+            margins: 10
+        }
+        spacing: 4
+        opacity: hover.hovered ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity {
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+        }
+
+        Row {
+            id: extraButtons
+            spacing: 4
+        }
+        OverlayRoundButton {
+            visible: root.closable
+            glyph: "close"
+            onClicked: Config.options.background.widgets[root.configKey].enable = false
         }
     }
 }

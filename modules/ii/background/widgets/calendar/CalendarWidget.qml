@@ -11,6 +11,7 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "calendar"
+    cornerRadiusDefault: 30
     hoverEnabled: true
 
     readonly property real cardSpacing: 12
@@ -166,8 +167,8 @@ AbstractBackgroundWidget {
         implicitHeight: root.sizeMode === "1x1" ? root.cardHeight
                       : root.sizeMode === "1x2" ? root.cardHeight
                       : root.cardHeight * 2 + root.cardSpacing
-        radius: Appearance.rounding?.verylarge ?? 30
-        color: Appearance.colors.colPrimaryContainer
+        radius: root.cornerRadius
+        color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
 
         FastBlurred {
             anchors.fill: parent

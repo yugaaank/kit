@@ -18,6 +18,29 @@ AbstractWidget {
 
     property Item wallpaperItem: null
 
+    // this widget's own corner radius, saved in its config entry and edited from its
+    // right-click menu; the card widgets bind their card's radius to it
+    property bool radiusEditable: true
+    property real cornerRadiusDefault: 24
+    property real cornerRadius: configEntry.cornerRadius ?? cornerRadiusDefault
+    function setCornerRadius(value) {
+        root.cornerRadius = value
+        if (configEntry) configEntry.cornerRadius = value
+    }
+
+    hasWidgetMenu: true
+    function openWidgetMenu() {
+        const canvas = root.registeredCanvas
+        if (!canvas) return
+        canvas.closeWidgetMenu()
+        widgetMenuComponent.createObject(canvas, { "targetWidget": root })
+    }
+    Component {
+        id: widgetMenuComponent
+        WidgetEditMenu {}
+    }
+    Component.onDestruction: root.registeredCanvas?.closeWidgetMenu()
+
     property bool visibleWhenLocked: Config.options.lock.showWidgets
     property var configEntry: Config.options.background.widgets[configEntryName]
     property string placementStrategy: configEntry.placementStrategy

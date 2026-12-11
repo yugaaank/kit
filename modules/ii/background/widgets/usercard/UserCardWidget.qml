@@ -48,6 +48,12 @@ AbstractBackgroundWidget {
             first: action.first
             glyph: action.glyph
             label: action.label
+
+            MaterialSymbol {
+                text: "chevron_right"
+                iconSize: 16
+                color: Appearance.colors.colSubtext
+            }
         }
         MouseArea {
             id: area
@@ -62,8 +68,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "userCard"
-        glyph: "person"
-        title: Translation.tr("You")
+        cornerRadius: root.cornerRadius
 
         ColumnLayout {
             width: parent.width
@@ -71,12 +76,13 @@ AbstractBackgroundWidget {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.bottomMargin: 6
+                Layout.bottomMargin: 10
                 spacing: 12
                 TacitPicture {
                     id: avatar
                     Layout.preferredWidth: 54
                     Layout.preferredHeight: 54
+                    radius: 27
                     // Settings copies the picture to ~/.face and leaves avatarPicture empty
                     readonly property string path: Config.options.profile.avatarPicture !== ""
                         ? Config.options.profile.avatarPicture
@@ -97,7 +103,7 @@ AbstractBackgroundWidget {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: 14
+                        radius: 27
                         visible: avatar.status !== Image.Ready
                         color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.93)
                         MaterialSymbol {
@@ -115,6 +121,7 @@ AbstractBackgroundWidget {
                         Layout.fillWidth: true
                         text: Translation.tr("Hi, %1").arg(root.username)
                         font.pixelSize: 17
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                         color: Appearance.colors.colOnLayer0
                     }

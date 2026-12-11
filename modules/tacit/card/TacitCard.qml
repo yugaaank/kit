@@ -5,7 +5,8 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 
-// Super+G's card: near-opaque ground (as the palette's), radius 24, the notch's 34 px strip
+// Super+G's card: the see-through setting's ground (Appearance.panelTransparency, so every
+// card and widget lets through the same amount), radius 24, the notch's 34 px strip
 // (glyph, 14 px title, buttons) with a hairline under it. The body goes below the strip.
 // Plain component, no services: the login lock's tree may load it.
 Rectangle {
@@ -17,6 +18,8 @@ Rectangle {
     // false: the ground is transparent (a pinned widget with the overlay closed, own picture).
     property bool grounded: true
     property bool masked: true
+    // The drawer's own corners (a widget's saved cornerRadius, the palette's 24).
+    property real cornerRadius: 24
     // 34 px strip and its hairline; 0 hides the header.
     property real headerHeight: 35
     property bool headerShown: true
@@ -28,15 +31,15 @@ Rectangle {
 
     implicitWidth: column.implicitWidth
     implicitHeight: column.implicitHeight
-    radius: 24
-    color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, (root.fancy && root.grounded) ? 0.04 : 1)
+    radius: root.cornerRadius
+    color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, (root.fancy && root.grounded) ? Appearance.panelTransparency : 1)
 
     layer.enabled: root.masked
     layer.effect: OpacityMask {
         maskSource: Rectangle {
             width: root.width
             height: root.height
-            radius: root.radius
+            radius: root.cornerRadius
         }
     }
 
@@ -64,7 +67,7 @@ Rectangle {
             Rectangle {
                 visible: !root.fancy
                 anchors.fill: parent
-                color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.04)
+                color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, Appearance.panelTransparency)
             }
 
             RowLayout {

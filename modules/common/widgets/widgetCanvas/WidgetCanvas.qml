@@ -20,6 +20,12 @@ MouseArea {
     property real groupDragStartX: 0
     property real groupDragStartY: 0
 
+    // the one widget edit menu out at a time (WidgetEditMenu.qml), if any
+    property var openWidgetMenu: null
+    function closeWidgetMenu() {
+        if (root.openWidgetMenu) root.openWidgetMenu.destroy()
+    }
+
     function setDragging(active) {
         root.showGrid = active
         if (!active) {
@@ -110,7 +116,13 @@ MouseArea {
         root.selectWithinRect(root.selectionRect)
     }
 
-    onPressed: mouse => root.beginSelection(mouse.x, mouse.y, mouse.modifiers)
+    onPressed: mouse => {
+        // a press anywhere but on the menu itself puts its widget's menu away
+        const menu = root.openWidgetMenu
+        if (menu && (mouse.x < menu.x || mouse.x > menu.x + menu.width || mouse.y < menu.y || mouse.y > menu.y + menu.height))
+            root.closeWidgetMenu()
+        root.beginSelection(mouse.x, mouse.y, mouse.modifiers)
+    }
     onPositionChanged: mouse => root.updateSelection(mouse.x, mouse.y)
 
     onReleased: {

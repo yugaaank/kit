@@ -31,8 +31,7 @@ AbstractBackgroundWidget {
         id: card
         anchors.fill: parent
         configKey: "weather"
-        glyph: "partly_cloudy_day"
-        title: Translation.tr("Weather")
+        cornerRadius: root.cornerRadius
 
         ColumnLayout {
             width: parent.width
