@@ -55,7 +55,6 @@ Scope {
                 }
                 implicitHeight: Appearance.sizes.baseBarHeight
                 mask: Region { item: strip }
-                Component.onCompleted: K.Kit.tokens = Tacit.kit
 
                 readonly property color leftInkMain: BarContrast.inkMain("left")
                 readonly property color leftInkSec: BarContrast.inkSec("left")
@@ -194,80 +193,18 @@ Scope {
                                 }
                             }
 
-                            // The focused window's menus when it exports any (global menu,
-                            // services/GlobalMenu.qml): the bar shows them in place of the
-                            // title, macOS-fashion. No menus (the common case until apps
-                            // register), the title stands as before: one line, elided,
-                            // capped so a long title never crowds the clock. Back to the
-                            // app or Desktop when nothing is focused.
+                            // The focused window's name: one line, elided, capped so a long
+                            // title never crowds the clock. Back to the app or Desktop when
+                            // nothing is focused.
                             Item {
                                 id: activeWindowItem
                                 readonly property var toplevel: ToplevelManager.activeToplevel
                                 readonly property string name: toplevel?.title || toplevel?.appId || Translation.tr("Desktop")
-                                readonly property bool hasMenus: GlobalMenu.menus.length > 0
-                                implicitWidth: hasMenus ? menusRow.implicitWidth : Math.min(title.implicitWidth, 240)
-                                implicitHeight: hasMenus ? menusRow.implicitHeight : title.implicitHeight
-
-                                Row {
-                                    id: menusRow
-                                    visible: activeWindowItem.hasMenus
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    spacing: Tacit.space.xs
-
-                                    Repeater {
-                                        model: GlobalMenu.menus
-
-                                        Item {
-                                            id: gmLabel
-                                            required property var modelData
-                                            required property int index
-                                            readonly property bool active: root.gmOpen && root.gmTopIndex === index
-
-                                            implicitWidth: gmWords.implicitWidth + Tacit.space.m * 2
-                                            implicitHeight: 24
-
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: 6
-                                                color: gmLabel.active
-                                                    ? ColorUtils.applyAlpha(root.leftInkMain, Tacit.wash.action)
-                                                    : gmHover.hovered ? ColorUtils.applyAlpha(root.leftInkMain, Tacit.wash.hoverSmall)
-                                                    : "transparent"
-                                            }
-                                            BarText {
-                                                id: gmWords
-                                                anchors.centerIn: parent
-                                                text: gmLabel.modelData.label
-                                                color: root.leftInkMain
-                                                font.family: Tacit.font.main
-                                                font.pixelSize: Tacit.size.meta
-                                                font.weight: gmLabel.active ? Tacit.weight.medium : Tacit.weight.regular
-                                            }
-
-                                            HoverHandler {
-                                                id: gmHover
-                                                cursorShape: Qt.PointingHandCursor
-                                                // while a menu is open, moving onto another label
-                                                // switches to it, the way menu bars behave
-                                                onHoveredChanged: {
-                                                    if (gmHover.hovered && root.gmOpen && root.gmTopIndex !== gmLabel.index)
-                                                        root.gmOpenTop(gmLabel, gmLabel.index);
-                                                }
-                                            }
-                                            TapHandler {
-                                                onTapped: root.gmOpen && root.gmTopIndex === gmLabel.index
-                                                    ? root.gmClose() : root.gmOpenTop(gmLabel, gmLabel.index)
-                                            }
-                                            Accessible.role: Accessible.Button
-                                            Accessible.name: gmLabel.modelData.label
-                                            Accessible.onPressAction: root.gmOpenTop(gmLabel, gmLabel.index)
-                                        }
-                                    }
-                                }
+                                implicitWidth: Math.min(title.implicitWidth, 240)
+                                implicitHeight: title.implicitHeight
 
                                 BarText {
                                     id: title
-                                    visible: !activeWindowItem.hasMenus
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.min(implicitWidth, 240)
                                     text: activeWindowItem.name
@@ -491,182 +428,6 @@ Scope {
                     target: trayButton
                     function onXChanged() { root.publishAnchor("trayAnchor", trayButton) }
                     function onWidthChanged() { root.publishAnchor("trayAnchor", trayButton) }
-                }
-
-                // ---- the global menu's popups. A K.Menu is a Popup in its window, and
-                // the bar's window is only the strip's height, so a popup opened from it
-                // would be clipped at the strip's edge. The menus therefore live in their
-                // own full-screen transparent window (one fixed size, reserved space
-                // nowhere): while a menu is open it takes the pointer below the strip
-                // (the catcher closes on a press there) and the keyboard (Esc, arrows),
-                // and gives both back the moment it closes. The strip itself stays with
-                // the bar, so hovering between labels still switches menus.
-                property bool gmOpen: false
-                property bool gmRequesting: false
-                property int gmTopIndex: -1
-                property var gmTopRaw: []
-                property var gmSubRaw: []
-                property string gmService: ""
-                property string gmPath: ""
-                property var gmPendAnchor: null
-                property real gmPendX: 0
-                property real gmPendY: 0
-
-                function gmClose() {
-                    gmOpen = false;
-                    gmRequesting = false;
-                    gmTopIndex = -1;
-                    gmTopRaw = [];
-                    gmSubRaw = [];
-                    topGmMenu.close();
-                    subGmMenu.close();
-                }
-
-                // the helper's items -> the kit menu's: a separator is a rule, a
-                // submenu parent keeps the menu open and carries the ›, a disabled
-                // line stays open too (picking it does nothing, below)
-                function gmDisplayItems(raw) {
-                    return raw.map(it => {
-                        if (it.separator)
-                            return { "label": "", "rule": true };
-                        return {
-                            "label": it.label ?? "",
-                            "checked": it.checked === true,
-                            "keepOpen": it.hasChildren === true || it.enabled === false,
-                            "detail": it.hasChildren ? "›" : ""
-                        };
-                    });
-                }
-
-                // the row's top inside its menu, surface padding cancelling out so a
-                // submenu lines up with the row that opened it
-                function gmRowOffset(items, index) {
-                    let y = 0;
-                    for (let i = 0; i < index; i++)
-                        y += items[i].rule ? 9 : items[i].heading ? 28 : Tacit.height.menuRow;
-                    return y;
-                }
-
-                function gmClampX(x, w) {
-                    const sw = root.screen?.width ?? 99999;
-                    return Math.max(16, Math.min(x, Math.max(16, sw - w - 16)));
-                }
-
-                function gmAnchorPos(item) {
-                    try {
-                        const p = gmMenuWin.itemPosition(item);
-                        return { "x": p.x, "y": p.y };
-                    } catch (e) {
-                        const g = item.mapToGlobal(0, 0);
-                        return { "x": g.x - (root.screen?.x ?? 0), "y": g.y - (root.screen?.y ?? 0) };
-                    }
-                }
-
-                function gmOpenTop(anchorItem, index) {
-                    const m = GlobalMenu.menus[index];
-                    if (!m)
-                        return;
-                    gmPendAnchor = anchorItem;
-                    gmTopIndex = index;
-                    gmRequesting = true;
-                    topGmMenu.close();
-                    subGmMenu.close();
-                    gmSubRaw = [];
-                    gmOpen = true;
-                    GlobalMenu.openTop(m.service, m.path, m.id, GlobalMenu.generation, 1);
-                }
-
-                function gmOpenSub(fromMenu, rawItem, index) {
-                    gmPendX = fromMenu.x + fromMenu.width - 6;
-                    gmPendY = fromMenu.y + gmRowOffset(fromMenu.items, index);
-                    GlobalMenu.openTop(gmService, gmPath, rawItem.id, GlobalMenu.generation, 2);
-                }
-
-                Connections {
-                    target: GlobalMenu
-                    // the focused window (and its menus) changed under an open menu
-                    function onMenusChanged() { root.gmClose() }
-                    function onSubmenuReady(items, service, path, generation, level) {
-                        if (generation !== GlobalMenu.generation)
-                            return;
-                        if (level === 1) {
-                            root.gmRequesting = false;
-                            if (!items.length || !root.gmPendAnchor) {
-                                root.gmClose();
-                                return;
-                            }
-                            root.gmTopRaw = items;
-                            root.gmService = service;
-                            root.gmPath = path;
-                            topGmMenu.items = root.gmDisplayItems(items);
-                            const p = root.gmAnchorPos(root.gmPendAnchor);
-                            const x = root.gmClampX(p.x, topGmMenu.implicitWidth);
-                            const y = p.y + root.gmPendAnchor.height + 4 - gmCatcher.y;
-                            topGmMenu.openAt(gmCatcher, x, y);
-                        } else {
-                            root.gmSubRaw = items;
-                            subGmMenu.items = root.gmDisplayItems(items);
-                            const x = root.gmClampX(root.gmPendX, subGmMenu.implicitWidth);
-                            subGmMenu.openAt(gmCatcher, x, root.gmPendY);
-                        }
-                    }
-                }
-
-                PanelWindow {
-                    id: gmMenuWin
-                    screen: root.screen
-                    visible: root.gmOpen
-                    color: "transparent"
-                    WlrLayershell.namespace: "quickshell:globalmenu"
-                    WlrLayershell.layer: WlrLayer.Top
-                    WlrLayershell.keyboardFocus: root.gmOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-                    exclusionMode: ExclusionMode.Ignore
-                    exclusiveZone: 0
-                    anchors { top: true; bottom: true; left: true; right: true }
-                    mask: Region { item: root.gmOpen ? gmCatcher : null }
-
-                    Item {
-                        id: gmCatcher
-                        anchors {
-                            left: parent.left
-                            right: parent.right
-                            top: parent.top
-                            bottom: parent.bottom
-                            topMargin: Appearance.sizes.baseBarHeight
-                        }
-                        TapHandler { onTapped: root.gmClose() }
-                    }
-
-                    K.Menu {
-                        id: topGmMenu
-                        onPicked: i => {
-                            const raw = root.gmTopRaw[i];
-                            if (!raw || raw.enabled === false)
-                                return;
-                            if (raw.hasChildren)
-                                root.gmOpenSub(topGmMenu, raw, i);
-                            else {
-                                GlobalMenu.trigger(root.gmService, root.gmPath, raw.id);
-                                root.gmClose();
-                            }
-                        }
-                        onClosed: if (!root.gmRequesting) root.gmClose()
-                    }
-
-                    K.Menu {
-                        id: subGmMenu
-                        onPicked: i => {
-                            const raw = root.gmSubRaw[i];
-                            if (!raw || raw.enabled === false)
-                                return;
-                            if (raw.hasChildren)
-                                root.gmOpenSub(subGmMenu, raw, i);
-                            else {
-                                GlobalMenu.trigger(root.gmService, root.gmPath, raw.id);
-                                root.gmClose();
-                            }
-                        }
-                    }
                 }
             }
         }

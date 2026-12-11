@@ -24,7 +24,6 @@ Scope {
             appId: w.class,
             workspaceId: w.workspace?.id ?? -1,
             focused: w.address === HyprlandData.activeWorkspace?.lastwindow,
-            pid: w.pid ?? 0,
             // Same mode/mapped surface EsBackend provides, so WM consumers
             // (dock smart hide) read one shape on either compositor:
             // fullscreen bitmask 2 = fullscreen, 1 = maximized.

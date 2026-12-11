@@ -24,7 +24,6 @@ singleton Faillock 1.0 Faillock.qml
 singleton Files 1.0 Files.qml
 singleton Fonts 1.0 Fonts.qml
 singleton GlobalFocusGrab 1.0 GlobalFocusGrab.qml
-singleton GlobalMenu 1.0 GlobalMenu.qml
 singleton GoogleCloud 1.0 GoogleCloud.qml
 singleton HyprlandAntiFlashbangShader 1.0 HyprlandAntiFlashbangShader.qml
 HyprlandBackend 1.0 HyprlandBackend.qml
