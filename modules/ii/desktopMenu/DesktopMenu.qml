@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -27,48 +26,6 @@ Scope {
         GlobalStates.desktopMenuX = screen.width / 2
         GlobalStates.desktopMenuY = screen.height / 2
         GlobalStates.desktopMenuOpen = true
-    }
-
-    function displayPathFor(path) {
-        return path
-    }
-
-    // Wallpaper folder images
-    FolderListModel {
-        id: wallpaperFolder
-        folder: {
-            const wallPath = Config.options.background.wallpaperPath
-            if (!wallPath || wallPath.length === 0) return ""
-            const lastSlash = wallPath.lastIndexOf("/")
-            return FileUtils.fileUrl(wallPath.substring(0, lastSlash))
-        }
-        showDirs: false
-        nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp"]
-        caseSensitive: false
-    }
-
-    property int carouselExtraCount: 5
-    property bool useDarkMode: Appearance.m3colors.darkmode
-    property var randomWallpapers: {
-        const current = FileUtils.trimFileProtocol(Config.options.background.wallpaperPath)
-        let all = []
-        for (let i = 0; i < wallpaperFolder.count; i++) {
-            const fp = FileUtils.trimFileProtocol(wallpaperFolder.get(i, "filePath").toString())
-            if (fp !== current) all.push(fp)
-        }
-        for (let i = all.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [all[i], all[j]] = [all[j], all[i]]
-        }
-        return all.slice(0, carouselExtraCount)
-    }
-
-    // pictures work safety hides on the desktop are not shown here either
-    property var carouselModel: {
-        const current = FileUtils.trimFileProtocol(Config.options.background.wallpaperPath)
-        const extra = randomWallpapers.filter(p => !Wallpapers.hiddenByWorkSafety(p)).map(p => root.displayPathFor(p))
-        if (!current || current.length === 0 || Wallpapers.hiddenByWorkSafety(current)) return extra
-        return [root.displayPathFor(current), ...extra]
     }
 
     // Menu window
@@ -204,32 +161,21 @@ Scope {
                     anchors { fill: parent; margins: 14 }
                     spacing: 6
 
-                    MenuPictures {
-                        Layout.fillWidth: true
-                        model: root.carouselModel
-                        onPicked: (path, index) => {
-                            Wallpapers.select(path, Appearance.m3colors.darkmode)
-                            GlobalStates.desktopMenuOpen = false
-                        }
-                    }
-
-                    MenuHairline {}
-
-                    // Wallpapers
+                    // Style
                     MenuRow {
-                        id: wallpaperRow
+                        id: styleRow
                         glyph: "format_paint"
-                        label: Translation.tr("Wallpaper & style")
+                        label: Translation.tr("Style")
                         trail: "chevron_right"
-                        open: menuWindow.openSubmenuComponent === wallpaperSubmenu
+                        open: menuWindow.openSubmenuComponent === styleSubmenu
                         Component {
-                            id: wallpaperSubmenu
-                            WallpaperPanel {}
+                            id: styleSubmenu
+                            StylePanel {}
                         }
                         HoverHandler {
-                            onHoveredChanged: menuWindow.rowHovered(hovered, wallpaperSubmenu, wallpaperRow)
+                            onHoveredChanged: menuWindow.rowHovered(hovered, styleSubmenu, styleRow)
                         }
-                        onClicked: menuWindow.openSubmenu(wallpaperSubmenu, wallpaperRow)
+                        onClicked: menuWindow.openSubmenu(styleSubmenu, styleRow)
                     }
 
                     // Widgets
@@ -257,7 +203,6 @@ Scope {
                             DesktopIcons.setHidden(!DesktopIcons.hidden)
                         }
                     }
-
 
                     MenuHairline {}
 

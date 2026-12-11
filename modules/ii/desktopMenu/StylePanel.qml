@@ -6,7 +6,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Layouts
 
-// Wallpaper & style, beside the desktop menu: the nine colour schemes and the change effect.
+// Style, beside the desktop menu: the nine colour schemes and the change effect.
 Item {
     id: root
     implicitHeight: col.implicitHeight + 28
