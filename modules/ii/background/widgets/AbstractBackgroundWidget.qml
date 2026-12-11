@@ -41,7 +41,9 @@ AbstractWidget {
         root.y = Qt.binding(() => root.targetY);
     }
 
-    // the saved position; a placement script's answer replaces this binding until it is put back
+    // the saved position; a placement script's answer replaces this binding until it is put back.
+    // Restored positions are not snapped: rounding each widget on its own would shrink or
+    // stretch the gaps of a saved stack, since heights are not grid multiples.
     function bindTargetToConfig() {
         root.targetX = Qt.binding(() => Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width)));
         root.targetY = Qt.binding(() => Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height)));
@@ -69,7 +71,9 @@ AbstractWidget {
             && !shown.some(w => canvas.rectsIntersect(Qt.rect(x, y, root.width, root.height),
                 Qt.rect(w.x, w.y, w.width, w.height)));
         if (clear(root.targetX, root.targetY)) return;
-        const gap = 24;
+        // placed from the neighbour's own rect: flush on the cross axis, exactly one
+        // widget gap along the placement axis, whatever either widget's size is
+        const gap = root.snapGap;
         const spots = [];
         for (const w of shown) spots.push(Qt.point(w.x + w.width + gap, w.y), Qt.point(w.x, w.y + w.height + gap));
         const spot = spots.sort((a, b) => a.y - b.y || a.x - b.x).find(p => clear(p.x, p.y));
