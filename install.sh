@@ -139,6 +139,13 @@ EOF
     if command -v pacman >/dev/null 2>&1 && ! pacman -Qq appmenu-gtk-module >/dev/null 2>&1; then
         warn "appmenu-gtk-module missing (the bar's global menu needs it for GTK apps): sudo pacman -S appmenu-gtk-module"
     fi
+    # Qt6 has no libdbusmenu-qt6 package in the repos; the qtilities fork on
+    # the AUR is the Qt6 DBusMenu implementation Arch has
+    if command -v pacman >/dev/null 2>&1 \
+        && ! pacman -Qq libdbusmenu-qtilities6 >/dev/null 2>&1 \
+        && ! pacman -Qq libdbusmenu-qtilities6-git >/dev/null 2>&1; then
+        warn "libdbusmenu-qtilities6-git missing (Qt6 apps' menus in the bar need it): yay -S libdbusmenu-qtilities6-git"
+    fi
 }
 
 # ---------------------------------------------------------------- detection
