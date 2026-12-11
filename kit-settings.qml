@@ -2372,12 +2372,6 @@ ApplicationWindow {
                     onToggled: value => Config.options.dock.showPinButton = value
                 }
                 SwitchRow {
-                    label: "All-apps button"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.showAppsButton
-                    onToggled: value => Config.options.dock.showAppsButton = value
-                }
-                SwitchRow {
                     label: "What is playing"
                     enabled: Config.options.dock.enable
                     checked: Config.options.dock.showMedia

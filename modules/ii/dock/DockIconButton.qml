@@ -23,7 +23,6 @@ Item {
     property int lastFocused: -1
     property bool launching: false
 
-    readonly property bool isSeparator: appToplevel?.appId === "SEPARATOR"
     readonly property var toplevels: appToplevel?.toplevels ?? []
     readonly property bool appIsRunning: toplevels.length > 0
     readonly property bool appIsActive: toplevels.some(t => t.activated === true)
@@ -63,7 +62,7 @@ Item {
         ? Quickshell.iconPath(root.entry?.icon ?? AppSearch.guessIcon(root.appToplevel?.appId ?? ""), true) : ""
     readonly property string label: root.entry?.name ?? root.appToplevel?.appId ?? ""
 
-    implicitWidth: isSeparator ? 9 : iconSize + 8
+    implicitWidth: iconSize + 8
     implicitHeight: iconSize + 8
 
     Timer {
@@ -98,13 +97,11 @@ Item {
 
     HoverHandler {
         id: hover
-        enabled: !root.isSeparator
     }
 
     Rectangle {
         anchors.fill: parent
         radius: Tacit.radius.panel
-        visible: !root.isSeparator
         color: mouse.pressed ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.pressed)
              : hover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hover)
              : "transparent"
@@ -118,18 +115,8 @@ Item {
         }
     }
 
-    // separator between pinned and running-only programs
-    Rectangle {
-        visible: root.isSeparator
-        anchors.centerIn: parent
-        width: 1
-        height: root.iconSize * 0.6
-        color: Tacit.hairline
-    }
-
     Item {
         id: iconBox
-        visible: !root.isSeparator
         anchors.centerIn: parent
         width: root.iconSize
         height: root.iconSize
@@ -196,7 +183,7 @@ Item {
 
     // the program's name above it while pointed at
     Rectangle {
-        visible: opacity > 0 && !root.isSeparator
+        visible: opacity > 0
         opacity: hover.hovered ? 1 : 0
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.top
@@ -228,7 +215,6 @@ Item {
     MouseArea {
         id: mouse
         anchors.fill: parent
-        enabled: !root.isSeparator
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
 

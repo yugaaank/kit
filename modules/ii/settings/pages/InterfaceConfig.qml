@@ -376,12 +376,6 @@ ContentPage {
                         onSwitched: (value) => { Config.options.dock.showPinButton = value }
                     }
                     ConfigSwitch {
-                        buttonIcon: "apps"
-                        text: Translation.tr("Show Apps Button")
-                        checked: Config.options.dock.showAppsButton
-                        onSwitched: (value) => { Config.options.dock.showAppsButton = value }
-                    }
-                    ConfigSwitch {
                         buttonIcon: "colors"
                         text: Translation.tr("Tint app icons")
                         checked: Config.options.dock.monochromeIcons

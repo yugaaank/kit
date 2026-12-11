@@ -134,41 +134,6 @@ Item {
                     }
                 }
 
-                Rectangle {
-                    visible: Config.options.dock.showAppsButton
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 1
-                    height: 26
-                    color: Tacit.hairline
-                }
-
-                // The launcher: our palette (search open, keyboard held by
-                // Overview's Exclusive focus while open)
-                Item {
-                    visible: Config.options.dock.showAppsButton
-                    Layout.alignment: Qt.AlignVCenter
-                    implicitWidth: 32
-                    implicitHeight: 32
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Tacit.radius.panel
-                        color: appsHover.hovered ? ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.hover) : "transparent"
-                    }
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: "search"
-                        iconSize: 19
-                        color: Tacit.inkMain
-                    }
-                    HoverHandler {
-                        id: appsHover
-                        cursorShape: Qt.PointingHandCursor
-                    }
-                    TapHandler {
-                        onTapped: Quickshell.execDetached(["qs", "-p", Directories.shellFile, "ipc", "call", "search", "open"])
-                    }
-                }
             }
         }
     }

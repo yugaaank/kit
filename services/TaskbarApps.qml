@@ -43,11 +43,6 @@ Singleton {
             }));
         }
 
-        // Separator
-        if (pinnedApps.length > 0) {
-            map.set("SEPARATOR", { pinned: false, toplevels: [] });
-        }
-
         // Ignored apps
         const ignoredRegexStrings = Config.options?.dock.ignoredAppRegexes ?? [];
         // a config list is a Qt sequence: it has map and filter, not flatMap (which threw and emptied the dock)
