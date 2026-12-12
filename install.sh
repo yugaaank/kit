@@ -314,6 +314,11 @@ eswm() {
     # Hyprland's layer rules do. eswm's glass_layers family entry covers every
     # quickshell:* surface with the built-in plain-frost preset; the radius
     # also gates window frost, which stays off while windows are opaque.
+    # window animations: Hyprland's emphasizedDecel timing (windowsIn 333ms
+    # popin 80% / windowsMove 294ms / workspaces 167ms), pop-in scale on the
+    # slight-overshoot expressive curve; closing mirrors it (320ms to 80%,
+    # curve time-reversed)
+    ensure_line "$conf" "es.config({ animation = { open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167, popin_open = 0.80, popin_close = 0.80 } })"
     ensure_line "$conf" "es.dsp.set_backdrop_blur(24)"
     ensure_line "$conf" 'es.config { glass_layers = { ["quickshell"] = "frost" } }'
 }

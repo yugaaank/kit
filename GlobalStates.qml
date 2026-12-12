@@ -32,6 +32,21 @@ Singleton {
     // The bar's system-tray button, for the tray drawer.
     property var trayAnchor: null
     property bool trayOpen: false
+    // One bar drawer at a time: opening any of these (and the control panel)
+    // puts the others away. On Hyprland the focus grab already dismisses the
+    // open one on the click that opens the next; on eswm there is no grab,
+    // so the flags keep exclusivity themselves there too.
+    function closeBarDrawers(except) {
+        for (const k of ["volumeOpen", "networkOpen", "batteryOpen", "brightnessOpen", "trayOpen", "sidebarRightOpen"])
+            if (k !== except)
+                root[k] = false;
+    }
+    onVolumeOpenChanged: if (root.volumeOpen) root.closeBarDrawers("volumeOpen")
+    onNetworkOpenChanged: if (root.networkOpen) root.closeBarDrawers("networkOpen")
+    onBatteryOpenChanged: if (root.batteryOpen) root.closeBarDrawers("batteryOpen")
+    onBrightnessOpenChanged: if (root.brightnessOpen) root.closeBarDrawers("brightnessOpen")
+    onTrayOpenChanged: if (root.trayOpen) root.closeBarDrawers("trayOpen")
+    onSidebarRightOpenChanged: if (root.sidebarRightOpen) root.closeBarDrawers("sidebarRightOpen")
     // A section the control panel opens on (one of SidebarRightContent's section flags), then
     // clears: `sidebarRight openSound` (CTRL+SUPER+V).
     property string sidebarRightSection: ""

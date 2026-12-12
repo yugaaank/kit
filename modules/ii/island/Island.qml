@@ -81,9 +81,14 @@ Scope {
                 // the bar off, the notch returns to its pre-bar place and keeps its own reserve.
                 readonly property bool barShown: Config.options.bar.show
                 // -1 = ignore other surfaces' exclusive zones, so the notch stays at the screen
-                // top even while the bar reserves its strip.
+                // top even while the bar reserves its strip (the bar's reserve
+                // carries the eswm 3px gap under it, NewBar.qml). Bar off on
+                // eswm: the reserve is the chip + margin + that same 3px gap,
+                // so maximized windows sit 3px clear under the notch too.
                 exclusionMode: barShown ? ExclusionMode.Ignore : ExclusionMode.Normal
-                exclusiveZone: barShown ? -1 : (Config.options.island.reservedHeight + Config.options.island.topMargin)
+                exclusiveZone: barShown ? -1 : (WM.compositor === "eswm"
+                    ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
+                    : (Config.options.island.reservedHeight + Config.options.island.topMargin))
 
                 // Top-anchored only (the compositor centres it), at a FIXED size that never
                 // changes: 860 x 540 since the browser's address sheet (820 wide with its shadow,

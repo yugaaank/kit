@@ -75,7 +75,8 @@ Scope {
 
         Timer {
             id: closeAnimTimer
-            interval: Appearance.animationCurves.normalDuration
+            // Matches the entrance's close duration (450, above).
+            interval: 450
             onTriggered: panelWindow.reallyVisible = false
         }
 
@@ -129,6 +130,52 @@ Scope {
             item: maskBox
         }
 
+        // Click-away on compositors without a focus grab (eswm): a clear
+        // full-screen catcher with holes over the panel and the bar strip
+        // (the notch's awayCatcher, Island.qml), so a press outside puts
+        // the drawer away and a press on another bar button still reaches
+        // it (GlobalStates' exclusivity then closes this one). On Hyprland
+        // the grab owns dismissal and this stays unmapped. A tray menu
+        // holding dismissal owns the clicks itself, so no catcher then.
+        PanelWindow {
+            id: awayCatcher
+            screen: panelWindow.screen
+            visible: panelWindow.animatedEntrance && drawer.open && !drawer.holdDismissal
+            WlrLayershell.namespace: "quickshell:newbarAway"
+            WlrLayershell.layer: panelWindow.WlrLayershell.layer
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            color: "transparent"
+            mask: Region {
+                width: awayCatcher.width
+                height: awayCatcher.height
+                Region {
+                    x: panelWindow.margins.left
+                    y: panelWindow.margins.top
+                    width: maskBox.width
+                    height: maskBox.height
+                    intersection: Intersection.Subtract
+                }
+                Region {
+                    x: 0
+                    y: 0
+                    width: awayCatcher.width
+                    height: Appearance.sizes.baseBarHeight
+                    intersection: Intersection.Subtract
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed: panelWindow.hide()
+            }
+        }
+
         WlrLayershell.namespace: "quickshell:newbar"
         readonly property bool overFullscreen: WM.fullscreenOnMonitor(Hyprland.monitorFor(panelWindow.screen)?.name)
         WlrLayershell.layer: drawer.open && panelWindow.overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
@@ -151,14 +198,6 @@ Scope {
         Item {
             anchors.fill: parent
 
-            // On compositors without a focus grab, a press outside the drawer closes it.
-            MouseArea {
-                anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
-                onClicked: panelWindow.hide()
-            }
-
             Item {
                 id: maskBox
                 anchors.left: parent.left
@@ -172,16 +211,24 @@ Scope {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
+                anchors.topMargin: -entranceWrapper.contentHeight * entranceWrapper.offsetScale
                 clip: true
 
                 readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap
                 property real offsetScale: drawer.open ? 0 : 1
                 height: contentHeight
-                transform: Translate { y: -entranceWrapper.contentHeight * entranceWrapper.offsetScale }
+                // The notch's asymmetric motion (IslandContent's geometry):
+                // a spatial spring opening from the bar edge, a decelerated
+                // close - and a slight swell from that edge as it lands,
+                // the popover-from-its-trigger shape at drawer scale.
+                transformOrigin: Item.Top
+                scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
-                    Anim {
-                        type: Anim.Standard
+                    NumberAnimation {
+                        duration: drawer.open ? Appearance.animationCurves.expressiveFastSpatialDuration : 450
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: drawer.open ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel
                     }
                 }
 

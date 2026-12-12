@@ -44,8 +44,10 @@ Scope {
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 // Reserve the strip's height so windows start below it and never cover it.
                 // The zone is fixed, so windows never reflow while the bar is up.
+                // On eswm the reserve is 3px taller than the strip: maximized
+                // windows sit 3px clear below the bar (and the notch in it).
                 exclusionMode: ExclusionMode.Normal
-                exclusiveZone: Appearance.sizes.baseBarHeight
+                exclusiveZone: Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0)
                 color: "transparent"
 
                 anchors {
@@ -81,6 +83,18 @@ Scope {
                     anchors.fill: parent
                     visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
                     color: Appearance.colors.colBarVeil
+                }
+                // The docked bar's depth cue (Apple's material separator):
+                // one hairline on its free edge. No shadow or sheen - those
+                // are for floating surfaces; a flush bar separates by its
+                // material and this line alone.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    visible: Config.options.bar.showBackground
+                    color: Appearance.colors.colLayer0Border
                 }
 
                 // No-background readability: a soft gradient behind each zone, dark where
@@ -329,7 +343,7 @@ Scope {
                                 symbol: "volume"
                                 label: Translation.tr("Volume")
                                 active: GlobalStates.volumeOpen
-                                onActivated: GlobalStates.volumeOpen = true
+                                onActivated: GlobalStates.volumeOpen = !GlobalStates.volumeOpen
                             }
                             BarActionButton {
                                 id: brightnessButton

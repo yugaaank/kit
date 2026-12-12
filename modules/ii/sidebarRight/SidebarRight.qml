@@ -60,9 +60,9 @@ Scope {
 
         Timer {
             id: closeAnimTimer
-            // Matches Anim.Standard's own duration (the normal one); a little extra
+            // Matches the entrance's close duration (450, below); a little extra
             // would only keep the window a moment later, never empty the mask.
-            interval: Appearance.animationCurves.normalDuration
+            interval: 450
             onTriggered: panelWindow.reallyVisible = false
         }
 
@@ -117,6 +117,51 @@ Scope {
         mask: Region {
             item: maskBox
         }
+
+        // Click-away on compositors without a focus grab (eswm): a clear
+        // full-screen catcher with holes over the panel and the bar strip
+        // (the notch's awayCatcher, Island.qml), so a press outside puts
+        // the panel away and a press on a bar button still reaches it
+        // (GlobalStates' exclusivity then closes this one). On Hyprland
+        // the grab owns dismissal and this stays unmapped.
+        PanelWindow {
+            id: awayCatcher
+            screen: panelWindow.screen
+            visible: panelWindow.animatedEntrance && GlobalStates.sidebarRightOpen
+            WlrLayershell.namespace: "quickshell:sidebarRightAway"
+            WlrLayershell.layer: panelWindow.WlrLayershell.layer
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            color: "transparent"
+            mask: Region {
+                width: awayCatcher.width
+                height: awayCatcher.height
+                Region {
+                    x: panelWindow.barShown ? panelWindow.margins.left : awayCatcher.width - maskBox.width
+                    y: panelWindow.barShown ? panelWindow.margins.top : awayCatcher.height - maskBox.height
+                    width: maskBox.width
+                    height: maskBox.height
+                    intersection: Intersection.Subtract
+                }
+                Region {
+                    x: 0
+                    y: 0
+                    width: awayCatcher.width
+                    height: Appearance.sizes.baseBarHeight
+                    intersection: Intersection.Subtract
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed: panelWindow.hide()
+            }
+        }
         WlrLayershell.namespace: "quickshell:sidebarRight"
         // under a fullscreen window the Top layer is buried: the panel took the keyboard unseen. Overlay while open there
         readonly property bool overFullscreen: WM.fullscreenOnMonitor(Hyprland.monitorFor(panelWindow.screen)?.name)
@@ -144,14 +189,6 @@ Scope {
         Item {
             anchors.fill: parent
 
-            MouseArea {
-                id: outsideClickArea
-                anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
-                onClicked: panelWindow.hide()
-            }
-
             Item {
                 id: maskBox
                 anchors.left: parent.left
@@ -172,18 +209,22 @@ Scope {
                 readonly property bool open: GlobalStates.sidebarRightOpen
                 readonly property real contentHeight: (sidebarContentLoader.item?.implicitHeight ?? 0) + panelWindow.cove + (panelWindow.barShown ? panelWindow.topGap : 0)
                 // Bar shown: the panel drops out of the bar. Bar off: it rises from the bottom edge.
-                // A standard curve, no fade (blur would pop mid-way).
+                // The notch's asymmetric motion (IslandContent's geometry): a
+                // spatial spring opening from the edge it hangs from, a
+                // decelerated close, and the same slight swell - still no
+                // fade (blur would pop mid-way).
                 property real offsetScale: open ? 0 : 1
                 height: contentHeight
-                transform: Translate {
-                    y: panelWindow.barShown
-                        ? -entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                        : entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                }
+                anchors.topMargin: panelWindow.barShown ? -entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
+                anchors.bottomMargin: panelWindow.barShown ? 0 : entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                transformOrigin: panelWindow.barShown ? Item.Top : Item.Bottom
+                scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
-                    Anim {
-                        type: Anim.Standard
+                    NumberAnimation {
+                        duration: entranceWrapper.open ? Appearance.animationCurves.expressiveFastSpatialDuration : 450
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: entranceWrapper.open ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel
                     }
                 }
 

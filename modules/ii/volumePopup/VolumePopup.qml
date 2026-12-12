@@ -61,8 +61,9 @@ Scope {
 
         Timer {
             id: closeAnimTimer
-            // Matches Anim.Standard's own duration, so the window stays mapped through the slide.
-            interval: Appearance.animationCurves.normalDuration
+            // Matches the entrance's close duration (450, below), so the window
+            // stays mapped through the slide.
+            interval: 450
             onTriggered: panelWindow.reallyVisible = false
         }
 
@@ -115,6 +116,51 @@ Scope {
             item: maskBox
         }
 
+        // Click-away on compositors without a focus grab (eswm): a clear
+        // full-screen catcher with holes over the panel and the bar strip
+        // (the notch's awayCatcher, Island.qml), so a press outside puts
+        // the panel away and a press on another bar button still reaches
+        // it (GlobalStates' exclusivity then closes this one). On Hyprland
+        // the grab owns dismissal and this stays unmapped.
+        PanelWindow {
+            id: awayCatcher
+            screen: panelWindow.screen
+            visible: panelWindow.animatedEntrance && GlobalStates.volumeOpen
+            WlrLayershell.namespace: "quickshell:newbarAway"
+            WlrLayershell.layer: panelWindow.WlrLayershell.layer
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            exclusionMode: ExclusionMode.Ignore
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            color: "transparent"
+            mask: Region {
+                width: awayCatcher.width
+                height: awayCatcher.height
+                Region {
+                    x: panelWindow.margins.left
+                    y: panelWindow.margins.top
+                    width: maskBox.width
+                    height: maskBox.height
+                    intersection: Intersection.Subtract
+                }
+                Region {
+                    x: 0
+                    y: 0
+                    width: awayCatcher.width
+                    height: Appearance.sizes.baseBarHeight
+                    intersection: Intersection.Subtract
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed: panelWindow.hide()
+            }
+        }
+
         // The bar's namespace, so the drawer wears the bar's surface: its blur rule and threshold
         // (session/hypr/tacit/rules.lua) apply to this layer too, with no second rule to keep in
         // step. The body's colour and see-through come from the bar's colBarSurface below.
@@ -139,15 +185,6 @@ Scope {
         Item {
             anchors.fill: parent
 
-            // On compositors without a focus grab, a press outside the panel closes it.
-            MouseArea {
-                id: outsideClickArea
-                anchors.fill: parent
-                enabled: panelWindow.animatedEntrance
-                visible: panelWindow.animatedEntrance
-                onClicked: panelWindow.hide()
-            }
-
             // The click area is the part of the panel still inside the window. It is its own
             // item because a slide is a transform on the wrapper, and the mask must never leave
             // the surface.
@@ -168,14 +205,21 @@ Scope {
 
                 readonly property bool open: GlobalStates.volumeOpen
                 readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap
-                // The panel drops out of the bar as one piece, on the control panel's curve.
+                // The panel drops out of the bar as one piece, on the drawers'
+                // asymmetric motion (SystemDrawer): a spatial spring opening
+                // from the bar edge, a decelerated close, and the same slight
+                // swell from that edge as it lands.
                 property real offsetScale: open ? 0 : 1
                 height: contentHeight
-                transform: Translate { y: -entranceWrapper.contentHeight * entranceWrapper.offsetScale }
+                anchors.topMargin: -entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                transformOrigin: Item.Top
+                scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
-                    Anim {
-                        type: Anim.Standard
+                    NumberAnimation {
+                        duration: entranceWrapper.open ? Appearance.animationCurves.expressiveFastSpatialDuration : 450
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: entranceWrapper.open ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel
                     }
                 }
 
