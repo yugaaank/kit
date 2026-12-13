@@ -177,7 +177,7 @@ Item {
             layer.enabled: Config.options.dock.monochromeIcons
             layer.effect: MultiEffect {
                 saturation: -1
-                colorization: 0.9
+                colorization: Config.options.dock.tintIcons ? 0.9 : 0
                 colorizationColor: Tacit.inkMain
             }
         }

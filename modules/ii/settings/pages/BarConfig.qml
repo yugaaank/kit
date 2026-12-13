@@ -101,7 +101,7 @@ ContentPage {
                 icon: "height"
                 text: Translation.tr("Bar height")
                 value: Config.options.bar.height
-                from: 36
+                from: 28
                 to: 56
                 stepSize: 2
                 onValueChanged: { Config.options.bar.height = value }

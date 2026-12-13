@@ -279,10 +279,17 @@ ContentPage {
                         onSwitched: (value) => { Config.options.dock.showPinButton = value }
                     }
                     ConfigSwitch {
-                        buttonIcon: "colors"
-                        text: Translation.tr("Tint app icons")
+                        buttonIcon: "contrast"
+                        text: Translation.tr("Monochrome app icons")
                         checked: Config.options.dock.monochromeIcons
                         onSwitched: (value) => { Config.options.dock.monochromeIcons = value }
+                    }
+                    ConfigSwitch {
+                        visible: Config.options.dock.monochromeIcons
+                        buttonIcon: "colors"
+                        text: Translation.tr("Tint app icons")
+                        checked: Config.options.dock.tintIcons
+                        onSwitched: (value) => { Config.options.dock.tintIcons = value }
                     }
                 }
             }

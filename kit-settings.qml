@@ -1850,13 +1850,13 @@ ApplicationWindow {
             Group {
                 visible: barShown
                 title: "Height"
-                note: "The strip's height, and the space it reserves for windows below. Its buttons need at least 36 px."
+                note: "The strip's height, and the space it reserves for windows below. Its buttons follow its height."
                 StepperRow {
                     glyph: "height"
                     label: "Bar height"
                     description: "How tall the top strip is"
                     value: Config.options.bar.height
-                    from: 36
+                    from: 28
                     to: 56
                     stepSize: 2
                     suffix: " px"
@@ -1966,6 +1966,22 @@ ApplicationWindow {
                     description: "Show the dock's surface behind the icons"
                     checked: Config.options.dock.showBackground
                     onToggled: value => Config.options.dock.showBackground = value
+                }
+                SwitchRow {
+                    visible: Config.options.dock.enable
+                    glyph: "contrast"
+                    label: "Icons in one colour"
+                    description: "Draw app icons in a single ink instead of their colours"
+                    checked: Config.options.dock.monochromeIcons
+                    onToggled: value => Config.options.dock.monochromeIcons = value
+                }
+                SwitchRow {
+                    visible: Config.options.dock.enable && Config.options.dock.monochromeIcons
+                    glyph: "colors"
+                    label: "Tint icons"
+                    description: "Tint the one-colour icons toward the ink (off: plain grayscale)"
+                    checked: Config.options.dock.tintIcons
+                    onToggled: value => Config.options.dock.tintIcons = value
                 }
             }
         }

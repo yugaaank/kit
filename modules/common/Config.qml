@@ -700,7 +700,7 @@ Singleton {
                 // the pre-bar layout (no top reserve, control panel bottom-right, notifications
                 // at the top corner, notch standalone).
                 property bool show: true
-                property int height: 36
+                property int height: 30
                 property string drawerStyle: "floating" // "floating" | "attached"
                 // When the strip shows: "always" | "hover" (reveal at the top edge) |
                 // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
@@ -926,6 +926,9 @@ Singleton {
                 property bool showPinButton: true
                 property bool showMedia: true
                 property bool monochromeIcons: true
+                // with monochrome on: tint the grayscale icons toward the ink
+                // (off = plain grayscale)
+                property bool tintIcons: true
                 property real height: 60
                 property real iconSize: 36
                 property real hoverRegionHeight: 10

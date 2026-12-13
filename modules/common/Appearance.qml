@@ -403,9 +403,11 @@ Singleton {
         }
         // Text sizes one step up from the first scale (2026-10-01): 11-15 px became 12-16 for this 142 PPI panel.
         property QtObject pixelSize: QtObject {
-            property int smallest: 10
+            // Floor is 13: below that, text at this panel's density (142ppi
+            // at scale 1) renders as gray mush rather than letters.
+            property int smallest: 13
             // 11 and 14 were missing from the scale while being typed by hand 10 and 54 times.
-            property int tiny: 12
+            property int tiny: 13
             property int smaller: 13
             property int smallie: 14
             property int smallish: 15

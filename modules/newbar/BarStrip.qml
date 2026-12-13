@@ -9,7 +9,7 @@ import QtQuick.Effects
 //               the bar, the notch and the panels change look together.
 //   Shape     - the panel's corner is Tacit.radius.panel (14); a strip flush to both edges has no free corner
 //   Colour    - text is ranked by ink (inkMain, inkSec, inkMeta, inkFaint), never text with opacity
-//   Actions   - the right-hand buttons are IconButton from the kit (36 square, a wash on hover)
+//   Actions   - the right-hand buttons are IconButton from the kit (square at the bar's height, a wash on hover)
 //
 // Zones: left (workspaces, active window), centre (clock), right (notifications, control centre).
 import QtQuick
@@ -287,8 +287,8 @@ Item {
                                 id: batteryButton
                                 visible: Config.options.bar.showBatteryButton && Battery.available
                                 Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: Math.max(36, batteryRow.implicitWidth + Tacit.space.m)
-                                implicitHeight: 36
+                                implicitWidth: Math.max(Appearance.sizes.baseBarHeight, batteryRow.implicitWidth + Tacit.space.m)
+                                implicitHeight: Appearance.sizes.baseBarHeight
                                 readonly property bool showBatteryPercent: Config.options.bar.showBatteryPercentage && Battery.available
                                 activeFocusOnTab: true
                                 Accessible.role: Accessible.Button

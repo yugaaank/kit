@@ -17,8 +17,9 @@ Item {
     property string label: ""
     property bool active: false
     property color ink: Tacit.inkMain
-    property real buttonWidth: 36
-    property real buttonHeight: 36
+    // square, following the bar's own height (Appearance.sizes.baseBarHeight)
+    property real buttonWidth: Appearance.sizes.baseBarHeight
+    property real buttonHeight: Appearance.sizes.baseBarHeight
     property bool barBottom: false
     signal activated()
 
