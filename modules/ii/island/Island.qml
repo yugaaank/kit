@@ -6,25 +6,24 @@ import Quickshell.Wayland
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.newbar
 
 /**
- * The Dynamic Island: one top-centre layer window per screen, holding the morphing container.
- * The window itself never moves or resizes - only IslandContent does - so the reserved zone stays
- * constant and windows never jitter. It stays mapped while the screen is locked too: only the notch
- * inside it goes at lock and comes back at unlock.
+ * The top chrome: one layer window per screen holding both the bar strip
+ * (BarStrip, modules/newbar) and the Dynamic Island above it. The window
+ * itself never moves or resizes - only the contents inside it do - so the
+ * reserved zone stays constant and windows never jitter. It stays mapped
+ * while the screen is locked too: only the notch inside it goes at lock
+ * and comes back at unlock. Either part may be switched off (bar.show /
+ * island.enable); the window then hosts only the other.
  */
 Scope {
     id: island
 
     Variants {
-        // For each monitor
-        model: {
-            const screens = Quickshell.screens;
-            const list = Config.options.island.screenList;
-            if (!list || list.length === 0)
-                return screens;
-            return screens.filter(screen => list.includes(screen.name));
-        }
+        // For each monitor (the bar shows on every screen; the notch's own
+        // screen list gates its loader inside instead)
+        model: Quickshell.screens
 
         LazyLoader {
             id: islandLoader
@@ -35,10 +34,10 @@ Scope {
                 id: islandRoot
                 screen: islandLoader.modelData
 
-                // Keep the notch's own namespace even with the bar's colour: sharing the bar's
-                // namespace stacked two translucent surfaces on the same layer and the compositor
-                // blended their antialiased edges into a dotted seam. The notch's blur rule uses
-                // the same threshold as the bar's, so "follow the bar" still blurs alike.
+                // One namespace for the one surface: the notch's blur rule
+                // uses the same threshold as the bar's, so "follow the bar"
+                // still blurs alike (and no second translucent surface on
+                // the layer to seam against).
                 WlrLayershell.namespace: "quickshell:island"
                 // Keys only when opened from a key (IslandController.keyboard); None otherwise so
                 // a hover never steals typing from the window under the pointer. Also only while
@@ -65,30 +64,36 @@ Scope {
                     && !MprisController.playsIn(fullscreenWindow, MprisController.activePlayer)
                 // Top is buried under a fullscreen window, which puts the notch behind a game or
                 // film with no map/unmap flicker. Overlay is only for the deliberate case where a
-                // different app plays music in fullscreen. The panel family creates the bar after
-                // the notch, so on this same layer the notch stacks above the strip.
+                // different app plays music in fullscreen. (The bar rides the Top layer with
+                // the notch; under a fullscreen window it buries with it, as the separate
+                // bar window did.)
                 WlrLayershell.layer: overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
                 color: "transparent"
 
-                // Window-aware means honest: the reserve is exactly the resting header (34px)
-                // plus a 4px breath, plus the margin the notch is nudged down by, so the
-                // reserve always ends where the notch does. Peeks and the hover strip change
-                // width only, and the clicked sheet OVERLAYS windows like a menu does - so
-                // nothing on the desktop ever reflows because of the notch, and nothing moves
-                // under the pointer.
-                // The top bar (modules/newbar) owns the top edge when shown: it reserves the
-                // strip and the notch hangs from its underside with no reserve of its own. With
-                // the bar off, the notch returns to its pre-bar place and keeps its own reserve.
+                // Window-aware means honest: when the bar shows it owns the
+                // reserve (the strip's height, +3px on eswm so maximized
+                // windows sit clear under it); the notch hangs from its
+                // underside with no reserve of its own. Bar off: the notch
+                // keeps its own reserve (eswm: chip + margin + 3px gap).
+                // In either part's hide modes (bar's or notch's, not
+                // "always") there is no reserve: revealed surfaces overlay
+                // maximized windows, as the dock does. Peeks and the hover
+                // strip change width only, and the clicked sheet OVERLAYS
+                // windows like a menu does - so nothing on the desktop ever
+                // reflows because of the notch, and nothing moves under the
+                // pointer.
                 readonly property bool barShown: Config.options.bar.show
-                // -1 = ignore other surfaces' exclusive zones, so the notch stays at the screen
-                // top even while the bar reserves its strip (the bar's reserve
-                // carries the eswm 3px gap under it, NewBar.qml). Bar off on
-                // eswm: the reserve is the chip + margin + that same 3px gap,
-                // so maximized windows sit 3px clear under the notch too.
-                exclusionMode: barShown ? ExclusionMode.Ignore : ExclusionMode.Normal
-                exclusiveZone: barShown ? -1 : (WM.compositor === "eswm"
-                    ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
-                    : (Config.options.island.reservedHeight + Config.options.island.topMargin))
+                readonly property bool notchShown: Config.options.island.enable
+                    && (!(Config.options.island.screenList?.length) || Config.options.island.screenList.includes(islandRoot.screen?.name ?? ""))
+                readonly property int reserveZone: barShown
+                    ? (Config.options.bar.hideMode === "always" ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0)
+                    : (notchShown && Config.options.island.hideMode === "always"
+                        ? (WM.compositor === "eswm"
+                            ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
+                            : (Config.options.island.reservedHeight + Config.options.island.topMargin))
+                        : 0)
+                exclusionMode: reserveZone > 0 ? ExclusionMode.Normal : ExclusionMode.Ignore
+                exclusiveZone: reserveZone > 0 ? reserveZone : -1
 
                 // Top-anchored only (the compositor centres it), at a FIXED size that never
                 // changes: 860 x 540 since the browser's address sheet (820 wide with its shadow,
@@ -100,21 +105,22 @@ Scope {
                 // address sheet). The mask keeps everything outside the notch click-through.
                 anchors {
                     top: true
+                    left: true
+                    right: true
                 }
-                implicitWidth: 860
                 implicitHeight: barShown ? 540 : (540 + Config.options.island.topMargin)
                 // Bar shown: the notch draws over the strip (chip at the screen's top edge).
                 // Bar off: the notch sits at its pre-bar offset from the top edge.
                 readonly property bool contentShown: contentLoader.item !== null
-                mask: islandRoot.contentShown ? notchMask : emptyMask
-                Region {
-                    id: notchMask
-                    item: contentLoader
-                }
-                Region {
-                    id: emptyMask
-                    width: 0
-                    height: 0
+                // One input region for the one surface: the strip (with its
+                // hot zone) and the notch, wherever each currently is.
+                mask: Region {
+                    Region {
+                        item: barStripItem.maskItem
+                    }
+                    Region {
+                        item: contentLoader
+                    }
                 }
 
                 // Include in focus grab, like the bar
@@ -204,13 +210,33 @@ Scope {
                     }
                 }
 
+                // The bar strip, at the window's top (its own hide slide and
+                // hot zone live inside it); the notch above it in z, as the
+                // separate windows stacked before.
+                BarStrip {
+                    id: barStripItem
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: islandRoot.barShown ? implicitHeight : 0
+                    visible: islandRoot.barShown
+                    screen: islandRoot.screen
+                }
+
                 // The notch goes at lock and is built again at unlock, the window holding it does not: unmapped, it took
                 // its reserved band with it, and every tiled window grew 38 px under the lock and shrank back after it.
                 // A Loader is a focus scope: it holds the window's focus so the notch's keys reach it as before.
                 Loader {
                     id: contentLoader
-                    active: !GlobalStates.screenLocked
+                    active: !GlobalStates.screenLocked && islandRoot.notchShown
                     focus: true
+                    // hide modes: faded out by the content's own suppressed
+                    // state (hover still tracked underneath, so pointing at
+                    // its place calls it back)
+                    opacity: islandContent?.suppressed ? 0 : 1
+                    Behavior on opacity {
+                        NumberAnimation { duration: 200 }
+                    }
                     // Bar shown: the header sits on the bar's centre line. Bar off: the notch
                     // keeps its pre-bar offset from the top edge.
                     visible: islandRoot.contentShown

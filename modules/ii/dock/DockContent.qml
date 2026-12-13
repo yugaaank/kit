@@ -29,8 +29,7 @@ Item {
     // closing/minimizing the maximized window in front brings the dock back as
     // focus lands on a normal window.
     readonly property var hereWindows: WM.windowList.filter(w => w.workspaceId === root.activeWsId && w.mapped)
-    readonly property bool focusedMaximizedHere: root.fullscreenHere
-        || WM.windowList.some(w => w.focused && w.mapped && w.mode === "maximized" && w.workspaceId === root.activeWsId)
+    readonly property bool focusedMaximizedHere: WM.isFocusedMaximized(screen?.name ?? "")
 
     // Hide modes: always (docked, pushes windows up via exclusiveZone), hover (reveal on
     // hover/pin/empty desktop), smart (hidden while the focused window here is

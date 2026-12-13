@@ -1797,6 +1797,18 @@ ApplicationWindow {
                     checked: Config.options.bar.show
                     onToggled: value => Config.options.bar.show = value
                 }
+                ChoiceRow {
+                    visible: barShown
+                    glyph: "visibility"
+                    label: "Show bar when"
+                    options: [
+                        { value: "always", label: "Always" },
+                        { value: "hover", label: "On hover" },
+                        { value: "smart", label: "Smart" }
+                    ]
+                    current: Config.options.bar.hideMode
+                    onPicked: value => Config.options.bar.hideMode = value
+                }
                 SwitchRow {
                     visible: barShown
                     glyph: "wallpaper"
@@ -2014,6 +2026,18 @@ ApplicationWindow {
                     options: [{ value: true, label: "When you point at it" }, { value: false, label: "When you click it" }]
                     current: Config.options.island.hoverExpand
                     onPicked: value => Config.options.island.hoverExpand = value
+                }
+                ChoiceRow {
+                    glyph: "visibility"
+                    label: "Show notch when"
+                    enabled: Config.options.island.enable
+                    options: [
+                        { value: "always", label: "Always" },
+                        { value: "hover", label: "On hover" },
+                        { value: "smart", label: "Smart" }
+                    ]
+                    current: Config.options.island.hideMode
+                    onPicked: value => Config.options.island.hideMode = value
                 }
                 SwitchRow {
                     label: "Scroll over it to change the volume"

@@ -24,45 +24,70 @@ import qs.modules.common.widgets
 import qs.services
 import Tacit.Kit as K
 
-Scope {
-    id: newBar
 
-    Variants {
-        model: Quickshell.screens
-
-        LazyLoader {
-            id: barLoader
-            active: true
-            required property ShellScreen modelData
-
-            component: PanelWindow {
-                id: root
-                screen: barLoader.modelData
-
-                WlrLayershell.namespace: "quickshell:newbar"
-                WlrLayershell.layer: WlrLayer.Top
-                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-                // Reserve the strip's height so windows start below it and never cover it.
-                // The zone is fixed, so windows never reflow while the bar is up.
-                // On eswm the reserve is 3px taller than the strip: maximized
-                // windows sit 3px clear below the bar (and the notch in it).
-                exclusionMode: ExclusionMode.Normal
-                exclusiveZone: Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0)
-                color: "transparent"
-
-                anchors {
-                    top: true
-                    left: true
-                    right: true
-                }
-                implicitHeight: Appearance.sizes.baseBarHeight
-                mask: Region { item: strip }
+Item {
+    id: root
+    // var, not ShellScreen: the window's screen is unset for a moment at
+    // creation, and every read here already guards with ?.name
+    required property var screen
+    readonly property Item maskItem: barMask
+    implicitHeight: Appearance.sizes.baseBarHeight + (hideMode === "always" ? 0 : 8)
 
                 readonly property color leftInkMain: BarContrast.inkMain("left")
                 readonly property color leftInkSec: BarContrast.inkSec("left")
                 readonly property color rightInkMain: BarContrast.inkMain("right")
                 readonly property color rightInkSec: BarContrast.inkSec("right")
                 readonly property color rightInkMeta: BarContrast.inkMeta("right")
+
+                // Hide modes, as the dock's (DockContent.reveal): always
+                // shown; hover only at the top edge; smart hidden while a
+                // maximized/fullscreen window is focused here. Any open
+                // drawer holds the strip up - they hang off its buttons.
+                readonly property string hideMode: Config.options.bar.hideMode
+                readonly property bool focusedMaximizedHere: WM.isFocusedMaximized(screen?.name ?? "")
+                readonly property bool anyDrawerOpen: GlobalStates.volumeOpen || GlobalStates.networkOpen
+                    || GlobalStates.batteryOpen || GlobalStates.brightnessOpen || GlobalStates.trayOpen
+                    || GlobalStates.sidebarRightOpen || GlobalStates.notificationCenterOpen
+                property bool hotHovered: false
+                readonly property bool barHidden: hideMode === "hover"
+                    ? (!hotHovered && !anyDrawerOpen)
+                    : hideMode === "smart" ? (focusedMaximizedHere && !hotHovered && !anyDrawerOpen) : false
+
+                Binding {
+                    target: GlobalStates
+                    property: "barVisible"
+                    value: !root.barHidden
+                }
+
+                // the window's input area: the strip, plus the hot zone
+                // below it in the hide modes (maskItem follows the window)
+                Item {
+                    id: barMask
+                    anchors.fill: parent
+                }
+                HoverHandler {
+                    onHoveredChanged: root.hotHovered = hovered
+                }
+
+                // Everything visual, slid up out of the window when hidden:
+                // the window never resizes (a layer surface that resizes gets
+                // animated by the compositor), the content moves inside it.
+                Item {
+                    id: barContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: Appearance.sizes.baseBarHeight
+                    // a margin, not y: anchored, y is the anchor's to manage
+                    anchors.topMargin: root.barHidden ? -Appearance.sizes.baseBarHeight : 0
+
+                    Behavior on anchors.topMargin {
+                        NumberAnimation {
+                            duration: root.barHidden ? 450 : Appearance.animationCurves.expressiveFastSpatialDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: root.barHidden ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.expressiveFastSpatial
+                        }
+                    }
 
                 // The ground: the frost wearing the colour scheme (colBarFrost), then the main ink
                 // at the wash's 6 % over it. The wash is drawn rather than mixed so the picture's
@@ -373,6 +398,7 @@ Scope {
                         }
                     }
                 }
+                }
 
                 // The control panel hangs off the button: publish where the button is, on the
                 // screen the panel will open on. SidebarRight centres its window on this, so the
@@ -385,7 +411,7 @@ Scope {
                     if (button.width <= 0 || button.height <= 0)
                         return;
                     const c = button.mapToGlobal(button.width / 2, button.height / 2);
-                    GlobalStates[key] = { x: c.x, screen: root.screen.name };
+                    GlobalStates[key] = { x: c.x, screen: root.screen?.name ?? "" };
                 }
 
                 Connections {
@@ -445,7 +471,4 @@ Scope {
                     function onXChanged() { root.publishAnchor("trayAnchor", trayButton) }
                     function onWidthChanged() { root.publishAnchor("trayAnchor", trayButton) }
                 }
-            }
-        }
-    }
 }

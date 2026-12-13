@@ -1,0 +1,44 @@
+# Terminal Edgy tokens — draft values (see ../01-foundations.md for rules).
+# Colour roles map onto the shell's existing token ladder (Tacit inks,
+# wash steps, space, radius); ANSI 0-15 is the semantic palette behind them.
+
+[color]
+ground        = "#0B0C16"  # near-black, surfaces sit on this
+ground_raised = "#12131F"  # one step up: wells, selected rows' ground
+ink           = "#DDF7FF"  # primary text (bright)
+ink_secondary = "#9B9FC0"  # secondary text
+ink_faint     = "#5A5E7E"  # meta / disabled / placeholders
+accent        = "#82FB9C"  # phosphor green; the one accent (open decision: fixed vs wallpaper hue)
+accent_dim    = "#2E7D46"
+
+[ansi]
+# semantic meanings only: ok, warn, error, info, plus the muted run
+black   = "#3E4058"
+red     = "#F7768E"  # error
+green   = "#9ECE6A"  # ok
+yellow  = "#E0AF68"  # warn
+blue    = "#7AA2F7"
+magenta = "#BB9AF7"
+cyan    = "#0DB9D7"  # info
+white   = "#ACB0D0"
+
+[type]
+family        = "JetBrains Mono"  # open decision: JetBrains Mono / IBM Plex Mono / Fira Code
+family_legacy = "monospace"
+scale         = [11, 13, 15, 17, 20, 24]  # px; body 13, rows 15, display 24 max
+weight        = [400, 700]  # regular / bold only; hierarchy by case, brackets, inversion
+
+[space]
+base = 4  # px grid (unchanged from Tacit); text blocks align to 2ch columns
+
+[shape]
+radius = 0        # square corners everywhere; rounding tokens collapse to 0
+hairline = 1      # px rules (box-drawing discipline)
+block_full = "█"
+block_half_top = "▀"
+block_half_bottom = "▄"
+density_ramp = "░▒▓█"
+
+[motion]
+step_ms = 90      # stepped transitions; no springs, no overshoot
+blink_ms = 1060   # cursor blink period, rare moments only

@@ -10,6 +10,9 @@ pragma ComponentBehavior: Bound
 Singleton {
     id: root
     property bool barOpen: true
+    // Whether the top bar is currently shown (its hide mode may slide it
+    // away): the notch flushes against it only while it is here.
+    property bool barVisible: true
     property bool equalizerOpen: false
     property bool sidebarRightOpen: false
     // Where the bar's control-panel button is right now: { x: screen-wide centre, screen: name }.

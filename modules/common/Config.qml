@@ -702,6 +702,9 @@ Singleton {
                 property bool show: true
                 property int height: 36
                 property string drawerStyle: "floating" // "floating" | "attached"
+                // When the strip shows: "always" | "hover" (reveal at the top edge) |
+                // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
+                property string hideMode: "always"
                 property bool showTrayButton: true
                 property bool showBatteryButton: true
                 property bool showBatteryPercentage: false
@@ -781,6 +784,9 @@ Singleton {
 
             property JsonObject island: JsonObject {
                 property bool enable: true
+                // When the notch shows: "always" | "hover" (reveal on hover) |
+                // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
+                property string hideMode: "always"
                 // The notch's body: "solid" wears the dock's ground (colour and see-through, the
                 // same token SearchWidget's dock draws); "bar" wears the bar's own surface and
                 // blur so the chip and strip read as one material.

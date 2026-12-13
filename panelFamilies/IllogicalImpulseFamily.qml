@@ -87,9 +87,9 @@ Scope {
     // notch replaced them, and turning the notch off used to bring the end-4 bar back.
     // The top strip (Settings > Bar). Off: the shell falls back to the pre-bar layout (no
     // strip, notch standalone, control panel bottom-right, notifications at the top corner).
-    // Load order affects layer stacking; NewBar last so Island stacks above it.
-    PanelLoader { extraCondition: Config.options.island.enable; component: Island {} }
-    PanelLoader { extraCondition: Config.options.bar.show; component: NewBar {} }
+    // One top-chrome window hosts both (Island.qml): the strip inside it
+    // stacks under the notch by declaration order, as the two windows did.
+    PanelLoader { extraCondition: Config.options.island.enable || Config.options.bar.show; component: Island {} }
     Connections {
         target: Config.options.bar
         function onShowChanged() {

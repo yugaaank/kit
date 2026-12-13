@@ -36,6 +36,7 @@ Scope {
             workspaceId: w.workspace,
             focused: w.focused === true,
             mapped: w.mapped === true,
+            minimized: w.minimized === true,
             mode: w.mode,
             rect: w.rect,
             targetRect: w.target_rect
@@ -313,6 +314,21 @@ Scope {
     Timer {
         id: refreshDebounce
         interval: 80
+        onTriggered: root.refresh()
+    }
+
+    // Poll fallback: the events socket is the primary refresh trigger, but
+    // its deliveries are unreliable in practice (most toggle events never
+    // arrive here, though an external subscriber sees them all) — the
+    // window list then freezes and smart-hide surfaces stay hidden past a
+    // minimize or mode change. Polling every 300ms bounds staleness to
+    // ~0.3s; events still refresh instantly when they do arrive. Three
+    // small local queries per poll, and refresh() itself no-ops while a
+    // round is in flight.
+    Timer {
+        interval: 300
+        repeat: true
+        running: true
         onTriggered: root.refresh()
     }
 

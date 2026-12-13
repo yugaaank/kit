@@ -63,6 +63,18 @@ ContentPage {
             }
             ConfigSelectionArray {
                 Layout.fillWidth: true
+                icon: "visibility"
+                text: Translation.tr("Show bar when")
+                currentValue: Config.options.bar.hideMode
+                onSelected: newValue => { Config.options.bar.hideMode = newValue; }
+                options: [
+                    { displayName: Translation.tr("Always"), icon: "visibility", value: "always" },
+                    { displayName: Translation.tr("On hover"), icon: "mouse", value: "hover" },
+                    { displayName: Translation.tr("Smart"), icon: "fullscreen", value: "smart" }
+                ]
+            }
+            ConfigSelectionArray {
+                Layout.fillWidth: true
                 icon: "dock_to_bottom"
                 text: Translation.tr("Drawer style")
                 currentValue: Config.options.bar.drawerStyle

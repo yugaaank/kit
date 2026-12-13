@@ -229,8 +229,19 @@ Item {
     // Bar shown + "Follow the bar": the notch wears the bar's material, so the body starts at
     // the bar's underside and the 34 px header stays clear (the bar's own pixels). Bar off, or
     // "Dark": the notch stands alone at the screen's top edge with its pre-bar coves/reserve.
-    readonly property bool flushWithBar: Config.options.bar.show && IslandController.barBody
+    // ...and only while the bar is actually shown: slid away (its smart/
+    // hover hide), the notch stands alone at the screen top as bar-off.
+    readonly property bool flushWithBar: Config.options.bar.show && IslandController.barBody && GlobalStates.barVisible
     readonly property real barBand: Appearance.sizes.baseBarHeight
+    // Hide modes, as the dock's: always shown; hover only while pointed at;
+    // smart hidden while a maximized/fullscreen window is focused here.
+    // Suppressed never hides a peek, a recording's Stop or an open sheet;
+    // hover still tracks under opacity 0 (Island.qml fades by this), so
+    // pointing at the resting chip's place calls it back.
+    readonly property string hideMode: Config.options.island.hideMode
+    readonly property bool maximizedHere: WM.isFocusedMaximized(root.screenData?.name ?? "")
+    readonly property bool suppressed: ((hideMode === "smart" && maximizedHere) || hideMode === "hover")
+        && !islandHover.hovered && !root.open && !root.peekShowing && !IslandController.recording
     property real radius: root.open ? root.openGeometry.r : root.headerGeometry.r
     // The cove stays 6 open and closed (theirs grows to 19; see IslandController.geometryFor).
     // The browser's address sheet is the exception: r 24 with 19 px coves, as its render has it.
@@ -378,6 +389,9 @@ Item {
         // continuous piece (avoids a double-blur seam at the bar boundary). At rest, start at
         // barBand so bar widgets remain visible through the transparent top region.
         y: (root.flushWithBar && root.open) ? 0 : (root.flushWithBar ? root.barBand : 0)
+        Behavior on y {
+            NumberAnimation { duration: 250 }
+        }
         width: parent.width
         height: Math.max(0, root.height - y)
         // Render the silhouette into its own antialiased layer so the compositor blends a smooth

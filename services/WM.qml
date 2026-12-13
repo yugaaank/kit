@@ -39,5 +39,14 @@ Singleton {
     function activeWorkspaceForMonitor(monitorName) { return backend?.activeWorkspaceForMonitor(monitorName) ?? null }
     function biggestWindowForWorkspace(wsId) { return backend?.biggestWindowForWorkspace(wsId) ?? null }
     function fullscreenOnMonitor(monitorName) { return backend?.fullscreenOnMonitor(monitorName) ?? false }
+    // The focused window on this screen is maximized (or any window is
+    // fullscreen): the one check behind every surface's smart hide (dock,
+    // bar, notch). Minimized windows never count.
+    function isFocusedMaximized(screenName) {
+        if (root.fullscreenOnMonitor(screenName))
+            return true;
+        const wsId = root.activeWorkspaceForMonitor(screenName)?.id ?? -1;
+        return root.windowList.some(w => w.focused && w.mapped && !w.minimized && w.mode === "maximized" && w.workspaceId === wsId);
+    }
     function monitorGeometry(screen) { return backend?.monitorGeometry(screen) ?? { x: 0, y: 0, scale: 1 } }
 }

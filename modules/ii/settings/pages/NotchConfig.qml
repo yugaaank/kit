@@ -62,6 +62,18 @@ ContentPage {
                 checked: Config.options.island.hoverExpand
                 onSwitched: (value) => { Config.options.island.hoverExpand = value }
             }
+            ConfigSelectionArray {
+                Layout.fillWidth: true
+                icon: "visibility"
+                text: Translation.tr("Show notch when")
+                currentValue: Config.options.island.hideMode
+                onSelected: newValue => { Config.options.island.hideMode = newValue; }
+                options: [
+                    { displayName: Translation.tr("Always"), icon: "visibility", value: "always" },
+                    { displayName: Translation.tr("On hover"), icon: "mouse", value: "hover" },
+                    { displayName: Translation.tr("Smart"), icon: "fullscreen", value: "smart" }
+                ]
+            }
             ConfigSwitch {
                 buttonIcon: "fullscreen"
                 text: Translation.tr("Stay over fullscreen windows while music plays")
