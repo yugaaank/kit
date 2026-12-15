@@ -65,6 +65,10 @@ Singleton {
         const refresh = "timeout 5 systemctl start --no-ask-password tacit-login-ground.service; ";
         if (WM.compositor === "niri") {
             root.runAction(Translation.tr("Log out"), refresh + "niri msg action quit");
+        } else if (WM.compositor === "eswm") {
+            // eswm has no SIGTERM handling: quit through its control socket
+            // (the same graceful flag the quit keybind sets), not pkill
+            root.runAction(Translation.tr("Log out"), refresh + "esctl quit");
         } else {
             root.runAction(Translation.tr("Log out"), refresh + "pkill -i Hyprland");
         }
