@@ -715,6 +715,13 @@ Variants {
                 // comes (AbstractBackgroundWidget.takeFreeSpot)
                 property var switchedOn: ({})
 
+                // false until the first syncPictureModel, which mirrors the saved
+                // picture widgets: those keep their saved spots. Only widgets
+                // added after that (Add picture) are marked switchedOn, or every
+                // restart would re-seat any picture widget overlapping another
+                // and save the new spot over the user's arrangement.
+                property bool pictureModelSeeded: false
+
                 // further picture widgets past the first (customImages.items in Config):
                 // mirrored into a ListModel so adding or removing one creates or
                 // destroys just that widget, never rebuilding the rest
@@ -750,9 +757,11 @@ Variants {
                             }
                         }
                         if (found) continue
-                        widgetCanvas.switchedOn["customImage@" + it.id] = true
+                        if (widgetCanvas.pictureModelSeeded)
+                            widgetCanvas.switchedOn["customImage@" + it.id] = true
                         pictureModel.append({ "iid": it.id })
                     }
+                    widgetCanvas.pictureModelSeeded = true
                 }
                 // the retired fixed picture slots (customImage2-4), folded into the list once
                 function migratePictureSlots() {
