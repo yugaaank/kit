@@ -190,6 +190,8 @@ Item {
                         required property var modelData
                         appToplevel: modelData
                         pointerX: root.pointerX
+                        screen: root.screen
+                        windowHeight: root.implicitHeight
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -212,6 +214,8 @@ Item {
                         required property var modelData
                         appToplevel: modelData
                         pointerX: root.pointerX
+                        screen: root.screen
+                        windowHeight: root.implicitHeight
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }

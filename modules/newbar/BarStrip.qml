@@ -310,6 +310,8 @@ Item {
                                     required property var modelData
                                     appToplevel: modelData
                                     barBottom: Config.options.bar.bottom
+                                    screen: root.screen
+                                    windowHeight: root.implicitHeight
                                     inkMain: root.centreInkMain
                                     inkSec: root.centreInkSec
                                     inkFaint: root.centreInkFaint
@@ -336,6 +338,8 @@ Item {
                                     required property var modelData
                                     appToplevel: modelData
                                     barBottom: Config.options.bar.bottom
+                                    screen: root.screen
+                                    windowHeight: root.implicitHeight
                                     inkMain: root.centreInkMain
                                     inkSec: root.centreInkSec
                                     inkFaint: root.centreInkFaint

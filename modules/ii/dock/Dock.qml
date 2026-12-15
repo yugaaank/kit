@@ -26,6 +26,8 @@ Scope {
             screen: modelData
 
             anchors.bottom: true
+            anchors.left: true
+            anchors.right: true
             exclusiveZone: Config.options.dock.hideMode === "always" ? dockContent.implicitHeight : 0
             exclusionMode: ExclusionMode.Ignore
 

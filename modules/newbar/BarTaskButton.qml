@@ -24,6 +24,10 @@ Item {
 
     required property var appToplevel
     property bool barBottom: false
+    // the bar's screen and window height, passed by BarStrip: layer
+    // windows expose neither reliably through Item.window
+    property var screen: null
+    property int windowHeight: 0
     property color inkMain: Tacit.inkMain
     property color inkSec: Tacit.inkSec
     property color inkFaint: Tacit.inkFaint
@@ -78,7 +82,7 @@ Item {
         root.entry = shown[0] ?? DesktopEntries.heuristicLookup(appId);
     }
 
-    Component.onCompleted: refreshEntry()
+    Component.onCompleted: { refreshEntry(); reportDockRect(); }
     onAppToplevelChanged: refreshEntry()
 
     readonly property string label: root.entry?.name ?? root.appToplevel?.appId ?? ""
@@ -128,9 +132,56 @@ Item {
     }
 
     function setMinimized(t, value) {
+        // on eswm the backend owns minimize (and its slide to this entry):
+        // go through the control socket instead of toplevel-management state
+        if (WM.compositor === "eswm") {
+            WM.minimizeWindow(t.id, value);
+            return;
+        }
         const target = root.stateTarget(t);
         if (target)
             target.minimized = value;
+    }
+
+    // Report this entry's on-screen rect to the eswm dock backend, keyed by
+    // every window of the app, so minimize/restore slides travel here
+    // wherever the bar sits. No-ops off eswm.
+    property var dockRectIds: []
+    function reportDockRect() {
+        if (WM.compositor !== "eswm" || !root.width)
+            return;
+        const backend = WM.backend; // EsBackend instance (a plain type, not a singleton)
+        if (!backend?.setDockFrontendRect)
+            return;
+        // Layer windows report no global position: mapToGlobal is
+        // window-local. Rebuild the global rect from the output geometry
+        // and the anchored edge (full-width bar window at the top/bottom).
+        const p = root.mapToGlobal(0, 0);
+        const g = WM.monitorGeometry(root.screen?.name ?? "");
+        if (!g?.height)
+            return;
+        const winH = root.windowHeight || root.height;
+        const winTop = root.barBottom ? g.y + g.height - winH : g.y;
+        const rect = ({ "x": g.x + p.x, "y": winTop + p.y, "width": root.width, "height": root.height });
+        const ids = root.toplevels.map(t => t.id);
+        for (const oldId of root.dockRectIds)
+            if (!ids.includes(oldId))
+                backend.clearDockFrontendRect(oldId);
+        root.dockRectIds = ids;
+        for (const id of ids)
+            backend.setDockFrontendRect(id, rect);
+    }
+
+    onXChanged: reportDockRect()
+    onYChanged: reportDockRect()
+    onWidthChanged: reportDockRect()
+    onHeightChanged: reportDockRect()
+    onToplevelsChanged: reportDockRect()
+    Component.onDestruction: {
+        const backend = WM.backend;
+        if (backend?.clearDockFrontendRect)
+            for (const id of root.dockRectIds)
+                backend.clearDockFrontendRect(id);
     }
 
     function activate() {

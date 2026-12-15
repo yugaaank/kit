@@ -32,6 +32,10 @@ Item {
     // no magnification (the bar's surface would clip it). The dock's own
     // rows keep the tall pill shape.
     property bool barMode: false
+    // the dock's screen and window height, passed by DockContent: layer
+    // windows expose neither reliably through Item.window
+    property var screen: null
+    property int windowHeight: 0
     property int barIconSize: 24
 
     // macOS-style magnification: a cosine bell peaking at 1.5x under the
@@ -80,7 +84,7 @@ Item {
         root.entry = shown[0] ?? DesktopEntries.heuristicLookup(appId);
     }
 
-    Component.onCompleted: refreshEntry()
+    Component.onCompleted: { refreshEntry(); reportDockRect(); }
     onAppToplevelChanged: refreshEntry()
 
     readonly property string iconPath: root.symbol.length === 0
@@ -120,6 +124,46 @@ Item {
         }
         root.lastFocused = (root.lastFocused + 1) % root.toplevels.length;
         root.toplevels[root.lastFocused].activate();
+    }
+
+    // Report this entry's on-screen rect to the eswm dock backend, keyed by
+    // every window of the app, so minimize/restore slides travel here
+    // wherever the dock sits. No-ops off eswm.
+    property var dockRectIds: []
+    function reportDockRect() {
+        if (WM.compositor !== "eswm" || !root.width)
+            return;
+        const backend = WM.backend; // EsBackend instance (a plain type, not a singleton)
+        if (!backend?.setDockFrontendRect)
+            return;
+        // Layer windows report no global position: mapToGlobal is
+        // window-local. Rebuild the global rect from the output geometry
+        // (the dock window spans the output width at its bottom edge).
+        const p = root.mapToGlobal(0, 0);
+        const g = WM.monitorGeometry(root.screen?.name ?? "");
+        if (!g?.height)
+            return;
+        const winH = root.windowHeight || root.height;
+        const rect = ({ "x": g.x + p.x, "y": g.y + g.height - winH + p.y, "width": root.width, "height": root.height });
+        const ids = root.toplevels.map(t => t.id);
+        for (const oldId of root.dockRectIds)
+            if (!ids.includes(oldId))
+                backend.clearDockFrontendRect(oldId);
+        root.dockRectIds = ids;
+        for (const id of ids)
+            backend.setDockFrontendRect(id, rect);
+    }
+
+    onXChanged: reportDockRect()
+    onYChanged: reportDockRect()
+    onWidthChanged: reportDockRect()
+    onHeightChanged: reportDockRect()
+    onToplevelsChanged: reportDockRect()
+    Component.onDestruction: {
+        const backend = WM.backend;
+        if (backend?.clearDockFrontendRect)
+            for (const id of root.dockRectIds)
+                backend.clearDockFrontendRect(id);
     }
 
     HoverHandler {
