@@ -450,7 +450,7 @@ Item {
 
             BarDrawerBackground {
                 id: dockedBg
-                edge: root.barShown ? "top" : "bottom-right"
+                edge: (root.barShown && Config.options.bar.bottom) ? "bottom" : (root.barShown ? "top" : "bottom-right")
                 cornerRadius: sidebarRightBackground.radius
                 backgroundColor: root.barShown ? Appearance.colors.colBarSurface : Appearance.colors.colPanelFrost
                 floatingOverride: (root.barShown

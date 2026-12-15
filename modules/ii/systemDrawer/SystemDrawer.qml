@@ -9,7 +9,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
- * The shell every bar drawer shares: the bar's own material continued below the strip, the
+ * The shell every bar drawer shares: the bar's own material continued from the strip, the
  * same cove, drop-out motion, button anchoring and ways out. A drawer supplies its body, its
  * open flag and its button's anchor; the window stays at full height so the layer never
  * resizes, while the drawn panel hugs the body's own implicitHeight.
@@ -110,6 +110,11 @@ Scope {
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
         // every floating surface hangs the same distance off its edge
         readonly property int topGap: floating ? Tacit.space.m : 0
+        // Bar at the bottom: the window docks to the bottom edge and the
+        // panel rises above the strip (+3px on eswm, as the reserve does);
+        // the window grows by that band so the slide mirrors the top's.
+        readonly property bool atBottom: Config.options.bar.bottom
+        readonly property int barOffset: atBottom ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0
         // Follow the body's own width when it declares one, so a drawer can hug its content.
         readonly property real bodyWidth: (bodyLoader.item?.implicitWidth > 0)
             ? bodyLoader.item.implicitWidth : drawer.drawerWidth
@@ -118,7 +123,7 @@ Scope {
         // the body's own height, so there is no empty ground under short content.
         readonly property real panelHeight: Math.min(drawer.maxBodyHeight,
             (screen?.height ?? 1080) - Appearance.sizes.baseBarHeight - cove - topGap)
-        implicitHeight: panelHeight + cove + topGap
+        implicitHeight: panelHeight + cove + topGap + barOffset
 
         readonly property real anchorX: {
             const a = drawer.anchor;
@@ -157,14 +162,14 @@ Scope {
                 height: awayCatcher.height
                 Region {
                     x: panelWindow.margins.left
-                    y: panelWindow.margins.top
+                    y: panelWindow.atBottom ? awayCatcher.height - maskBox.height : panelWindow.margins.top
                     width: maskBox.width
                     height: maskBox.height
                     intersection: Intersection.Subtract
                 }
                 Region {
                     x: 0
-                    y: 0
+                    y: panelWindow.atBottom ? awayCatcher.height - Appearance.sizes.baseBarHeight : 0
                     width: awayCatcher.width
                     height: Appearance.sizes.baseBarHeight
                     intersection: Intersection.Subtract
@@ -188,7 +193,8 @@ Scope {
 
         anchors {
             left: true
-            top: true
+            top: !panelWindow.atBottom
+            bottom: panelWindow.atBottom
         }
         margins.left: Math.max((screen?.x ?? 0) + 16,
             Math.min(panelWindow.anchorX - implicitWidth / 2,
@@ -202,7 +208,8 @@ Scope {
                 id: maskBox
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.top: panelWindow.atBottom ? undefined : parent.top
+                anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
                 height: Math.max(0, Math.min(entranceWrapper.contentHeight * (1 - entranceWrapper.offsetScale), parent.height))
             }
 
@@ -210,18 +217,20 @@ Scope {
                 id: entranceWrapper
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.topMargin: -entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                anchors.top: panelWindow.atBottom ? undefined : parent.top
+                anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
+                anchors.topMargin: panelWindow.atBottom ? 0 : -entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                anchors.bottomMargin: panelWindow.atBottom ? panelWindow.barOffset - entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
                 clip: true
 
-                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap
+                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap + panelWindow.barOffset
                 property real offsetScale: drawer.open ? 0 : 1
                 height: contentHeight
                 // The notch's asymmetric motion (IslandContent's geometry):
                 // a spatial spring opening from the bar edge, a decelerated
                 // close - and a slight swell from that edge as it lands,
                 // the popover-from-its-trigger shape at drawer scale.
-                transformOrigin: Item.Top
+                transformOrigin: panelWindow.atBottom ? Item.Bottom : Item.Top
                 scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
@@ -244,8 +253,10 @@ Scope {
                     anchors {
                         left: parent.left
                         right: parent.right
-                        top: parent.top
+                        top: panelWindow.atBottom ? undefined : parent.top
+                        bottom: panelWindow.atBottom ? parent.bottom : undefined
                         topMargin: panelWindow.topGap
+                        bottomMargin: panelWindow.atBottom ? panelWindow.topGap : 0
                         leftMargin: panelWindow.cove
                     }
                     height: item?.implicitHeight ?? 0

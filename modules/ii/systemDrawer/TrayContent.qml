@@ -25,6 +25,7 @@ Item {
     // Fit items into a compact grid: one row for a handful, wrapping as the tray fills. The
     // drawer follows this width so a single icon does not sit in a mostly empty panel.
     readonly property int gridCols: Math.max(1, Math.min(itemCount, 8))
+    readonly property int gridRows: itemCount > 0 ? Math.ceil(itemCount / gridCols) : 0
 
     property var activeMenu: null
 
@@ -76,7 +77,20 @@ Item {
         if (root.itemCount === 1) return Math.max(52, Math.min(maxW, gridW + chrome));
         return Math.max(160, Math.min(maxW, gridW + chrome));
     }
-    implicitHeight: content.implicitHeight + (root.itemCount === 0 ? Kit.tokens.space.s + Kit.tokens.space.s : Kit.tokens.space.l + Kit.tokens.space.xl)
+    // Measured by hand, not from the column's implicit height: the column
+    // fills this item, so its implicit height feeds back through the
+    // loader's height binding and the panel stretched to the drawer's cap
+    // (one tray icon in a tall empty slab). Rows are 20px cells, as in
+    // SysTrayItem; the header line and empty label are one text line each
+    // (the empty label wraps to two at this width).
+    implicitHeight: {
+        const topPad = root.itemCount === 0 ? Kit.tokens.space.s : Kit.tokens.space.l;
+        const bottomPad = root.itemCount === 0 ? Kit.tokens.space.s : Kit.tokens.space.xl;
+        const headerH = root.itemCount > 1 ? 18 + Kit.tokens.space.m : 0;
+        const bodyH = root.itemCount === 0 ? 36
+            : root.gridRows * 20 + Math.max(0, root.gridRows - 1) * Kit.tokens.space.s;
+        return topPad + headerH + bodyH + bottomPad;
+    }
 
     BarDrawerBackground {}
 
@@ -102,6 +116,7 @@ Item {
         // Every active item in one grid; no pinned/overflow split.
         GridLayout {
             Layout.fillWidth: true
+            Layout.fillHeight: false
             visible: root.hasItems
             columns: root.gridCols
             rowSpacing: Kit.tokens.space.s

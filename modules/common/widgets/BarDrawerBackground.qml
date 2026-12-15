@@ -6,7 +6,7 @@ import qs.modules.common.widgets
 Item {
     id: root
 
-    property string edge: "top"
+    property string edge: Config.options.bar.bottom ? "bottom" : "top"
     property real cornerRadius: Appearance.rounding.verylarge
     property real fillet: 12
     property color backgroundColor: Appearance.colors.colBarSurface

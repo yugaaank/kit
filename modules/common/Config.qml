@@ -182,6 +182,18 @@ Singleton {
         configFileView.writeAdapter();
     }
 
+    // Coalesced flush for a burst of commits in one tick (a group drag's
+    // end commits every member back to back): repeated writeNow calls in
+    // the same tick revert the live adapter values to the previous file
+    // state, losing every commit but the first. One deferred writeNow
+    // after the burst has flushed them all.
+    property bool writeSoonPending: false
+    function writeSoon() {
+        if (root.writeSoonPending) return;
+        root.writeSoonPending = true;
+        Qt.callLater(() => { root.writeSoonPending = false; root.writeNow(); });
+    }
+
     function markUnusable(reason, text) {
         root.unusableReason = reason;
         root.brokenText = text;
@@ -686,7 +698,7 @@ Singleton {
                 property real frameThickness: 4
                 property string frameColor: "black"
                 property bool followFrameColor: false
-                property bool bottom: false // Instead of top
+                property bool bottom: true // The bar docks to the bottom edge instead of the top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Plain rectangle
                 property string groupColor: "layer1"
                 // floatStyleShadow and topLeftIcon were declared here and read nowhere.
@@ -702,9 +714,10 @@ Singleton {
                 property bool show: true
                 property int height: 30
                 property string drawerStyle: "floating" // "floating" | "attached"
-                // When the strip shows: "always" | "hover" (reveal at the top edge) |
+                // When the strip shows: "always" | "hover" (reveal at the bar's edge) |
                 // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
                 property string hideMode: "always"
+                property bool showTaskbarIcons: true
                 property bool showTrayButton: true
                 property bool showBatteryButton: true
                 property bool showBatteryPercentage: false

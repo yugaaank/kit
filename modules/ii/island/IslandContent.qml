@@ -231,7 +231,7 @@ Item {
     // "Dark": the notch stands alone at the screen's top edge with its pre-bar coves/reserve.
     // ...and only while the bar is actually shown: slid away (its smart/
     // hover hide), the notch stands alone at the screen top as bar-off.
-    readonly property bool flushWithBar: Config.options.bar.show && IslandController.barBody && GlobalStates.barVisible
+    readonly property bool flushWithBar: Config.options.bar.show && !Config.options.bar.bottom && IslandController.barBody && GlobalStates.barVisible
     readonly property real barBand: Appearance.sizes.baseBarHeight
     // Hide modes, as the dock's: always shown; hover only while pointed at;
     // smart hidden while a maximized/fullscreen window is focused here.
@@ -242,6 +242,24 @@ Item {
     readonly property bool maximizedHere: WM.isFocusedMaximized(root.screenData?.name ?? "")
     readonly property bool suppressed: ((hideMode === "smart" && maximizedHere) || hideMode === "hover")
         && !islandHover.hovered && !root.open && !root.peekShowing && !IslandController.recording
+    // Hide/unhide with the control panel's motion (SidebarRight): the
+    // chip slides a full chip-height into the top edge and swells back
+    // from it (0.96), no fade — out on the decelerated close, in on the
+    // spatial spring, overshoot and all. The root's bounds never move,
+    // so hover still tracks the resting chip's place while it is away.
+    property real hideProgress: root.suppressed ? 0 : 1
+    // far enough that the chip clears the window's top edge entirely:
+    // the flush offset, the chip height, and any standalone top margin
+    readonly property real hideSlide: (root.flushWithBar ? root.barBand : 0)
+        + 34 * IslandController.notchScale
+        + (Config.options.bar.show ? 0 : Config.options.island.topMargin)
+    Behavior on hideProgress {
+        NumberAnimation {
+            duration: root.suppressed ? 450 : Appearance.animationCurves.expressiveFastSpatialDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.suppressed ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.expressiveFastSpatial
+        }
+    }
     property real radius: root.open ? root.openGeometry.r : root.headerGeometry.r
     // The cove stays 6 open and closed (theirs grows to 19; see IslandController.geometryFor).
     // The browser's address sheet is the exception: r 24 with 19 px coves, as its render has it.
@@ -408,8 +426,13 @@ Item {
         Behavior on cornerRadius {
             NumberAnimation { duration: 220 }
         }
-        // The chip stays present; the grid takes the notch over entirely while it is out.
+        // The chip slides into the top edge while suppressed
+        // (hideProgress, above); the grid takes the notch over entirely
+        // while it is out.
         opacity: 1
+        scale: 1 - (1 - root.hideProgress) * 0.04
+        transformOrigin: Item.Top
+        transform: Translate { y: -(1 - root.hideProgress) * root.hideSlide }
         color: IslandController.bodyColor
         Behavior on color {
             ColorAnimation {
@@ -770,6 +793,11 @@ Item {
         radius: root.radius
         topLeftRadius: 0
         topRightRadius: 0
+        // folds with the shape (background, above): the same slide into
+        // the top edge and swell from it, no fade of its own
+        scale: 1 - (1 - root.hideProgress) * 0.04
+        transformOrigin: Item.Top
+        transform: Translate { y: -(1 - root.hideProgress) * root.hideSlide }
 
         // Flow listening: the voice as sand behind the time (SandLayer.qml). Without the component (an older shell
         // start), the load fails and the notch keeps Flow's level bars.

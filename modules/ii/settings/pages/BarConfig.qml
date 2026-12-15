@@ -5,9 +5,10 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The top bar and the notch. Show or hide the strip; when it is off the shell returns to the
- * pre-bar layout (control panel bottom-right, notifications at the top corner, notch
- * standalone). Height and indicators apply only while the bar is shown.
+ * The bar and the notch. Show or hide the strip, dock it to the top or the bottom edge
+ * (the notch then stands alone at the opposite edge); when the strip is off the shell
+ * returns to the pre-bar layout (control panel bottom-right, notifications at the top
+ * corner, notch standalone). Height and indicators apply only while the bar is shown.
  */
 ContentPage {
     id: page
@@ -40,7 +41,7 @@ ContentPage {
 
     ContentSection {
         icon: "bottom_app_bar"
-        title: Translation.tr("Top bar")
+        title: Translation.tr("Bar")
         shape: MaterialShape.Shape.ClamShell
         Layout.fillWidth: true
 
@@ -50,6 +51,17 @@ ContentPage {
                 text: Translation.tr("Show bar")
                 checked: Config.options.bar.show
                 onSwitched: value => { Config.options.bar.show = value }
+            }
+            ConfigSelectionArray {
+                Layout.fillWidth: true
+                icon: "dock_to_bottom"
+                text: Translation.tr("Bar position")
+                currentValue: Config.options.bar.bottom ? "bottom" : "top"
+                onSelected: newValue => { Config.options.bar.bottom = newValue === "bottom"; }
+                options: [
+                    { displayName: Translation.tr("Top"), icon: "dock_to_top", value: "top" },
+                    { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }
+                ]
             }
             ConfigSwitch {
                 buttonIcon: "wallpaper"
@@ -117,6 +129,12 @@ ContentPage {
         Layout.fillWidth: true
 
         GroupedList {
+            ConfigSwitch {
+                buttonIcon: "apps"
+                text: Translation.tr("Taskbar app names in bar centre")
+                checked: Config.options.bar.showTaskbarIcons
+                onSwitched: value => { Config.options.bar.showTaskbarIcons = value }
+            }
             ConfigSwitch {
                 buttonIcon: "expand_more"
                 text: Translation.tr("System tray button")

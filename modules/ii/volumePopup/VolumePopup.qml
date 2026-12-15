@@ -20,7 +20,7 @@ import Quickshell.Hyprland
  * away, on Esc, or through the `volume` IPC target.
  *
  * The window follows the control panel (SidebarRight.qml): the bar's own surface continued
- * below the strip, the same cove, the same slide out of the bar, centred on its button, and
+ * from the strip, the same cove, the same slide out of the bar, centred on its button, and
  * the same dismissal through GlobalFocusGrab. Only the body is smaller.
  */
 Scope {
@@ -94,11 +94,16 @@ Scope {
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
         // every floating surface hangs the same distance off its edge
         readonly property int topGap: floating ? Tacit.space.m : 0
+        // Bar at the bottom: the window docks to the bottom edge and the
+        // panel rises above the strip (+3px on eswm, as the reserve does);
+        // the window grows by that band so the slide mirrors the top's.
+        readonly property bool atBottom: Config.options.bar.bottom
+        readonly property int barOffset: atBottom ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0
         implicitWidth: 340 + cove
         // Tall enough for the master row, the slider and the audio section's capped list
         // (six 40 px rows) without the last row running into the silhouette's rounded bottom.
         readonly property real panelHeight: Math.min(460, panelMaxHeight)
-        implicitHeight: panelHeight + cove + topGap
+        implicitHeight: panelHeight + cove + topGap + barOffset
 
         // The volume button's centre, published by the bar. The fallback is the right edge
         // before any bar has published it (a keybind opening the panel).
@@ -142,14 +147,14 @@ Scope {
                 height: awayCatcher.height
                 Region {
                     x: panelWindow.margins.left
-                    y: panelWindow.margins.top
+                    y: panelWindow.atBottom ? awayCatcher.height - maskBox.height : panelWindow.margins.top
                     width: maskBox.width
                     height: maskBox.height
                     intersection: Intersection.Subtract
                 }
                 Region {
                     x: 0
-                    y: 0
+                    y: panelWindow.atBottom ? awayCatcher.height - Appearance.sizes.baseBarHeight : 0
                     width: awayCatcher.width
                     height: Appearance.sizes.baseBarHeight
                     intersection: Intersection.Subtract
@@ -173,7 +178,8 @@ Scope {
 
         anchors {
             left: true
-            top: true
+            top: !panelWindow.atBottom
+            bottom: panelWindow.atBottom
         }
         // Centre the window on the volume button, held at least 16 px inside the screen's edges
         // (the compositor hides what lies flush against a rounded screen corner).
@@ -192,7 +198,8 @@ Scope {
                 id: maskBox
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.top: panelWindow.atBottom ? undefined : parent.top
+                anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
                 height: Math.max(0, Math.min(entranceWrapper.contentHeight * (1 - entranceWrapper.offsetScale), parent.height))
             }
 
@@ -200,19 +207,21 @@ Scope {
                 id: entranceWrapper
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: parent.top
+                anchors.top: panelWindow.atBottom ? undefined : parent.top
+                anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
+                anchors.topMargin: panelWindow.atBottom ? 0 : -entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                anchors.bottomMargin: panelWindow.atBottom ? panelWindow.barOffset - entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
                 clip: true
 
                 readonly property bool open: GlobalStates.volumeOpen
-                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap
+                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap + panelWindow.barOffset
                 // The panel drops out of the bar as one piece, on the drawers'
                 // asymmetric motion (SystemDrawer): a spatial spring opening
                 // from the bar edge, a decelerated close, and the same slight
                 // swell from that edge as it lands.
                 property real offsetScale: open ? 0 : 1
                 height: contentHeight
-                anchors.topMargin: -entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                transformOrigin: Item.Top
+                transformOrigin: panelWindow.atBottom ? Item.Bottom : Item.Top
                 scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
@@ -236,8 +245,10 @@ Scope {
                     anchors {
                         left: parent.left
                         right: parent.right
-                        top: parent.top
+                        top: panelWindow.atBottom ? undefined : parent.top
+                        bottom: panelWindow.atBottom ? parent.bottom : undefined
                         topMargin: panelWindow.topGap
+                        bottomMargin: panelWindow.atBottom ? panelWindow.topGap : 0
                         leftMargin: panelWindow.cove
                     }
                     height: item?.implicitHeight ?? 0

@@ -86,14 +86,20 @@ Scope {
         }
 
         exclusiveZone: 0
-        // Bar shown: hangs from the bar's underside, centred on the control button, and drops
-        // down out of the strip. Bar off: returns to the pre-bar bottom-right corner and rises up.
+        // Bar shown at the top: hangs from the strip's underside, centred on the control
+        // button, and drops down out of it. Bar at the bottom: rises above the strip.
+        // Bar off: returns to the pre-bar bottom-right corner and rises up.
         readonly property bool barShown: Config.options.bar.show
         readonly property bool floating: barShown && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
         readonly property int cove: floating ? 0 : 12
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
         // every floating surface hangs the same distance off its edge
         readonly property int topGap: floating ? Tacit.space.m : 0
+        // Bar at the bottom: the panel rises above the strip instead of
+        // hanging from its underside (+3px on eswm, as the reserve does);
+        // the window grows by that band so the slide mirrors the top's.
+        readonly property bool atBottom: barShown && Config.options.bar.bottom
+        readonly property int barOffset: atBottom ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0
         implicitWidth: sidebarWidth + cove
         // The button's centre, published by the bar. Fall back to the right edge when opened by
         // a keybind before any bar has published it.
@@ -110,7 +116,7 @@ Scope {
         // Constant, like the notch's window: a layer surface cannot animate a resize, so the
         // window is as tall as the panel can ever get and the panel animates inside it. The
         // mask keeps the empty part click-through.
-        implicitHeight: panelMaxHeight + cove + topGap
+        implicitHeight: panelMaxHeight + cove + topGap + barOffset
         // The click area is the part of the panel still inside the window. It is its own item
         // because a slide is a transform on entranceWrapper, and the mask must never leave the
         // surface.
@@ -144,14 +150,15 @@ Scope {
                 height: awayCatcher.height
                 Region {
                     x: panelWindow.barShown ? panelWindow.margins.left : awayCatcher.width - maskBox.width
-                    y: panelWindow.barShown ? panelWindow.margins.top : awayCatcher.height - maskBox.height
+                    y: panelWindow.atBottom ? awayCatcher.height - maskBox.height
+                        : (panelWindow.barShown ? panelWindow.margins.top : awayCatcher.height - maskBox.height)
                     width: maskBox.width
                     height: maskBox.height
                     intersection: Intersection.Subtract
                 }
                 Region {
                     x: 0
-                    y: 0
+                    y: panelWindow.atBottom ? awayCatcher.height - Appearance.sizes.baseBarHeight : 0
                     width: awayCatcher.width
                     height: Appearance.sizes.baseBarHeight
                     intersection: Intersection.Subtract
@@ -175,9 +182,9 @@ Scope {
 
         anchors {
             left: barShown
-            top: barShown
+            top: barShown && !atBottom
             right: !barShown
-            bottom: !barShown
+            bottom: !barShown || atBottom
         }
         // Bar shown: centre on the button, held inside the screen edges. Bar off: flush in the
         // bottom-right corner.
@@ -193,8 +200,8 @@ Scope {
                 id: maskBox
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: panelWindow.barShown ? parent.top : undefined
-                anchors.bottom: panelWindow.barShown ? undefined : parent.bottom
+                anchors.top: (panelWindow.barShown && !panelWindow.atBottom) ? parent.top : undefined
+                anchors.bottom: (panelWindow.barShown && !panelWindow.atBottom) ? undefined : parent.bottom
                 height: Math.max(0, Math.min(entranceWrapper.contentHeight * (1 - entranceWrapper.offsetScale), parent.height))
             }
 
@@ -202,22 +209,25 @@ Scope {
                 id: entranceWrapper
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: panelWindow.barShown ? parent.top : undefined
-                anchors.bottom: panelWindow.barShown ? undefined : parent.bottom
+                anchors.top: (panelWindow.barShown && !panelWindow.atBottom) ? parent.top : undefined
+                anchors.bottom: (panelWindow.barShown && !panelWindow.atBottom) ? undefined : parent.bottom
                 clip: true
 
                 readonly property bool open: GlobalStates.sidebarRightOpen
-                readonly property real contentHeight: (sidebarContentLoader.item?.implicitHeight ?? 0) + panelWindow.cove + (panelWindow.barShown ? panelWindow.topGap : 0)
-                // Bar shown: the panel drops out of the bar. Bar off: it rises from the bottom edge.
+                readonly property real contentHeight: (sidebarContentLoader.item?.implicitHeight ?? 0) + panelWindow.cove + (panelWindow.barShown ? panelWindow.topGap : 0) + panelWindow.barOffset
+                // Bar at the top: the panel drops out of the bar. Bar at the
+                // bottom: it rises out of the strip. Bar off: it rises from
+                // the bottom edge.
                 // The notch's asymmetric motion (IslandContent's geometry): a
                 // spatial spring opening from the edge it hangs from, a
                 // decelerated close, and the same slight swell - still no
                 // fade (blur would pop mid-way).
                 property real offsetScale: open ? 0 : 1
                 height: contentHeight
-                anchors.topMargin: panelWindow.barShown ? -entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
-                anchors.bottomMargin: panelWindow.barShown ? 0 : entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                transformOrigin: panelWindow.barShown ? Item.Top : Item.Bottom
+                anchors.topMargin: (panelWindow.barShown && !panelWindow.atBottom) ? -entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
+                anchors.bottomMargin: panelWindow.atBottom ? panelWindow.barOffset - entranceWrapper.contentHeight * entranceWrapper.offsetScale
+                    : (panelWindow.barShown ? 0 : entranceWrapper.contentHeight * entranceWrapper.offsetScale)
+                transformOrigin: (panelWindow.barShown && !panelWindow.atBottom) ? Item.Top : Item.Bottom
                 scale: 1 - offsetScale * 0.04
 
                 Behavior on offsetScale {
@@ -248,7 +258,8 @@ Scope {
                     // screen-sized wrapper stretched the loaded item to window height on a
                     // bar toggle, and the stretch persisted. y keeps it at the bar underside
                     // when the bar is on, or at the bottom edge when off.
-                    y: panelWindow.barShown ? panelWindow.topGap : Math.max(0, panelWindow.height - (item?.implicitHeight ?? 0))
+                    y: panelWindow.atBottom ? Math.max(0, parent.height - panelWindow.topGap - (item?.implicitHeight ?? 0))
+                        : (panelWindow.barShown ? panelWindow.topGap : Math.max(0, panelWindow.height - (item?.implicitHeight ?? 0)))
                     // No Behavior here: the content animates its own height and the panel follows
                     // frame by frame.
                     height: item?.implicitHeight ?? 0

@@ -1789,13 +1789,24 @@ ApplicationWindow {
             readonly property bool barShown: Config.options.bar.show
 
             Group {
-                title: "Top bar"
-                note: "A strip at the top edge. Off: the control panel sits at the bottom-right and the notch stands alone as before."
+                title: "Bar"
+                note: "A strip docked to the top or bottom edge; the notch stands alone at the opposite edge. Off: the control panel sits at the bottom-right and the notch stands alone as before."
                 SwitchRow {
                     glyph: "bottom_app_bar"
                     label: "Show bar"
                     checked: Config.options.bar.show
                     onToggled: value => Config.options.bar.show = value
+                }
+                ChoiceRow {
+                    visible: barShown
+                    glyph: "dock_to_bottom"
+                    label: "Bar position"
+                    options: [
+                        { value: "top", label: "Top" },
+                        { value: "bottom", label: "Bottom" }
+                    ]
+                    current: Config.options.bar.bottom ? "bottom" : "top"
+                    onPicked: value => Config.options.bar.bottom = value === "bottom"
                 }
                 ChoiceRow {
                     visible: barShown
@@ -1868,6 +1879,13 @@ ApplicationWindow {
                 visible: barShown
                 title: "Indicators"
                 note: "Each button opens a drawer that wears the bar's own surface. Hide one here and its drawer has no way in from the strip."
+                SwitchRow {
+                    glyph: "apps"
+                    label: "Taskbar app names"
+                    description: "Pinned and running apps in the bar's centre"
+                    checked: Config.options.bar.showTaskbarIcons
+                    onToggled: value => Config.options.bar.showTaskbarIcons = value
+                }
                 SwitchRow {
                     glyph: "expand_more"
                     label: "System tray"

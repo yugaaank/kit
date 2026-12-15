@@ -11,7 +11,7 @@ import QtQuick.Effects
 //   Colour    - text is ranked by ink (inkMain, inkSec, inkMeta, inkFaint), never text with opacity
 //   Actions   - the right-hand buttons are IconButton from the kit (square at the bar's height, a wash on hover)
 //
-// Zones: left (workspaces, active window), centre (clock), right (notifications, control centre).
+// Zones: left (workspaces, active window), centre (taskbar app names), right (indicators, control centre).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -35,6 +35,9 @@ Item {
 
                 readonly property color leftInkMain: BarContrast.inkMain("left")
                 readonly property color leftInkSec: BarContrast.inkSec("left")
+                readonly property color centreInkMain: BarContrast.inkMain("center")
+                readonly property color centreInkSec: BarContrast.inkSec("center")
+                readonly property color centreInkFaint: BarContrast.inkFaint("center")
                 readonly property color rightInkMain: BarContrast.inkMain("right")
                 readonly property color rightInkSec: BarContrast.inkSec("right")
                 readonly property color rightInkMeta: BarContrast.inkMeta("right")
@@ -74,14 +77,26 @@ Item {
                 // animated by the compositor), the content moves inside it.
                 Item {
                     id: barContent
-                    anchors.top: parent.top
+                    // docked top, or bottom when the bar sits at the bottom
+                    anchors.top: Config.options.bar.bottom ? undefined : parent.top
+                    anchors.bottom: Config.options.bar.bottom ? parent.bottom : undefined
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: Appearance.sizes.baseBarHeight
-                    // a margin, not y: anchored, y is the anchor's to manage
-                    anchors.topMargin: root.barHidden ? -Appearance.sizes.baseBarHeight : 0
+                    // a margin, not y: anchored, y is the anchor's to manage.
+                    // Hidden slides the strip out through the docked edge's
+                    // opposite side: up off the top bar, down off the bottom.
+                    anchors.topMargin: Config.options.bar.bottom ? 0 : (root.barHidden ? -Appearance.sizes.baseBarHeight : 0)
+                    anchors.bottomMargin: Config.options.bar.bottom ? (root.barHidden ? -Appearance.sizes.baseBarHeight : 0) : 0
 
                     Behavior on anchors.topMargin {
+                        NumberAnimation {
+                            duration: root.barHidden ? 450 : Appearance.animationCurves.expressiveFastSpatialDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: root.barHidden ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.expressiveFastSpatial
+                        }
+                    }
+                    Behavior on anchors.bottomMargin {
                         NumberAnimation {
                             duration: root.barHidden ? 450 : Appearance.animationCurves.expressiveFastSpatialDuration
                             easing.type: Easing.BezierSpline
@@ -116,7 +131,7 @@ Item {
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.bottom: parent.bottom
+                    y: Config.options.bar.bottom ? 0 : Appearance.sizes.baseBarHeight - 1
                     height: 1
                     visible: Config.options.bar.showBackground
                     color: Appearance.colors.colLayer0Border
@@ -141,9 +156,11 @@ Item {
                         readonly property color scrim: BarContrast.isLight(modelData) ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(0, 0, 0, 0.5)
 
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: zoneScrim.scrim }
+                            // strong at the docked edge, fading into the
+                            // screen: down from a top bar, up from a bottom one
+                            GradientStop { position: 0.0; color: Config.options.bar.bottom ? "transparent" : zoneScrim.scrim }
                             GradientStop { position: 0.6; color: Qt.rgba(zoneScrim.scrim.r, zoneScrim.scrim.g, zoneScrim.scrim.b, zoneScrim.scrim.a * 0.55) }
-                            GradientStop { position: 1.0; color: "transparent" }
+                            GradientStop { position: 1.0; color: Config.options.bar.bottom ? zoneScrim.scrim : "transparent" }
                         }
                     }
                 }
@@ -253,13 +270,82 @@ Item {
                                     color: root.leftInkMain
                                     font.family: Tacit.font.main
                                     font.pixelSize: Tacit.size.meta
-                                    font.weight: Tacit.weight.regular
+                                    // the frontmost app's name reads bold, as
+                                    // macOS's app menu does (the-menu-bar.md)
+                                    font.weight: Tacit.weight.medium
                                 }
                             }
                         }
                     }
 
-                    // --- Right: indicators, actions, then the clock at the end ---
+                    // --- Centre: the taskbar — app names as text at bar height,
+                    // centred on the screen by the three equal zones. Pinned and
+                    // running apps (minimized included, as a taskbar keeps them);
+                    // BarTaskButton carries the click states: focus/restore,
+                    // minimize the focused window, maximize, the Dock menu.
+                    Item {
+                        id: centreZone
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        visible: Config.options.bar.showTaskbarIcons
+
+                        RowLayout {
+                            id: centreRow
+                            anchors.centerIn: parent
+                            spacing: Tacit.space.xs
+
+                            readonly property var pinnedApps: (TaskbarApps.apps ?? []).filter(a => a.pinned)
+                            readonly property var runningApps: (TaskbarApps.apps ?? []).filter(a => !a.pinned && a.toplevels.length > 0)
+
+                            // Pinned apps, then a hairline, then the running
+                            // ones (the Dock's own split): pinned-but-closed
+                            // apps keep their place, running-only apps follow.
+                            Repeater {
+                                model: ScriptModel {
+                                    values: centreRow.pinnedApps
+                                    objectProp: "appId"
+                                }
+
+                                BarTaskButton {
+                                    required property var modelData
+                                    appToplevel: modelData
+                                    barBottom: Config.options.bar.bottom
+                                    inkMain: root.centreInkMain
+                                    inkSec: root.centreInkSec
+                                    inkFaint: root.centreInkFaint
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.alignment: Qt.AlignVCenter
+                                implicitWidth: 1
+                                implicitHeight: 20
+                                visible: centreRow.pinnedApps.length > 0
+                                    && centreRow.runningApps.length > 0
+                                color: ColorUtils.transparentize(Appearance.colors.colLayer0Border, 0.5)
+                            }
+
+                            Repeater {
+                                model: ScriptModel {
+                                    values: centreRow.runningApps
+                                    objectProp: "appId"
+                                }
+
+                                BarTaskButton {
+                                    required property var modelData
+                                    appToplevel: modelData
+                                    barBottom: Config.options.bar.bottom
+                                    inkMain: root.centreInkMain
+                                    inkSec: root.centreInkSec
+                                    inkFaint: root.centreInkFaint
+                                    Layout.alignment: Qt.AlignVCenter
+                                }
+                            }
+                        }
+                    }
+
+                    // --- Right: indicators, actions, then the control button ---
                     Item {
                         id: rightZone
                         Layout.fillWidth: true
