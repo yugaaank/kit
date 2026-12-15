@@ -15,7 +15,8 @@ import qs.services
 // unqualified resolution picks over this directory's type (Tacit washes, ink colours) and data
 // (TaskbarApps entries, AppScope launch). Left click launches or cycles
 // the app's windows, middle click starts another instance, right click
-// pins/unpins. While an app is starting its icon bounces until a window
+// opens the Dock menu (windows, new window, pin, close all). While an app
+// is starting its icon bounces until a window
 // lands (the macOS cue every unixporn dock ships).
 Item {
     id: root
@@ -26,10 +27,20 @@ Item {
     // pointer x in the row's resting coordinates (DockContent tracks it);
     // the magnification bell below reads it, -1 when away
     property real pointerX: -1
+    // Bar taskbar mode: the button fills the bar's height, the icon sits
+    // centred at barIconSize with the running dots under it, and there is
+    // no magnification (the bar's surface would clip it). The dock's own
+    // rows keep the tall pill shape.
+    property bool barMode: false
+    property int barIconSize: 24
 
     // macOS-style magnification: a cosine bell peaking at 1.5x under the
     // pointer, falling to 1 at 2.2 icon widths away
     readonly property real magnify: {
+        // bar taskbar: a lite hover swell only (the bell needs the dock's
+        // open pill to grow into; the strip would clip it)
+        if (root.barMode)
+            return hover.hovered ? 1.14 : 1;
         if (root.pointerX < 0)
             return 1;
         const d = Math.abs(root.pointerX - (root.x + root.width / 2));
@@ -42,7 +53,7 @@ Item {
     readonly property bool appIsActive: toplevels.some(t => t.activated === true)
     readonly property var known: ({ "settings": "tune", "foot": "terminal", "thyris": "public", "browser": "public", "browser-cef": "public" })
     readonly property string symbol: known[appToplevel?.appId ?? ""] ?? ""
-    readonly property int iconSize: Config.options.dock.iconSize
+    readonly property int iconSize: root.barMode ? root.barIconSize : Config.options.dock.iconSize
 
     property var entry: null
     property int entriesRead: 0
@@ -76,9 +87,10 @@ Item {
         ? Quickshell.iconPath(root.entry?.icon ?? AppSearch.guessIcon(root.appToplevel?.appId ?? ""), true) : ""
     readonly property string label: root.entry?.name ?? root.appToplevel?.appId ?? ""
 
-    implicitWidth: iconSize + 8
-    // plus room under the icon for the running dashes, inside the pill
-    implicitHeight: iconSize + 16
+    implicitWidth: iconSize + (root.barMode ? 12 : 8)
+    // plus room under the icon for the running dashes, inside the pill;
+    // in the bar the button is the strip's own height
+    implicitHeight: root.barMode ? Appearance.sizes.baseBarHeight : iconSize + 16
 
     Timer {
         id: launchTimer
@@ -135,9 +147,14 @@ Item {
 
     Item {
         id: iconBox
-        anchors.top: parent.top
-        anchors.topMargin: 4
+        anchors.top: root.barMode ? undefined : parent.top
+        anchors.bottom: root.barMode ? parent.bottom : undefined
+        anchors.bottomMargin: root.barMode ? 6 : 0
+        anchors.topMargin: root.barMode ? 0 : 4
         anchors.horizontalCenter: parent.horizontalCenter
+        // a taskbar reads minimized apps at a glance: dimmed, planted on
+        // their indicator (the dock keeps its own minimized section)
+        opacity: (root.barMode && root.appIsRunning && root.toplevels.every(t => !t.mapped)) ? 0.5 : 1
         width: root.iconSize
         height: root.iconSize
         // grows upward out of the pill as the pointer's bell passes over it
@@ -156,7 +173,7 @@ Item {
         SequentialAnimation on bounceY {
             running: root.launching
             loops: Animation.Infinite
-            NumberAnimation { to: -12; duration: 280; easing.type: Easing.OutQuad }
+            NumberAnimation { to: root.barMode ? -5 : -12; duration: 280; easing.type: Easing.OutQuad }
             NumberAnimation { to: 0; duration: 380; easing.type: Easing.InQuad }
         }
 
@@ -195,19 +212,41 @@ Item {
     // (the active app's on the accent)
     Row {
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 4
+        anchors.bottomMargin: root.barMode ? 3 : 4
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 3
-        visible: root.appIsRunning
+        visible: root.appIsRunning && !root.barMode
 
         Repeater {
             model: Math.min(root.toplevels.length, 3)
             delegate: Rectangle {
                 required property int index
-                width: 4
-                height: 4
-                radius: 2
+                width: root.barMode ? 3 : 4
+                height: root.barMode ? 3 : 4
+                radius: width / 2
                 color: root.appIsActive ? Tacit.accent : ColorUtils.applyAlpha(Tacit.inkMain, 0.4)
+            }
+        }
+    }
+
+    // Bar taskbar indicator (Windows 11's pill): a dot while the app runs,
+    // widening to an accent pill under the focused app; the width springs
+    // as focus moves between icons. The window list lives in the menu.
+    Rectangle {
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 3
+        anchors.horizontalCenter: parent.horizontalCenter
+        height: 3
+        radius: height / 2
+        width: root.appIsActive ? 14 : (root.appIsRunning ? 5 : 0)
+        visible: root.barMode && root.appIsRunning
+        color: root.appIsActive ? Tacit.accent : ColorUtils.applyAlpha(Tacit.inkMain, 0.45)
+
+        Behavior on width {
+            NumberAnimation {
+                duration: Appearance.animationCurves.expressiveFastSpatialDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
             }
         }
     }
@@ -215,7 +254,7 @@ Item {
     // the program's name above it while pointed at: the shared tooltip the
     // bar buttons use (PopupToolTip), not a dock-local pill
     PopupToolTip {
-        anchorEdges: Edges.Top
+        anchorEdges: (root.barMode && !Config.options.bar.bottom) ? Edges.Bottom : Edges.Top
         extraVisibleCondition: hover.hovered
         text: root.label
     }
@@ -232,7 +271,36 @@ Item {
             else if (click.button === Qt.MiddleButton)
                 root.launchNew();
             else if (click.button === Qt.RightButton)
-                TaskbarApps.togglePin(root.appToplevel?.appId ?? "");
+                menuLoader.active = true;
+        }
+    }
+
+    // the macOS Dock menu: windows, new window, pin state, close all.
+    // Loader-created on right click and destroyed on close, as the tray
+    // menu is; anchored here, where the icon's window and rect are known:
+    // above the icon, or below it for a taskbar in a top bar.
+    Loader {
+        id: menuLoader
+        active: false
+
+        sourceComponent: DockMenu {
+            appToplevel: root.appToplevel
+            toplevels: root.toplevels
+            label: root.label
+            pinned: root.appToplevel?.pinned ?? false
+
+            anchor {
+                window: root.QsWindow.window
+                item: root
+                gravity: (root.barMode && !Config.options.bar.bottom) ? Edges.Bottom : Edges.Top
+                edges: (root.barMode && !Config.options.bar.bottom) ? Edges.Bottom : Edges.Top
+            }
+
+            onLaunchNew: root.launchNew()
+            onTogglePin: TaskbarApps.togglePin(root.appToplevel?.appId ?? "")
+            onFocusWindow: id => WM.focusWindow(id)
+            onCloseWindow: id => WM.closeWindow(id)
+            onMenuClosed: menuLoader.active = false
         }
     }
 }

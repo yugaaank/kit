@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -48,10 +49,17 @@ Item {
     // icon + its button's padding (DockIconButton: iconSize + 16) with the
     // same 8px air above and below as the pill keeps at its ends
     readonly property int dockHeight: Config.options.dock.iconSize + 32
+    // unpinned apps whose windows are all minimized: shown after the
+    // separator at the dock's right end, clicking one restores it
+    readonly property var minimizedApps: (TaskbarApps.apps ?? []).filter(a => !a.pinned && a.toplevels.length > 0 && a.toplevels.every(t => !t.mapped))
     // one step under the drawers' verylarge: a squarer pill than a full capsule
     readonly property int pillRadius: Appearance.rounding.large
 
+    // above the bottom bar when the bar sits at the bottom and shows;
+    // the bar's own reserve keeps windows clear of both
     readonly property int bottomMargin: Tacit.space.m
+        + ((Config.options.bar.show && Config.options.bar.bottom && GlobalStates.barVisible)
+            ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0)
 
     implicitWidth: contentRow.implicitWidth + 32
     implicitHeight: dockHeight + bottomMargin + 4
@@ -169,9 +177,34 @@ Item {
                 anchors.centerIn: parent
                 spacing: Tacit.space.xs
 
+                // Pinned and running apps; an unpinned app whose windows are
+                // all minimized moves to the section after the separator
+                // (the macOS Dock's right end), so it never shows twice.
                 Repeater {
                     model: ScriptModel {
-                        values: TaskbarApps.apps
+                        values: (TaskbarApps.apps ?? []).filter(a => a.pinned || a.toplevels.length === 0 || a.toplevels.some(t => t.mapped))
+                        objectProp: "appId"
+                    }
+
+                    DockIconButton {
+                        required property var modelData
+                        appToplevel: modelData
+                        pointerX: root.pointerX
+                        Layout.alignment: Qt.AlignVCenter
+                    }
+                }
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitWidth: 1
+                    implicitHeight: 32
+                    visible: root.minimizedApps.length > 0
+                    color: ColorUtils.transparentize(Appearance.colors.colLayer0Border, 0.35)
+                }
+
+                Repeater {
+                    model: ScriptModel {
+                        values: root.minimizedApps
                         objectProp: "appId"
                     }
 

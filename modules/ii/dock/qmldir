@@ -2,3 +2,4 @@ module qs.modules.ii.dock
 Dock 1.0 Dock.qml
 DockContent 1.0 DockContent.qml
 DockIconButton 1.0 DockIconButton.qml
+DockMenu 1.0 DockMenu.qml
