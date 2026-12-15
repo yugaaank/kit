@@ -2,12 +2,13 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.modules.common
 
 /**
  * The eswm backend for WM: same property/function surface as HyprlandBackend,
  * fed by eswm's own control and event sockets instead of Hyprland IPC.
  * Events are used as a change bell only — any window/workspace/monitor
- * event re-fetches the three lists over the control socket (debounced),
+ * event re-fetches the lists over the control socket (debounced),
  * so payload shapes cannot drift against this file.
  */
 Scope {
@@ -21,6 +22,11 @@ Scope {
 
     property var rawWindows: []
     property var rawOutputs: []
+    // eswm's dock entries for the focused output (dock.entries): the
+    // per-window list the taskbar/dock build from on eswm. Null until the
+    // first reply lands (older eswm without dock.entries: stays null and
+    // consumers fall back to the window list).
+    property var dockEntries: null
 
     readonly property string sockName: Quickshell.env("WAYLAND_DISPLAY") || "eswm-test"
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
@@ -43,7 +49,25 @@ Scope {
         };
     }
 
+    function normalizeDockEntry(e) {
+        return {
+            id: e.id,
+            appId: e.app_id,
+            title: e.title,
+            minimized: e.minimized === true,
+            focused: e.focused === true,
+            output: e.output,
+            rect: e.rect
+        };
+    }
+
     function focusWindow(id) { root.ctl("window.focus", { "id": Number(id) }); }
+    // dock.activate: focus and un-minimize (window.focus alone leaves a
+    // minimized window invisible-but-focused on eswm)
+    function activateWindow(id) { root.ctl("dock.activate", { "id": Number(id) }); }
+    function setWindowMinimized(id, minimized) {
+        root.ctl("window.minimize", { "id": Number(id), "minimized": minimized === true });
+    }
     function closeWindow(id) { root.ctl("window.close", { "id": Number(id) }); }
     function switchWorkspace(id) { root.ctl("workspace.focus", { "id": Number(id) }); }
     function switchWorkspaceRelative(direction) {
@@ -56,7 +80,12 @@ Scope {
     function monitorFor(screen) {
         const name = typeof screen === "string" ? screen : screen?.name;
         const o = root.rawOutputs.find(o => o.name === name);
-        return o ? { "name": o.name, "x": o.geometry?.x ?? 0, "y": o.geometry?.y ?? 0, "scale": 1 } : null;
+        return o ? {
+            "name": o.name,
+            "x": o.geometry?.x ?? 0, "y": o.geometry?.y ?? 0,
+            "width": o.geometry?.width ?? 0, "height": o.geometry?.height ?? 0,
+            "scale": 1
+        } : null;
     }
 
     function activeWorkspaceForMonitor(monitorName) {
@@ -91,8 +120,7 @@ Scope {
     }
 
     function monitorGeometry(screen) {
-        const m = root.monitorFor(screen);
-        return m ? { "x": m.x, "y": m.y, "scale": m.scale } : { "x": 0, "y": 0, "scale": 1 };
+        return root.monitorFor(screen) ?? { "x": 0, "y": 0, "width": 0, "height": 0, "scale": 1 };
     }
 
     // --- control socket: persistent, requests queued until connected ---
@@ -179,6 +207,7 @@ Scope {
         root.ctl("window.list", {});
         root.ctl("workspace.list", {});
         root.ctl("output.list", {});
+        root.ctl("dock.entries", {});
         refreshDone.restart();
     }
 
@@ -199,16 +228,19 @@ Scope {
         const cmd = root.ctlCmdById(reply.id);
         delete root.ctlPending[reply.id];
         delete root.ctlCmds[reply.id];
-        if (cmd === "window.list" || cmd === "workspace.list" || cmd === "output.list") {
-            // Stage list replies and apply all three together: applying windows
+        if (cmd === "window.list" || cmd === "workspace.list" || cmd === "output.list" || cmd === "dock.entries") {
+            // Stage list replies and apply them together: applying windows
             // before outputs left reveal computing against the previous
             // workspace (activeWsId/fullscreen from the old batch) — the dock
             // flashed or stuck visible after a workspace switch.
             if (reply.ok !== undefined)
                 root.staged[cmd] = reply.ok;
+            else if (cmd === "dock.entries")
+                root.staged[cmd] = false; // older eswm: no dock.entries — apply the rest anyway
             if (root.staged["window.list"] !== undefined
                     && root.staged["workspace.list"] !== undefined
-                    && root.staged["output.list"] !== undefined)
+                    && root.staged["output.list"] !== undefined
+                    && root.staged["dock.entries"] !== undefined)
                 root.applyStaged();
             return;
         }
@@ -227,6 +259,8 @@ Scope {
             root.applyWorkspaces(staged["workspace.list"]);
         if (staged["output.list"] !== undefined)
             root.applyOutputs(staged["output.list"]);
+        if (Array.isArray(staged["dock.entries"]))
+            root.applyDockEntries(staged["dock.entries"]);
         root.ctlBusy = false;
         refreshDone.stop();
         if (root.ctlAgain) {
@@ -259,11 +293,87 @@ Scope {
         root.activeWorkspace = active;
     }
 
+    function applyDockEntries(list) {
+        root.dockEntries = list.map(root.normalizeDockEntry);
+    }
+
     function applyOutputs(list) {
         root.rawOutputs = Array.isArray(list) ? list : [];
         root.monitors = root.rawOutputs;
         const focused = root.rawOutputs.find(o => o.focused);
         root.focusedMonitor = focused ? { "name": focused.name } : null;
+    }
+
+    // --- dock frontend rects: where the shell's bar/dock draws each entry
+    // (global coordinates), reported so eswm's minimize/restore slides
+    // travel to the entry wherever the bar/dock sits. Debounced snapshot:
+    // layout changes (focus/order/bar position) re-send the whole map.
+    property var frontendDockRects: ({})
+
+    Timer {
+        id: frontendRectTimer
+        interval: 120
+        repeat: false
+        onTriggered: root.sendFrontendRects()
+    }
+
+    function setDockFrontendRect(id, rect) {
+        if (id === undefined || id === null || !rect)
+            return;
+        const key = String(id);
+        const rounded = {
+            "x": Math.round(rect.x), "y": Math.round(rect.y),
+            "width": Math.round(rect.width), "height": Math.round(rect.height)
+        };
+        const cur = root.frontendDockRects[key];
+        if (cur && cur.x === rounded.x && cur.y === rounded.y
+                && cur.width === rounded.width && cur.height === rounded.height)
+            return;
+        root.frontendDockRects[key] = rounded;
+        frontendRectTimer.restart();
+    }
+
+    function clearDockFrontendRect(id) {
+        const key = String(id);
+        if (key in root.frontendDockRects) {
+            delete root.frontendDockRects[key];
+            frontendRectTimer.restart();
+        }
+    }
+
+    function sendFrontendRects() {
+        const rects = [];
+        for (const key in root.frontendDockRects) {
+            const r = root.frontendDockRects[key];
+            rects.push({ "id": Number(key), "x": r.x, "y": r.y, "width": r.width, "height": r.height });
+        }
+        root.ctl("dock.set_frontend_rects", { "rects": rects });
+    }
+
+    // The shell's dock/bar is the frontend: take the built-in dock strip
+    // out of the way (height 0) so eswm does not draw its own dock over
+    // the same edge or reserve its strip from the work area.
+    property bool dockHeightTakenOver: false
+    function maybeTakeOverDock() {
+        if (root.dockHeightTakenOver || !Config.ready)
+            return;
+        if (Config.options.dock.enable || Config.options.bar.show) {
+            root.dockHeightTakenOver = true;
+            root.ctl("dock.set_height", { "height": 0 });
+        }
+    }
+
+    Connections {
+        target: Config
+        function onReadyChanged() { root.maybeTakeOverDock(); }
+    }
+    Connections {
+        target: Config.options.dock
+        function onEnableChanged() { root.maybeTakeOverDock(); }
+    }
+    Connections {
+        target: Config.options.bar
+        function onShowChanged() { root.maybeTakeOverDock(); }
     }
 
     // --- events socket: subscribe-on-connect, used as a change bell ---

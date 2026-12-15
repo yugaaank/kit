@@ -1,6 +1,7 @@
 pragma Singleton
 
 import qs.modules.common
+import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -31,6 +32,34 @@ Singleton {
     // second Thyris
     readonly property var aliases: ({ "browser-cef": root.isPinned("thyris") ? "thyris" : "browser" })
 
+    // On eswm the dock backend is the source: its per-window entries
+    // (active workspace, creation order, authoritative minimized/focused)
+    // grouped per app here. Null until the first dock.entries reply, and
+    // on Hyprland always — both keep the ToplevelManager path below.
+    // (via WM.backend: EsBackend is a plain type WM instantiates, not a singleton)
+    readonly property bool useDockBackend: WM.compositor === "eswm" && WM.backend?.dockEntries != null
+
+    // A dock entry as a toplevel for the dock/taskbar consumers: the real
+    // Quickshell toplevel when one matches by id, else a plain stand-in
+    // carrying the backend's fields and an activate() that goes through
+    // the backend's dock.activate (focus + un-minimize).
+    function backendWindow(entry) {
+        const top = ToplevelManager.toplevels.values.find(t => String(t.id) === String(entry.id));
+        if (top)
+            return top;
+        const id = entry.id;
+        return {
+            "id": id,
+            "appId": entry.appId,
+            "title": entry.title,
+            "minimized": entry.minimized,
+            "focused": entry.focused,
+            "activated": entry.focused,
+            "mapped": !entry.minimized,
+            "activate": () => WM.activateWindow(id)
+        };
+    }
+
     property list<var> apps: {
         var map = new Map();
 
@@ -53,15 +82,28 @@ Singleton {
                 return null;
             }
         }).filter(re => re !== null);
-        // Open windows
-        for (const toplevel of ToplevelManager.toplevels.values) {
-            if (ignoredRegexes.some(re => re.test(toplevel.appId))) continue;
-            const key = root.aliases[toplevel.appId.toLowerCase()] ?? toplevel.appId.toLowerCase();
-            if (!map.has(key)) map.set(key, ({
-                pinned: false,
-                toplevels: []
-            }));
-            map.get(key).toplevels.push(toplevel);
+        // Open windows: eswm's dock entries when the backend feeds them,
+        // else the toplevel manager's windows.
+        if (root.useDockBackend) {
+            for (const entry of WM.backend.dockEntries) {
+                if (ignoredRegexes.some(re => re.test(entry.appId))) continue;
+                const key = root.aliases[(entry.appId ?? "").toLowerCase()] ?? (entry.appId ?? "").toLowerCase();
+                if (!map.has(key)) map.set(key, ({
+                    pinned: false,
+                    toplevels: []
+                }));
+                map.get(key).toplevels.push(root.backendWindow(entry));
+            }
+        } else {
+            for (const toplevel of ToplevelManager.toplevels.values) {
+                if (ignoredRegexes.some(re => re.test(toplevel.appId))) continue;
+                const key = root.aliases[toplevel.appId.toLowerCase()] ?? toplevel.appId.toLowerCase();
+                if (!map.has(key)) map.set(key, ({
+                    pinned: false,
+                    toplevels: []
+                }));
+                map.get(key).toplevels.push(toplevel);
+            }
         }
 
         var values = [];
