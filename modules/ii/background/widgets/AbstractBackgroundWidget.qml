@@ -91,11 +91,12 @@ AbstractWidget {
         root.bumpConfig()
     }
 
-    // a size chosen from the edit menu's presets or by dragging the corner grip,
-    // macOS-style: Small is a square (its side is the larger of the content's
-    // shrunk width and its height, so the content still fits), Medium is the
-    // content's own two-squares-wide rectangle (0 = auto). The grip snaps its
-    // width to the nearest preset and is free between them.
+    // a size chosen from the edit menu's presets or by dragging the corner grip.
+    // Two sizes only: Single is the widget's designed square, Double is two
+    // of those squares side by side with the standard widget gap between
+    // them (the same gap widgets keep from each other), at the square's
+    // height. The grip lands on the nearer of the two; untouched widgets
+    // (no saved size) keep their content's own size until one is picked.
     resizable: true
     property real explicitWidth: {
         root.configRevision
@@ -107,21 +108,21 @@ AbstractWidget {
     }
     width: explicitWidth > 0 ? explicitWidth : implicitWidth
     height: explicitHeight > 0 ? explicitHeight : implicitHeight
-    property var sizePresetNames: [Translation.tr("Small"), Translation.tr("Medium")]
+    property var sizePresetNames: [Translation.tr("Single"), Translation.tr("Double")]
     property var sizePresetGlyphs: ["stop", "splitscreen_right"]
-    // each widget designs its small square (macOS sizes are per-widget); 0 falls back
-    // to the larger of the shrunk content width and the content height
-    property int smallSize: 0
-    readonly property int sizePresetSide: root.smallSize > 0 ? root.smallSize
-        : Math.max(Math.round(root.implicitWidth * 0.78), Math.round(root.implicitHeight))
+    // the one module every widget's Single is built from: all singles are
+    // the same square and all doubles the same height — only length changes
+    property int squareSize: 180
+    readonly property int sizePresetSide: root.squareSize
     function sizePresetWidth(index) {
-        return [root.sizePresetSide, 0][index] ?? 0
+        return [root.sizePresetSide, root.sizePresetSide * 2 + root.snapGap][index] ?? 0
     }
     function sizePresetHeight(index) {
-        return [root.sizePresetSide, 0][index] ?? 0
+        // both sizes share the square's height
+        return [root.sizePresetSide, root.sizePresetSide][index] ?? 0
     }
     readonly property int currentSizePreset: {
-        if (!root.explicitWidth) return 1
+        if (!root.explicitWidth) return -1
         let bestI = 1
         let bestD = Infinity
         for (let i = 0; i < root.sizePresetNames.length; i++) {
@@ -140,9 +141,11 @@ AbstractWidget {
     }
     function commitSize(w, h) {
         if (!configEntry) return
-        root.writeInstanceFields({ "width": w, "height": h })
+        // two sizes only: the grip's free drag (w, h) lands on the nearer preset
+        const idx = Math.abs(w - root.sizePresetWidth(0)) <= Math.abs(w - root.sizePresetWidth(1)) ? 0 : 1
+        root.writeInstanceFields({ "width": root.sizePresetWidth(idx), "height": root.sizePresetHeight(idx) })
         root.bumpConfig()
-        Config.writeNow()
+        Config.writeSoon()
     }
     function resetSize() {
         root.applySizePreset(1)
@@ -213,12 +216,15 @@ AbstractWidget {
         if (!configEntry) return;
         root.writeInstanceFields({ "x": root.x, "y": root.y });
         root.bumpConfig();
-        Config.writeNow()
+        // coalesced: a group drag's end commits every member in one tick,
+        // and a writeNow per member loses all but the first (see Config.writeSoon)
+        Config.writeSoon()
         root.bindTargetToConfig();
         root.restoreXYBinding();
     }
 
-    onReleased: root.commitPosition()
+    // release is handled in AbstractWidget: it cancels a press that never
+    // became a drag, then calls this commitPosition
 
     // Switched on while the desktop runs (Background.qml's switchedOn), a widget whose saved spot lies under one
     // already shown takes the next free spot: every widget's saved spot starts at 400,100, so a second one switched on

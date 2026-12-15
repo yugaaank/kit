@@ -12,7 +12,6 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "weather"
-    smallSize: 250
     hoverEnabled: true
 
     Component.onCompleted: Weather.viewers++

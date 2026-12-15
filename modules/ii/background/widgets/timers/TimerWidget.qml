@@ -12,7 +12,6 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "timers"
-    smallSize: 250
     hoverEnabled: true
 
     implicitWidth: card.implicitWidth

@@ -16,7 +16,6 @@ AbstractBackgroundWidget {
     id: root
 
     configEntryName: "images"
-    smallSize: 280
 
     property list<var> formatOptions: [
         { displayName: "PNG",  icon: "image",            value: "png"  },

@@ -20,7 +20,6 @@ AbstractBackgroundWidget {
     signal requestReset()
 
     configEntryName: "media"
-    smallSize: 320
     cornerRadiusDefault: 30
     hoverEnabled: true
 

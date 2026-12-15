@@ -12,7 +12,6 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "notes"
-    smallSize: 260
     cornerRadiusDefault: 30
     hoverEnabled: true
 

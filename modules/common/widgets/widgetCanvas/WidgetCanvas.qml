@@ -19,6 +19,13 @@ MouseArea {
     property var groupDragMemberStarts: []
     property real groupDragStartX: 0
     property real groupDragStartY: 0
+    // the dragged group's combined rect at drag start, for clamping the
+    // shared delta (see updateGroupDrag)
+    property rect groupDragStartRect: Qt.rect(0, 0, 0, 0)
+    // group starts were recorded (at press, see AbstractWidget.onPressed):
+    // drag activation must not record them again, by then the initiator
+    // may already have taken the drag's first jump past the members' spots
+    property bool groupDragPending: false
 
     // the one widget edit menu out at a time (WidgetEditMenu.qml), if any
     property var openWidgetMenu: null
@@ -77,20 +84,43 @@ MouseArea {
     function beginGroupDrag(initiator) {
         if (!initiator.selected) {
             root.groupDragMemberStarts = []
+            root.groupDragStartRect = Qt.rect(0, 0, 0, 0)
+            root.groupDragPending = false
             return
         }
+        root.groupDragPending = true
         root.groupDragStartX = initiator.x
         root.groupDragStartY = initiator.y
         root.groupDragMemberStarts = root.registeredWidgets
             .filter(w => w.selected && w !== initiator)
             .map(w => ({ widget: w, startX: w.x, startY: w.y }))
         for (const entry of root.groupDragMemberStarts) entry.widget.groupDragActive = true
+        let minX = root.groupDragStartX, minY = root.groupDragStartY
+        let maxX = minX + initiator.width, maxY = minY + initiator.height
+        for (const entry of root.groupDragMemberStarts) {
+            minX = Math.min(minX, entry.startX)
+            minY = Math.min(minY, entry.startY)
+            maxX = Math.max(maxX, entry.startX + entry.widget.width)
+            maxY = Math.max(maxY, entry.startY + entry.widget.height)
+        }
+        root.groupDragStartRect = Qt.rect(minX, minY, maxX - minX, maxY - minY)
     }
 
     function updateGroupDrag(initiator) {
         if (root.groupDragMemberStarts.length === 0) return
-        const dx = initiator.x - root.groupDragStartX
-        const dy = initiator.y - root.groupDragStartY
+        const r = root.groupDragStartRect
+        let dx = initiator.x - root.groupDragStartX
+        let dy = initiator.y - root.groupDragStartY
+        // keep the whole group on the canvas: clamp the shared delta to the
+        // group's start rect. Without this a member pushed off-screen is
+        // pulled back alone by its own commit clamp on release, landing it
+        // on top of its neighbour instead of beside it.
+        if (r.x + dx < 0) dx = -r.x
+        else if (r.x + r.width + dx > root.width) dx = root.width - r.x - r.width
+        if (r.y + dy < 0) dy = -r.y
+        else if (r.y + r.height + dy > root.height) dy = root.height - r.y - r.height
+        initiator.x = root.groupDragStartX + dx
+        initiator.y = root.groupDragStartY + dy
         for (const entry of root.groupDragMemberStarts) {
             entry.widget.x = entry.startX + dx
             entry.widget.y = entry.startY + dy
@@ -103,6 +133,18 @@ MouseArea {
             entry.widget.commitPosition()
         }
         root.groupDragMemberStarts = []
+        root.groupDragStartRect = Qt.rect(0, 0, 0, 0)
+        root.groupDragPending = false
+    }
+
+    // a press that began a group drag but never became one (a plain click
+    // on a selected widget): drop the recorded starts without committing
+    function cancelGroupDrag() {
+        if (!root.groupDragPending && root.groupDragMemberStarts.length === 0) return
+        for (const entry of root.groupDragMemberStarts) entry.widget.groupDragActive = false
+        root.groupDragMemberStarts = []
+        root.groupDragStartRect = Qt.rect(0, 0, 0, 0)
+        root.groupDragPending = false
     }
 
     function beginSelection(x, y, modifiers) {

@@ -13,8 +13,7 @@ import qs.modules.ii.background.widgets
 
 // A picture on the desktop: no ground of its own, the image cropped to fill the
 // widget's corners. Dropping pictures adds them (several at once welcome);
-// they then cycle with a fade, and the widget fits itself to a new picture's
-// proportions when one lands. Corner, size and removal live in the right-click menu.
+// they then cycle with a fade. Corner, size and removal live in the right-click menu.
 AbstractBackgroundWidget {
     id: root
 
@@ -22,20 +21,11 @@ AbstractBackgroundWidget {
     // each slot has its own config entry, pictures, place and size
     property string slotName: "customImage"
     configEntryName: slotName
-    smallSize: 160
     hoverEnabled: true
     hasRemovePicture: true
 
-    // picture presets: designed aspect boxes (the corner grip still drags free
-    // between them and snaps its width to the nearest)
-    sizePresetNames: [Translation.tr("Square"), Translation.tr("Landscape"), Translation.tr("Portrait"), Translation.tr("Wide")]
-    sizePresetGlyphs: ["stop", "aspect_ratio", "smartphone", "monitor"]
-    function sizePresetWidth(index) {
-        return [160, 320, 240, 384][index] ?? 0
-    }
-    function sizePresetHeight(index) {
-        return [160, 240, 320, 216][index] ?? 0
-    }
+    // sizes are the shared Single/Double (one square module for every
+    // widget); the picture crops to fill either box
 
     readonly property var imageList: {
         root.configRevision
@@ -51,7 +41,6 @@ AbstractBackgroundWidget {
         return root.configEntry?.size ?? 200
     }
     property real imageAspect: 0
-    property bool fitOnReady: false
     property bool dropHover: false
     property bool useA: true
 
@@ -68,9 +57,6 @@ AbstractBackgroundWidget {
             if (accepted.indexOf(ext) !== -1) fresh.push(cleanPath)
         }
         if (fresh.length === 0 || !root.configEntry) return
-        // before the write: a cached picture can become Ready synchronously
-        // during it, and the probe must already know to fit itself
-        root.fitOnReady = true
         root.currentIndex = root.imageList.length
         root.writeInstanceField("paths", root.imageList.concat(fresh))
         root.bumpConfig()
@@ -92,19 +78,8 @@ AbstractBackgroundWidget {
         Config.writeNow()
     }
 
-    // size the widget to the shown picture's proportions at its current width;
-    // a size the user picked (preset or grip) wins over a drop's fit
-    function fitImage(force) {
-        if (root.imageAspect <= 0) return
-        if (!force && root.explicitWidth > 0) return
-        const w = Math.max(root.widgetSize, Math.round(root.width))
-        root.commitSize(w, Math.max(80, Math.round(w / root.imageAspect)))
-    }
-    function resetSize() {
-        root.fitImage(true)
-    }
-
-    // the shown picture's shape, read small first (as the wallpaper preview does)
+    // the shown picture's shape, read small first (as the wallpaper preview does);
+    // it sizes an untouched widget (no saved size) only — a picked size stands
     Image {
         id: probe
         visible: false
@@ -114,10 +89,6 @@ AbstractBackgroundWidget {
         onStatusChanged: {
             if (status !== Image.Ready || implicitHeight <= 0) return
             root.imageAspect = implicitWidth / implicitHeight
-            if (root.fitOnReady) {
-                root.fitOnReady = false
-                Qt.callLater(() => root.fitImage(false))
-            }
         }
     }
 

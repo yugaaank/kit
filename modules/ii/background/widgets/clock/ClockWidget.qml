@@ -12,7 +12,6 @@ AbstractBackgroundWidget {
     id: root
 
     configEntryName: "clock"
-    smallSize: 210
 
     implicitHeight: card.implicitHeight
     implicitWidth: card.implicitWidth

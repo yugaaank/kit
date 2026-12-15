@@ -11,7 +11,6 @@ import qs.modules.ii.background.widgets
 AbstractBackgroundWidget {
     id: root
     configEntryName: "resources"
-    smallSize: 240
     hoverEnabled: true
 
     implicitWidth: card.implicitWidth

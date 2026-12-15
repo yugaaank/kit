@@ -13,11 +13,16 @@ MouseArea {
     // the uniform space between widgets; snapping is to other widgets' edges
     // (flush, centred, or exactly this gap away), never to a fixed grid
     property int snapGap: 24
-    // how close the pointer must be before a neighbour takes over, in px: tight
-    // enough that landing near a spot stays put instead of jumping to it
-    property int snapThreshold: 8
+    // how close the pointer must be before a neighbour takes over, in px: a
+    // full widget gap, so alignment grabs while aiming past a neighbour
+    // (flush, centred, or a standard gap away) instead of only when the
+    // drop lands almost exactly on the spot
+    property int snapThreshold: 24
     property bool snapEnabled: true
     readonly property bool dragging: drag.active
+    // the current press became a drag: distinguishes a plain click (which
+    // must cancel the group starts recorded at press) from a drag's release
+    property bool activatedThisPress: false
 
     property bool selected: false
     property bool groupDragActive: false
@@ -65,6 +70,40 @@ MouseArea {
     drag.target: draggable ? dragProxy : undefined
     cursorShape: (draggable && containsPress) ? Qt.ClosedHandCursor : draggable ? Qt.OpenHandCursor : Qt.ArrowCursor
 
+    // record the group's start spots at press, before the drag moves
+    // anything: at activation the initiator may already have taken the
+    // proxy's first jump, and starts recorded then leave the members that
+    // jump behind for the whole drag
+    onPressed: {
+        root.activatedThisPress = false
+        const canvas = findCanvas(root.parent)
+        if (canvas && root.draggable && root.selected)
+            canvas.beginGroupDrag(root)
+    }
+
+    // release: a press that never became a drag cancels the group starts
+    // recorded at press; either way the subclass's commitPosition saves
+    // this widget (the desktop widgets' override writes their place)
+    onReleased: {
+        if (!root.activatedThisPress) {
+            const canvas = findCanvas(root.parent)
+            if (canvas) canvas.cancelGroupDrag()
+        } else if (root.snapEnabled) {
+            // final snap at the drop point, before the commit below writes
+            // it: a release can carry the pointer past the last move event,
+            // and without this the widget keeps that event's position a
+            // few pixels short of the candidate it was aimed at
+            const canvas = findCanvas(root.parent)
+            if (canvas) {
+                root.x = root.snapAxis(dragProxy.x, true, root.proxyY)
+                root.y = root.snapAxis(dragProxy.y, false, root.proxyX)
+                canvas.updateGroupDrag(root)
+            }
+        }
+        root.activatedThisPress = false
+        root.commitPosition()
+    }
+
     onClicked: (mouse) => {
         if (mouse.button === Qt.RightButton) {
             if (root.hasWidgetMenu) root.openWidgetMenu()
@@ -110,16 +149,22 @@ MouseArea {
                 bestGuides = guides ?? []
             }
         }
-        // neighbours count only when mostly in the same row/column: a grazing
-        // 1px cross-overlap must not engage their snaps
+        // neighbours count when in the same row/column or one widget gap
+        // from it: a stacked neighbour (touching ranges, no overlap) must
+        // still engage column alignment, or a double under a single could
+        // never line its edges up with the single's; a widget in a farther
+        // column stays out, so it never pulls this one
         const overlaps = (aAt, aSpan, bAt, bSpan) => {
-            const len = Math.min(aAt + aSpan, bAt + bSpan) - Math.max(aAt, bAt)
-            return len >= Math.min(aSpan, bSpan) / 2
+            const gap = Math.max(aAt, bAt) - Math.min(aAt + aSpan, bAt + bSpan)
+            return gap <= root.snapGap
         }
 
         // the canvas edges, at the same 16px inset a dragged widget rests against
         consider(16, [16], 2)
         consider((horizontal ? canvas.width : canvas.height) - 16 - size, [(horizontal ? canvas.width : canvas.height) - 16], 2)
+        // the canvas centre (its guides already highlight as it nears)
+        consider((horizontal ? canvas.width : canvas.height) / 2 - size / 2,
+            [(horizontal ? canvas.width : canvas.height) / 2], 2)
 
         const neighbours = []
         for (const w of root.snapRects) {
@@ -130,6 +175,8 @@ MouseArea {
             consider(at, [at], 3)
             consider(at + span - size, [at + span], 3)
             consider(at + (span - size) / 2, [at + span / 2], 3)
+            consider(at + span, [at + span], 3)
+            consider(at - size, [at], 3)
             consider(at + span + root.snapGap, [at + span], 1)
             consider(at - size - root.snapGap, [at], 1)
         }
@@ -155,6 +202,10 @@ MouseArea {
     function snapSizeAxis(rawSize, horizontal) {
         const canvas = findCanvas(root.parent)
         if (!canvas) return Math.round(rawSize)
+        // preset widgets have two sizes only, both at the square's height:
+        // the height grip is fixed, the width grip lands on a preset below
+        if (!horizontal && typeof root.sizePresetHeight === "function")
+            return root.sizePresetHeight(0)
         const pos = horizontal ? root.x : root.y
         const crossPos = horizontal ? root.y : root.x
         const crossSize = horizontal ? root.snapH : root.snapW
@@ -170,6 +221,7 @@ MouseArea {
             }
         }
         if (horizontal && typeof root.sizePresetWidth === "function") {
+            bestDist = Infinity
             for (let i = 0; i < root.sizePresetNames.length; i++) {
                 const pw = root.sizePresetWidth(i) || root.implicitWidth
                 consider(pw, [pos + pw])
@@ -294,8 +346,10 @@ MouseArea {
         if (canvas) canvas.setDragging(dragging)
 
         if (dragging) {
+            root.activatedThisPress = true
             root.refreshSnapRects()
-            if (canvas) canvas.beginGroupDrag(root)
+            // starts were recorded at press; record here only if they were not
+            if (canvas && !canvas.groupDragPending) canvas.beginGroupDrag(root)
         } else {
             if (canvas) canvas.endGroupDrag()
             if (canvas) canvas.clearSnapGuides()
