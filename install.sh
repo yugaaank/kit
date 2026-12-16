@@ -306,7 +306,7 @@ local kit_shell = kit_dir .. "/shell.qml"
 -- Autostart
 es.dsp.exec_cmd(kit_dir .. "/run.sh")
 es.dsp.exec_cmd("systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service 2>/dev/null || true")
-es.dsp.exec_cmd("command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")
+es.dsp.exec_cmd("export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}; command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")
 
 -- Terminal: Super+Return spawns kitty, falling back to foot when absent
 es.dsp.set_terminal("kitty")
@@ -428,9 +428,18 @@ eswm() {
     else
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
     fi
-    # Vicinae server autostart (guarded). --replace: the server binds the
-    # display it starts on, so a session switch must rebind it.
-    ensure_line "$conf" 'es.dsp.exec_cmd("command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")'
+    # Vicinae server autostart (guarded, with session-bus fallback for
+    # TTY-launched eswm where DBUS_SESSION_BUS_ADDRESS is unset).
+    # --replace: the server binds the display it starts on, so a session
+    # switch must rebind it. Drop any older tagged autostart line first
+    # so the hardened one replaces it instead of duplicating it (an
+    # untagged line of the person's own is theirs to move).
+    if [[ $DRY_RUN -eq 0 ]] && grep -Fq 'vicinae server --replace' "$conf"; then
+        awk -v tag="$TAG" \
+            'index($0, "vicinae server --replace") && index($0, tag) { next } { print }' \
+            "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+    fi
+    ensure_line "$conf" 'es.dsp.exec_cmd("export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}; command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")'
     # An older kit install bound Super+Space to the shell's own palette over IPC;
     # drop that tagged line rather than bind the key twice (an untagged line of
     # the person's own is theirs to move).
@@ -473,20 +482,45 @@ uninstall_compositors() {
 }
 
 # ---------------------------------------------------------------- start
+# Vicinae's server is normally started by the eswm config autostart at
+# login. When the installer runs inside an already-started session
+# (config not re-read), start it here so the launcher keys work now.
+start_vicinae() {
+    command -v vicinae >/dev/null 2>&1 || return 0
+    if pgrep -x vicinae-server >/dev/null 2>&1; then
+        log "vicinae server already running"
+        return 0
+    fi
+    log "starting vicinae server"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        printf 'install: [dry-run] %s\n' "DBUS_SESSION_BUS_ADDRESS=unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus setsid vicinae server --replace"
+        return 0
+    fi
+    DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}" \
+        setsid vicinae server --replace >/dev/null 2>&1 &
+}
+
 maybe_start() {
     if pgrep -f "qs -p $PREFIX/shell.qml" >/dev/null 2>&1; then
         log "kit is already running from $PREFIX"
+        start_vicinae
         return 0
     fi
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
         log "starting kit from $PREFIX"
         run "$PREFIX/run.sh" -d
+        start_vicinae
         return 0
     fi
     if [[ $START -eq 1 ]] && command -v eswm >/dev/null 2>&1; then
         case "$(tty 2>/dev/null || true)" in
             /dev/tty[0-9]*)
                 log "starting eswm (kit autostarts from its config)"
+                # A bare TTY login has no session-bus address; export the
+                # standard path so eswm's children (vicinae) can reach it.
+                if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
+                    export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus"
+                fi
                 if [[ $DRY_RUN -eq 1 ]]; then
                     log "[dry-run] would exec eswm"
                 else
