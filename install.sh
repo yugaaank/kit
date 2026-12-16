@@ -1,31 +1,43 @@
 #!/usr/bin/env bash
-# Kit installer: copies (or links) this repo to its install prefix and wires
-# the shell into Hyprland and/or eswm — autostart, the essential binds, and
-# (Hyprland lua configs) the KIT_SHELL environment. Idempotent: re-running
-# only adds what is missing. Your config (~/.config/kit) and shell state
+# Kit installer: installs every dependency, copies (or links) this repo to
+# its install prefix, and wires the shell into eswm — a complete eswm
+# config on a new system, or just the missing kit lines on an existing
+# one. Hyprland config is never touched. Idempotent: re-running only adds
+# what is missing. Your kit config (~/.config/kit) and shell state
 # (~/.local/state/quickshell/kit) are never touched.
 #
-#   ./install.sh [--compositor=auto|hyprland|eswm|both|none] [--prefix DIR]
-#                [--link] [--start] [--dry-run]
+#   ./install.sh [--compositor=eswm|none] [--prefix DIR] [--link]
+#                [--no-deps] [--start] [--dry-run]
 #   ./install.sh --uninstall
 #
 # Default prefix: ${XDG_DATA_HOME:-~/.local/share}/kit
-# Compositor auto-detection looks at the config dirs and running processes;
-# the lua integrations target the dots-hyprland custom/ layout and the eswm
-# Lua config. A classic hyprland.conf gets exec-once + binds appended.
+# --start also execs eswm itself when run from a local TTY with no session
+# running (kit then autostarts from the eswm config). Inside a graphical
+# session the shell is started detached instead.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX="${XDG_DATA_HOME:-$HOME/.local/share}/kit"
-COMPOSITOR="auto"
+COMPOSITOR="eswm"
 MODE="copy"
 DRY_RUN=0
 START=0
 UNINSTALL=0
 FORCE=0
+NO_DEPS=0
 
 usage() {
-    sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+Kit installer: installs dependencies, installs this repo to its prefix,
+and wires the shell into eswm (complete config if none exists, missing
+kit lines otherwise). Hyprland config is never touched.
+
+  ./install.sh [--compositor=eswm|none] [--prefix DIR] [--link]
+               [--no-deps] [--start] [--dry-run]
+  ./install.sh --uninstall
+
+Default prefix: ${XDG_DATA_HOME:-~/.local/share}/kit
+EOF
 }
 
 while [[ $# -gt 0 ]]; do
@@ -35,6 +47,7 @@ while [[ $# -gt 0 ]]; do
         --compositor) COMPOSITOR="${2:?--compositor needs a value}"; shift 2 ;;
         --compositor=*) COMPOSITOR="${1#--compositor=}"; shift ;;
         --link) MODE="link"; shift ;;
+        --no-deps) NO_DEPS=1; shift ;;
         --start) START=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         --uninstall) UNINSTALL=1; shift ;;
@@ -43,10 +56,17 @@ while [[ $# -gt 0 ]]; do
         *) echo "install.sh: unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
 done
+case "$COMPOSITOR" in
+    auto) COMPOSITOR="eswm" ;;
+    eswm|none) ;;
+    hyprland|both)
+        echo "install.sh: --compositor=$COMPOSITOR is not supported: this installer only writes eswm config and never touches Hyprland config" >&2
+        exit 2 ;;
+    *) echo "install.sh: unknown --compositor value: $COMPOSITOR (want eswm|none)" >&2; exit 2 ;;
+esac
 
 CFGHOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 TAG="-- kit-install"          # trailing marker on lines this script adds (lua)
-CTAG="# kit-install"          # block marker for hyprland.conf
 
 log()  { printf 'install: %s\n' "$*"; }
 warn() { printf 'install: WARNING: %s\n' "$*" >&2; }
@@ -84,6 +104,17 @@ ensure_line() {
     fi
 }
 
+# add a bind line unless the key is already bound in the file (the person's
+# own bind wins, whatever its action)
+ensure_bind() {
+    local file="$1" key="$2" line="$3"
+    if [[ -f "$file" ]] && grep -qF "\"$key\"" "$file"; then
+        log "bind $key already present in $file — left alone"
+        return 0
+    fi
+    ensure_line "$file" "$line"
+}
+
 # remove every line carrying the kit-install tag (lua files)
 strip_tagged() {
     local file="$1"
@@ -107,39 +138,106 @@ strip_tagged() {
 }
 
 # ---------------------------------------------------------------- dependencies
-check_deps() {
-    command -v qs >/dev/null 2>&1 \
-        || die "quickshell (qs) not found — install it first: sudo pacman -S quickshell"
-    local missing=()
-    local pair name pkg
-    while IFS=: read -r name pkg; do
+# Every binary the shell execs (DEVELOPING.md "Binaries"), as Arch packages.
+# kit draws its own wallpaper, so no wallpaper daemon (awww/swww) is needed;
+# the wallpaper-related tools here are the palette ones (magick, matugen).
+DEP_PKGS=(
+    quickshell grim slurp wl-clipboard cliphist imagemagick wtype
+    xdg-user-dirs python jq fd ripgrep playerctl cava ffmpeg
+    brightnessctl matugen libqalculate tesseract wf-recorder hyprpicker
+    upower networkmanager libsecret gnome-keyring glib2 udisks libnotify
+    xdg-utils gtk3 hyprsunset pacman-contrib ydotool fprintd ddcutil
+    ttf-jetbrains-mono-nerd
+)
+# command:package pairs for the still-missing report after an install attempt
+DEP_CMDS=(
+    "qs:quickshell" "grim:grim" "slurp:slurp" "wl-copy:wl-clipboard"
+    "cliphist:cliphist" "magick:imagemagick" "wtype:wtype"
+    "xdg-user-dir:xdg-user-dirs" "python3:python" "jq:jq" "fd:fd" "rg:ripgrep"
+    "playerctl:playerctl" "cava:cava" "ffmpeg:ffmpeg"
+    "brightnessctl:brightnessctl" "matugen:matugen" "qalc:libqalculate"
+    "tesseract:tesseract" "wf-recorder:wf-recorder" "hyprpicker:hyprpicker"
+    "wpctl:wireplumber" "nmcli:networkmanager" "secret-tool:libsecret"
+    "gio:glib2" "udisksctl:udisks" "notify-send:libnotify"
+    "xdg-open:xdg-utils" "gtk-launch:gtk3" "hyprsunset:hyprsunset"
+    "checkupdates:pacman-contrib" "ydotool:ydotool" "ddcutil:ddcutil"
+)
+
+report_missing() {
+    local missing=() pair name pkg
+    for pair in "${DEP_CMDS[@]}"; do
+        name="${pair%%:*}"; pkg="${pair##*:}"
         command -v "$name" >/dev/null 2>&1 || missing+=("$name ($pkg)")
-    done <<'EOF'
-grim:grim
-slurp:slurp
-wl-copy:wl-clipboard
-cliphist:cliphist
-magick:imagemagick
-wtype:wtype
-xdg-user-dir:xdg-user-dirs
-python3:python
-EOF
+    done
     if [[ ${#missing[@]} -gt 0 ]]; then
-        warn "optional runtime tools missing (shell still installs): ${missing[*]}"
-        warn "on Arch: sudo pacman -S grim slurp wl-clipboard cliphist imagemagick wtype xdg-user-dirs python"
+        warn "still missing (affected features degrade on their own): ${missing[*]}"
     fi
-    command -v hyprpicker >/dev/null 2>&1 \
-        || warn "hyprpicker missing (only the Settings eyedropper needs it): sudo pacman -S hyprpicker"
-    command -v vicinae >/dev/null 2>&1 \
-        || warn "vicinae missing (it is the app launcher; the keys will have nothing to open): sudo pacman -S vicinae"
 }
 
-# ---------------------------------------------------------------- detection
-have_hyprland() {
-    [[ -d "$CFGHOME/hypr" ]] || pgrep -x Hyprland >/dev/null 2>&1
+install_deps() {
+    if [[ $NO_DEPS -eq 1 ]]; then
+        log "--no-deps: skipping dependency installation"
+        report_missing
+        return 0
+    fi
+    log "installing dependencies (${DEP_PKGS[*]})"
+    if command -v pacman >/dev/null 2>&1; then
+        local sudo_cmd=()
+        [[ $(id -u) -ne 0 ]] && sudo_cmd=(sudo)
+        if ! run "${sudo_cmd[@]}" pacman -S --needed --noconfirm "${DEP_PKGS[@]}"; then
+            warn "pacman install failed — continuing; affected features degrade on their own"
+        fi
+    else
+        warn "pacman not found (non-Arch?): install these packages with your distro's tool: ${DEP_PKGS[*]}"
+    fi
+    # Vicinae is the app launcher (Super+Space et al.) and is AUR-only.
+    if ! command -v vicinae >/dev/null 2>&1; then
+        local helper=""
+        for h in paru yay; do
+            command -v "$h" >/dev/null 2>&1 && { helper="$h"; break; }
+        done
+        if [[ -n "$helper" ]]; then
+            log "installing vicinae-bin (AUR, via $helper)"
+            run "$helper" -S --needed --noconfirm vicinae-bin \
+                || warn "vicinae-bin install failed — the app-launcher keys will have nothing to open"
+        else
+            warn "vicinae missing and no AUR helper (paru/yay) found — launcher keys inert until you install vicinae-bin"
+        fi
+    fi
+    report_missing
 }
-have_eswm() {
-    [[ -f "$CFGHOME/eswm/config.lua" ]] || pgrep -x eswm >/dev/null 2>&1
+
+# kit's bundled fonts (Tacit Sans family + Material Symbols). The Nerd Font
+# package above covers the mono glyphs. A missing font is silent (Qt
+# substitutes), so install them rather than warn about them.
+install_fonts() {
+    local dest="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/tacit-kit"
+    local font
+    for font in "$SRC"/assets/fonts/*.ttf; do
+        [[ -e "$font" ]] || continue
+        run install -Dm644 "$font" "$dest/$(basename "$font")"
+    done
+    if [[ -d "$dest" ]]; then
+        run fc-cache -f >/dev/null 2>&1 || warn "fc-cache failed (fonts appear after the next fc-cache)"
+        log "kit fonts installed to $dest"
+    fi
+}
+
+# Python venv for the palette-from-wallpaper helpers. The scripts import
+# materialyoucolor + pillow only; without the venv the palette falls back
+# to literals. PATH in the session must reach it as kit expects:
+# ${XDG_STATE_HOME:-~/.local/state}/quickshell/.venv
+install_venv() {
+    local venv="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/.venv"
+    if [[ ! -x "$venv/bin/python3" ]]; then
+        log "creating kit Python venv at $venv"
+        run python3 -m venv "$venv" \
+            || warn "venv creation failed — palette generation will fall back to plain colours"
+    fi
+    if [[ -x "$venv/bin/pip" ]]; then
+        run "$venv/bin/pip" install --quiet materialyoucolor pillow \
+            || warn "pip install failed — palette generation will fall back to plain colours"
+    fi
 }
 
 # ---------------------------------------------------------------- install/copy
@@ -183,101 +281,146 @@ uninstall_files() {
     fi
 }
 
-# ---------------------------------------------------------------- hyprland (lua layout)
-hypr_lua() {
-    local custom="$CFGHOME/hypr/custom"
-    if [[ $DRY_RUN -eq 0 ]]; then
-        mkdir -p "$custom"
-        touch "$custom/env.lua" "$custom/execs.lua" "$custom/keybinds.lua"
-    fi
-
-    # KIT_SHELL for the session env (port binds expand $KIT_SHELL at dispatch):
-    # replace any existing value so a moved install cannot keep the old path.
-    local envfile="$custom/env.lua"
-    if grep -q 'hl.env("KIT_SHELL"' "$envfile"; then
-        if grep -Fqx "hl.env(\"KIT_SHELL\", \"$PREFIX\") $TAG" "$envfile"; then
-            log "KIT_SHELL already points at $PREFIX"
-        elif [[ $DRY_RUN -eq 1 ]]; then
-            log "[dry-run] would set KIT_SHELL=$PREFIX in $envfile"
-        else
-            grep -v 'hl.env("KIT_SHELL"' "$envfile" > "$envfile.kit-tmp" || true
-            printf 'hl.env("KIT_SHELL", "%s") %s\n' "$PREFIX" "$TAG" >> "$envfile.kit-tmp"
-            mv "$envfile.kit-tmp" "$envfile"
-            log "KIT_SHELL -> $PREFIX in $envfile"
-        fi
-    else
-        ensure_line "$envfile" "hl.env(\"KIT_SHELL\", \"$PREFIX\")"
-    fi
-
-    # autostart, unless a run.sh exec already lives in the execs files
-    if grep -qs 'run\.sh' "$custom/execs.lua" "$CFGHOME/hypr/port/hyprland/execs.lua" 2>/dev/null; then
-        log "a kit autostart exec already exists — not adding another"
-    else
-        ensure_line "$custom/execs.lua" "hl.exec_cmd(\"$PREFIX/run.sh -d\")"
-    fi
-
-    # Vicinae is the launcher: the shell's palette shortcuts (Super tap, Super+V,
-    # Super+Period) all go to it now, so its server has to be up at login. No new
-    # binds are added for it here - Hyprland appends binds, and the existing ones
-    # dispatch the same shortcut names the shell now answers with Vicinae.
-    # --replace: the server binds the display it starts on and stays bound, so a
-    # session switch (another compositor on another TTY) must rebind it.
-    if grep -qs 'vicinae server' "$custom/execs.lua" "$CFGHOME/hypr/port/hyprland/execs.lua" 2>/dev/null; then
-        log "a vicinae autostart exec already exists — not adding another"
-    else
-        ensure_line "$custom/execs.lua" 'hl.exec_cmd("vicinae server --replace")'
-    fi
-
-    ensure_line "$custom/keybinds.lua" \
-        "hl.bind(\"SUPER + SHIFT + S\", hl.dsp.exec_cmd(\"$PREFIX/scripts/screenshot-frozen.sh\"), { description = \"Utilities: Screen snip\" })"
-    ensure_line "$custom/keybinds.lua" \
-        "hl.bind(\"SUPER + I\", hl.dsp.exec_cmd(\"$PREFIX/scripts/settings/open.sh\"), { description = \"Shell: Settings\" })"
-    ensure_line "$custom/keybinds.lua" \
-        "hl.bind(\"SUPER + comma\", hl.dsp.global(\"quickshell:wallpaperSelectorToggle\"), { description = \"Shell: Wallpaper picker\" })"
-}
-
-# ---------------------------------------------------------------- hyprland (classic conf)
-hypr_conf() {
-    local conf="$CFGHOME/hypr/hyprland.conf"
-    [[ -f "$conf" ]] || return 0
-    if grep -qF "$CTAG begin" "$conf"; then
-        log "hyprland.conf already has a kit block"
-        return 0
-    fi
-    if [[ $DRY_RUN -eq 1 ]]; then
-        log "[dry-run] would append a kit block to $conf"
-        return 0
-    fi
-    {
-        printf '%s begin (managed by install.sh)\n' "$CTAG"
-        printf 'exec-once = %s/run.sh -d\n' "$PREFIX"
-        printf 'exec-once = vicinae server --replace\n'
-        printf 'bind = SUPER, Space, exec, bash %s/scripts/vicinae-launch.sh toggle\n' "$PREFIX"
-        printf 'bind = SUPER, V, exec, bash %s/scripts/vicinae-launch.sh cmd launch clipboard:history\n' "$PREFIX"
-        printf 'bind = SUPER, period, exec, bash %s/scripts/vicinae-launch.sh cmd launch core:search-emojis\n' "$PREFIX"
-        printf 'bind = SUPER SHIFT, S, exec, %s/scripts/screenshot-frozen.sh\n' "$PREFIX"
-        printf 'bind = SUPER, I, exec, %s/scripts/settings/open.sh\n' "$PREFIX"
-        printf 'bind = SUPER, comma, global, quickshell:wallpaperSelectorToggle\n'
-        printf '%s end\n' "$CTAG"
-    } >> "$conf"
-    log "appended kit block to $conf"
-}
-
-hyprland() {
-    if [[ -d "$CFGHOME/hypr/custom" || -f "$CFGHOME/hypr/hyprland.lua" ]]; then
-        hypr_lua
-    fi
-    hypr_conf
-}
-
 # ---------------------------------------------------------------- eswm
+# A new system gets the complete config (every bind kit needs, kit
+# autostart, decorations with eswm's own dock off). An existing config
+# keeps the person's binds and only gains the missing kit lines.
+write_fresh_eswm_config() {
+    local conf="$1"
+    run mkdir -p "$(dirname "$conf")"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would write a complete eswm config to $conf"
+        return 0
+    fi
+    local prefix_esc
+    prefix_esc="$(printf '%s' "$PREFIX" | sed 's/[#&]/\\&/g')"
+    sed "s#__PREFIX__#$prefix_esc#g" > "$conf" <<'EOF'
+-- eswm config (created by kit install.sh — edit freely; re-running
+-- install.sh keeps this file). Loaded on startup; defines keybinds and
+-- autostart via the `es` Lua API. kit detects eswm itself and draws the
+-- bar/notch/panels; eswm owns windows, workspaces and keybinds.
+
+local kit_dir = "__PREFIX__"
+local kit_shell = kit_dir .. "/shell.qml"
+
+-- Autostart
+es.dsp.exec_cmd(kit_dir .. "/run.sh")
+es.dsp.exec_cmd("systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service 2>/dev/null || true")
+es.dsp.exec_cmd("command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")
+
+-- Terminal: Super+Return spawns kitty, falling back to foot when absent
+es.dsp.set_terminal("kitty")
+es.bind("Super+Return", "spawn_terminal")
+es.bind("Super+t", "spawn_terminal")
+
+-- Workspaces
+for i = 1, 9 do
+	es.bind("Super+" .. i, "switch_workspace", i)
+	es.bind("Super+Shift+" .. i, "move_window_to_workspace", i)
+end
+es.bind("Super+Alt+Left", "focus_workspace_prev")
+es.bind("Super+Alt+Right", "focus_workspace_next")
+
+-- Focus / window switching
+es.bind("Super+Left", "cycle_focus_prev")
+es.bind("Super+Right", "cycle_focus_next")
+es.bind("Super+Tab", "cycle_focus_next")
+es.bind("Super+Shift+Tab", "cycle_focus_prev")
+es.config({ alt_tab_scope = "workspace" })
+es.bind("Alt+Tab", "alt_tab_next")
+es.bind("Alt+Shift+Tab", "alt_tab_prev")
+es.bind("Super+Ctrl+Left", "swap_focused_prev")
+es.bind("Super+Ctrl+Right", "swap_focused_next")
+
+-- Window toggles
+es.bind("Super+q", "close_window")
+es.bind("Super+f", "toggle_fullscreen")
+es.bind("Super+d", "toggle_maximized")
+es.bind("Super+M", "toggle_minimize")
+
+-- Touchpad gestures: 4-finger swipe switches workspace
+es.gesture("4-finger swipe-left", "focus_workspace_next")
+es.gesture("4-finger swipe-right", "focus_workspace_prev")
+
+-- kit entry points (qs IPC against its shell.qml)
+local function ipc(target, fn)
+	return "qs -p " .. kit_shell .. " ipc call " .. target .. " " .. fn
+end
+es.bind_cmd("Super+Space", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh toggle")
+es.bind_cmd("Super+v", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch clipboard:history")
+es.bind_cmd("Super+Alt+Return", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch clipboard:history")
+es.bind_cmd("Super+Period", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch core:search-emojis")
+es.bind_cmd("Super+n", ipc("sidebarRight", "toggle"))
+es.bind_cmd("Super+comma", ipc("wallpaperSelector", "toggle"))
+es.bind_cmd("Ctrl+Alt+w", ipc("wallpaperSelector", "toggle"))
+es.bind_cmd("Super+r", "qs -p " .. kit_shell .. " reload")
+es.bind_cmd("Super+i", kit_dir .. "/scripts/settings/open.sh")
+es.bind_cmd("Super+Escape", ipc("session", "toggle"))
+es.bind_cmd("Super+l", ipc("lock", "activate"))
+
+-- Audio and brightness keys
+es.bind_cmd("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
+es.bind_cmd("XF86AudioLowerVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+es.bind_cmd("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+es.bind_cmd("XF86MonBrightnessUp", "brightnessctl set +5%")
+es.bind_cmd("XF86MonBrightnessDown", "brightnessctl set 5%-")
+
+-- Frozen-frame region screenshot
+es.bind_cmd("Super+Shift+s", kit_dir .. "/scripts/screenshot-frozen.sh")
+
+-- Quit eswm
+es.bind("Super+Shift+Q", "quit")
+es.bind("Super+Alt+Backspace", "quit")
+
+-- Decorations: kit draws its own bar/notch, so eswm's dock is off.
+es.dsp.set_border_size(1)
+es.dsp.set_outer_gap(5)
+es.dsp.set_inner_gap(3)
+es.dsp.set_border_color_focused(28, 28, 28, 255)
+es.dsp.set_border_color_unfocused(28, 28, 28, 255)
+es.dsp.set_titlebar_color_focused(28, 28, 28, 255)
+es.dsp.set_titlebar_color_unfocused(28, 28, 28, 255)
+es.dsp.set_corner_radius(5)
+es.dsp.set_titlebar_height(0)
+es.dsp.set_maximize_mode("default")
+es.dsp.set_dock_height(0)
+es.dsp.set_wm_mode("floating")
+es.dsp.set_tiling_layout("master")
+es.dsp.set_window_opacity_active(1)
+es.dsp.set_window_opacity_inactive(1)
+es.config({
+	animation = {
+		open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167,
+		popin_open = 0.80, popin_close = 0.80,
+	},
+})
+es.config({
+	pointer = { accel_profile = "flat", force_no_accel = true },
+	touchpad = { accel_profile = "adaptive", force_no_accel = false },
+	layer_shadow_skip_namespaces = {
+		"quickshell", "quickshell:background", "quickshell:btpair",
+		"quickshell:desktopIcons", "quickshell:desktopMenu", "quickshell:dock",
+		"quickshell:dropshelf", "quickshell:island", "quickshell:islandAway",
+		"quickshell:mediaControls", "quickshell:newbar",
+		"quickshell:onScreenDisplay", "quickshell:osk", "quickshell:overlay",
+		"quickshell:overview", "quickshell:polkit", "quickshell:popup",
+		"quickshell:screenCorners", "quickshell:screenframe",
+		"quickshell:screenframe-corner", "quickshell:session",
+		"quickshell:settings", "quickshell:sidebarRight", "quickshell:wallpaper",
+		"quickshell:wallpaperSelector", "quickshell:windowMenu", "vicinae",
+	},
+})
+EOF
+    log "wrote a complete eswm config to $conf"
+}
+
 eswm() {
     local conf="$CFGHOME/eswm/config.lua"
     if [[ ! -f "$conf" ]]; then
-        warn "no eswm config at $conf — creating one with only the kit block; add your own binds around it"
-        run mkdir -p "$(dirname "$conf")"
-        [[ $DRY_RUN -eq 1 ]] || printf -- '-- eswm config (created by kit install.sh)\n' > "$conf"
+        write_fresh_eswm_config "$conf"
+        return 0
     fi
+    log "existing eswm config kept — adding any missing kit lines"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -q 'kit/run\.sh\|/run\.sh' "$conf" 2>/dev/null; then
@@ -285,15 +428,9 @@ eswm() {
     else
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
     fi
-    ensure_line "$conf" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
-    # Vicinae is the launcher here too, bound directly so it answers even when the
-    # shell does not. Its server autostarts with the session, like the kit shell.
-    # --replace: the server binds the display it starts on and stays bound, so a
-    # session switch (another compositor on another TTY) must rebind it.
-    ensure_line "$conf" 'es.dsp.exec_cmd("vicinae server --replace")'
+    # Vicinae server autostart (guarded). --replace: the server binds the
+    # display it starts on, so a session switch must rebind it.
+    ensure_line "$conf" 'es.dsp.exec_cmd("command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")'
     # An older kit install bound Super+Space to the shell's own palette over IPC;
     # drop that tagged line rather than bind the key twice (an untagged line of
     # the person's own is theirs to move).
@@ -305,44 +442,67 @@ eswm() {
     fi
     # through vicinae-launch.sh, not vicinae directly: it rebinds the server to
     # this display when it was started under the other compositor
-    ensure_line "$conf" "es.bind_cmd(\"Super+Space\", \"bash $PREFIX/scripts/vicinae-launch.sh toggle\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
-    ensure_line "$conf" "es.bind_cmd(\"Super+v\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
-    # backdrop blur behind the kit's translucent layers: the shell draws frost
-    # (alpha < 1 surfaces) and expects the compositor to blur behind them, as
-    # Hyprland's layer rules do. eswm's glass_layers family entry covers every
-    # quickshell:* surface with the built-in plain-frost preset; the radius
-    # also gates window frost, which stays off while windows are opaque.
-    # window animations: Hyprland's emphasizedDecel timing (windowsIn 333ms
-    # popin 80% / windowsMove 294ms / workspaces 167ms), pop-in scale on the
-    # slight-overshoot expressive curve; closing mirrors it (320ms to 80%,
-    # curve time-reversed)
-    ensure_line "$conf" "es.config({ animation = { open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167, popin_open = 0.80, popin_close = 0.80 } })"
-    ensure_line "$conf" "es.dsp.set_backdrop_blur(24)"
-    ensure_line "$conf" 'es.config { glass_layers = { ["quickshell"] = "frost" } }'
+    ensure_bind "$conf" "Super+Space" "es.bind_cmd(\"Super+Space\", \"bash $PREFIX/scripts/vicinae-launch.sh toggle\")"
+    ensure_bind "$conf" "Super+v" "es.bind_cmd(\"Super+v\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
+    ensure_bind "$conf" "Super+Alt+Return" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
+    ensure_bind "$conf" "Super+Period" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
+    ensure_bind "$conf" "Super+n" "es.bind_cmd(\"Super+n\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
+    ensure_bind "$conf" "Super+comma" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
+    ensure_bind "$conf" "Ctrl+Alt+w" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
+    ensure_bind "$conf" "Super+r" "es.bind_cmd(\"Super+r\", \"qs -p $PREFIX/shell.qml reload\")"
+    ensure_bind "$conf" "Super+Shift+s" "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")"
+    ensure_bind "$conf" "Super+i" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
+    ensure_bind "$conf" "Super+Escape" "es.bind_cmd(\"Super+Escape\", \"qs -p $PREFIX/shell.qml ipc call session toggle\")"
+    ensure_bind "$conf" "Super+l" "es.bind_cmd(\"Super+l\", \"qs -p $PREFIX/shell.qml ipc call lock activate\")"
+    # window animations: emphasized timing (open 333ms pop-in 80%, move
+    # 294ms, workspace 167ms), closing mirrors it (320ms to 80%)
+    if grep -q "animation" "$conf"; then
+        log "an animation config already exists in $conf — left alone"
+    else
+        ensure_line "$conf" "es.config({ animation = { open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167, popin_open = 0.80, popin_close = 0.80 } })"
+    fi
 }
 
 uninstall_compositors() {
-    strip_tagged "$CFGHOME/hypr/custom/env.lua"
-    strip_tagged "$CFGHOME/hypr/custom/execs.lua"
-    strip_tagged "$CFGHOME/hypr/custom/keybinds.lua"
-    strip_tagged "$CFGHOME/eswm/config.lua"
-    local conf="$CFGHOME/hypr/hyprland.conf"
-    if [[ -f "$conf" ]] && grep -qF "$CTAG begin" "$conf"; then
-        if [[ $DRY_RUN -eq 1 ]]; then
-            log "[dry-run] would remove kit block from $conf"
-            return 0
-        fi
-        awk -v tag="$CTAG" '$0 ~ tag" begin" {skip=1} !skip {print} $0 ~ tag" end" {skip=0}' \
-            "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
-        log "removed kit block from $conf"
+    local conf="$CFGHOME/eswm/config.lua"
+    strip_tagged "$conf"
+    if [[ -f "$conf" ]] && head -1 "$conf" | grep -q 'created by kit install.sh'; then
+        log "note: $conf was created by this installer and left in place (remove it by hand if unwanted)"
     fi
     log "user config (~/.config/kit) and state were left alone"
 }
 
+# ---------------------------------------------------------------- start
+maybe_start() {
+    if pgrep -f "qs -p $PREFIX/shell.qml" >/dev/null 2>&1; then
+        log "kit is already running from $PREFIX"
+        return 0
+    fi
+    if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+        log "starting kit from $PREFIX"
+        run "$PREFIX/run.sh" -d
+        return 0
+    fi
+    if [[ $START -eq 1 ]] && command -v eswm >/dev/null 2>&1; then
+        case "$(tty 2>/dev/null || true)" in
+            /dev/tty[0-9]*)
+                log "starting eswm (kit autostarts from its config)"
+                if [[ $DRY_RUN -eq 1 ]]; then
+                    log "[dry-run] would exec eswm"
+                else
+                    exec eswm
+                fi
+                return 0 ;;
+        esac
+    fi
+    log "not starting kit now (no graphical session detected). Start eswm (TTY: login, then 'eswm';"
+    log "or pick eswm in your display manager) and kit autostarts, or run: $PREFIX/run.sh -d"
+}
+
 # ---------------------------------------------------------------- main
-check_deps
+if [[ $UNINSTALL -ne 1 ]]; then
+    install_deps
+fi
 
 if [[ $UNINSTALL -eq 1 ]]; then
     uninstall_files
@@ -352,48 +512,32 @@ if [[ $UNINSTALL -eq 1 ]]; then
 fi
 
 install_files
+install_fonts
+install_venv
 
-want_hypr=0; want_eswm=0
+want_eswm=0
 case "$COMPOSITOR" in
-    auto)
-        have_hyprland && want_hypr=1
-        have_eswm && want_eswm=1
-        if [[ $want_hypr -eq 0 && $want_eswm -eq 0 ]]; then
-            warn "no Hyprland or eswm config detected — files installed to $PREFIX only"
-            warn "re-run with --compositor=hyprland or --compositor=eswm once a config exists"
-        fi
-        ;;
-    hyprland) want_hypr=1 ;;
     eswm) want_eswm=1 ;;
-    both) want_hypr=1; want_eswm=1 ;;
-    none) ;;
-    *) die "unknown --compositor value: $COMPOSITOR (want auto|hyprland|eswm|both|none)" ;;
+    none) log "no compositor wiring (--compositor=none)" ;;
 esac
 
-[[ $want_hypr -eq 1 ]] && hyprland
 [[ $want_eswm -eq 1 ]] && eswm
 
-if [[ $START -eq 1 && $DRY_RUN -eq 0 ]]; then
-    log "starting kit from $PREFIX"
-    "$PREFIX/run.sh" -d
-fi
+maybe_start
 
-hyp_word="skipped"; esw_word="skipped"
-[[ $want_hypr -eq 1 ]] && hyp_word="configured"
+esw_word="skipped"
 [[ $want_eswm -eq 1 ]] && esw_word="configured"
 cat <<EOF
 
 Kit installed to $PREFIX
+Dependencies: see the log above (kit draws its own wallpaper; no awww needed)
 
-Compositors: Hyprland $hyp_word, eswm $esw_word
-Picker: Super+, (Hyprland and eswm; eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
-Launcher: Vicinae - Hyprland Super tap / Super+V (clipboard) / Super+. (emoji);
-          eswm Super+Space / Super+Alt+Return / Super+.
+Compositor: eswm $esw_word (Hyprland config untouched)
+Picker: Super+, (eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
+Launcher: Vicinae - eswm Super+Space / Super+V (clipboard) / Super+. (emoji)
 
 Start / restart it with:  $PREFIX/run.sh -d
 Stop it with:             qs kill -p $PREFIX/shell.qml
-First run creates ~/.config/kit/config.json with defaults.
-
-Hyprland picks config changes up via:  hyprctl reload
-eswm reads its config at startup: restart the session (or your build's reload).
+First run creates ~/.config/kit/config.json with defaults (bundled wallpaper).
+eswm reads its config at startup: restart the session to pick up changes.
 EOF
