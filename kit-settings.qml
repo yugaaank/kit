@@ -560,7 +560,6 @@ ApplicationWindow {
                 Layout.topMargin: 10
                 sourceComponent: root.categories[root.current].key === "look" ? lookPage
                     : root.categories[root.current].key === "bar" ? barPage
-                    : root.categories[root.current].key === "dock" ? dockPage
                     : root.categories[root.current].key === "desktop" ? desktopPage
                     : root.categories[root.current].key === "bluetooth" ? bluetoothPage
                     : root.categories[root.current].key === "sound" ? soundPage
@@ -1938,73 +1937,6 @@ ApplicationWindow {
         }
     }
 
-    // ── Dock ─────────────────────────────────────────────────────────────────
-    Component {
-        id: dockPage
-        ColumnLayout {
-            spacing: 0
-
-            Group {
-                title: "Dock"
-                note: "A floating strip at the bottom edge. Hidden until hovered, unless set to always show (then it reserves its height and windows sit above it)."
-                SwitchRow {
-                    glyph: "dock_to_bottom"
-                    label: "Show dock"
-                    checked: Config.options.dock.enable
-                    onToggled: value => Config.options.dock.enable = value
-                }
-                ChoiceRow {
-                    visible: Config.options.dock.enable
-                    glyph: "visibility"
-                    label: "Show dock when"
-                    options: [
-                        { value: "always", label: "Always" },
-                        { value: "hover", label: "On hover" },
-                        { value: "smart", label: "Smart" }
-                    ]
-                    current: Config.options.dock.hideMode
-                    onPicked: value => Config.options.dock.hideMode = value
-                }
-                StepperRow {
-                    visible: Config.options.dock.enable
-                    glyph: "height"
-                    label: "Icon size"
-                    description: "App icon size in the dock (the dock grows with it)"
-                    value: Config.options.dock.iconSize
-                    from: 24
-                    to: 48
-                    stepSize: 2
-                    suffix: " px"
-                    onMoved: value => Config.options.dock.iconSize = value
-                }
-                SwitchRow {
-                    visible: Config.options.dock.enable
-                    glyph: "opacity"
-                    label: "Show background"
-                    description: "Show the dock's surface behind the icons"
-                    checked: Config.options.dock.showBackground
-                    onToggled: value => Config.options.dock.showBackground = value
-                }
-                SwitchRow {
-                    visible: Config.options.dock.enable
-                    glyph: "contrast"
-                    label: "Icons in one colour"
-                    description: "Draw app icons in a single ink instead of their colours"
-                    checked: Config.options.dock.monochromeIcons
-                    onToggled: value => Config.options.dock.monochromeIcons = value
-                }
-                SwitchRow {
-                    visible: Config.options.dock.enable && Config.options.dock.monochromeIcons
-                    glyph: "colors"
-                    label: "Tint icons"
-                    description: "Tint the one-colour icons toward the ink (off: plain grayscale)"
-                    checked: Config.options.dock.tintIcons
-                    onToggled: value => Config.options.dock.tintIcons = value
-                }
-            }
-        }
-    }
-
     // ── Notch ─────────────────────────────────────────────────────────────────
     Component {
         id: notchPage
@@ -2384,75 +2316,6 @@ ApplicationWindow {
                 text: "Desktop"
                 onClicked: dk.viewing = ""
             }
-            // Hidden: end-4's dock options. That dock is gone; Tacit's dock is the palette's (PaletteDock.qml).
-            Group {
-                visible: false
-                title: "The dock"
-                SwitchRow {
-                    label: "Show the dock"
-                    checked: Config.options.dock.enable
-                    onToggled: value => Config.options.dock.enable = value
-                }
-                SwitchRow {
-                    label: "Hide until the pointer reaches the edge"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.hoverToReveal
-                    onToggled: value => Config.options.dock.hoverToReveal = value
-                }
-                SwitchRow {
-                    label: "Background behind the icons"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.showBackground
-                    onToggled: value => Config.options.dock.showBackground = value
-                }
-                SwitchRow {
-                    label: "Icons in one colour"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.monochromeIcons
-                    onToggled: value => Config.options.dock.monochromeIcons = value
-                }
-                SwitchRow {
-                    label: "Stay shown after login"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.pinnedOnStartup
-                    onToggled: value => Config.options.dock.pinnedOnStartup = value
-                }
-                SwitchRow {
-                    label: "Pin button"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.showPinButton
-                    onToggled: value => Config.options.dock.showPinButton = value
-                }
-                SwitchRow {
-                    label: "What is playing"
-                    enabled: Config.options.dock.enable
-                    checked: Config.options.dock.showMedia
-                    onToggled: value => Config.options.dock.showMedia = value
-                }
-                // pinnedApps holds desktop entry ids, the dock's own pins
-                Repeater {
-                    model: Config.options.dock.enable ? Config.options.dock.pinnedApps : []
-                    SettingRow {
-                        required property var modelData
-                        required property int index
-                        clickable: false
-                        glyph: "keep"
-                        label: root.appEntries.find(e => e.id === modelData)?.name ?? modelData
-                        control: RowMenu {
-                            items: [{ label: "Unpin", run: () => Config.options.dock.pinnedApps = Config.options.dock.pinnedApps.filter((a, i) => i !== index) }]
-                        }
-                    }
-                }
-                ChoiceRow {
-                    visible: Config.options.dock.enable
-                    glyph: "add"
-                    label: "Pin an app"
-                    options: root.appOptions.filter(o => !Config.options.dock.pinnedApps.includes(o.value))
-                    current: ""
-                    onPicked: value => Config.options.dock.pinnedApps = [...Config.options.dock.pinnedApps, value]
-                }
-            }
-
             // Super+Tab (modules/ii/overview/Overview.qml)
             Group {
                 visible: dk.viewing === "overview"

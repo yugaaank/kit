@@ -173,8 +173,13 @@ Singleton {
             return;
         const s = root.screenOf(address);
         const g = IslandController.geometryFor("window");
+        // the notch sits opposite the bar: bottom when the bar is at the top
+        const notchAtBottom = Config.options.bar.show && !Config.options.bar.bottom;
+        const ty = notchAtBottom
+            ? s.y + s.height - Config.options.island.topMargin - g.h
+            : s.y + Config.options.island.topMargin;
         Quickshell.execDetached(["hyprctl", "tacitgrip", "target", address, "close",
-                                 `${s.x + (s.width - g.w) / 2}`, `${s.y + Config.options.island.topMargin}`, `${g.w}`, `${g.h}`]);
+                                 `${s.x + (s.width - g.w) / 2}`, `${ty}`, `${g.w}`, `${g.h}`]);
     }
     // again once the notch has grown to say "Close <app>", so the window goes into the notch as it then is
     Timer {

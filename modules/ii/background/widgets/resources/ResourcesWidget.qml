@@ -17,14 +17,13 @@ AbstractBackgroundWidget {
     implicitHeight: card.implicitHeight
 
     readonly property var items: [
-        { glyph: "memory", label: "CPU" },
-        { glyph: "developer_board", label: "RAM" },
-        { glyph: "hard_drive", label: "Disk" },
-        { glyph: "battery_full", label: Translation.tr("Battery") }
+        { glyph: "developer_board", label: "CPU" },
+        { glyph: "memory", label: "RAM" },
+        { glyph: "hard_drive", label: "Disk" }
     ]
     // Read inside each row, so a new figure changes a binding and not the model.
     function valueFor(i) {
-        return [ResourceUsage.cpuUsage, ResourceUsage.memoryUsedPercentage, ResourceUsage.diskUsedPercentage, Battery.percentage][i];
+        return [ResourceUsage.cpuUsage, ResourceUsage.memoryUsedPercentage, ResourceUsage.diskUsedPercentage][i];
     }
 
     WidgetCard {
@@ -36,14 +35,14 @@ AbstractBackgroundWidget {
 
         ColumnLayout {
             width: parent.width
-            spacing: 10
+            spacing: 12
 
             Repeater {
-                model: Battery.available ? 4 : 3
+                model: 3
                 delegate: ColumnLayout {
                     required property int index
                     Layout.fillWidth: true
-                    spacing: 5
+                    spacing: 7
 
                     TacitHair {
                         visible: index > 0
@@ -53,7 +52,7 @@ AbstractBackgroundWidget {
                         Layout.fillWidth: true
                         MaterialSymbol {
                             text: root.items[index].glyph
-                            iconSize: 16
+                            iconSize: 18
                             color: Appearance.colors.colSubtext
                         }
                         StyledText {
@@ -67,7 +66,7 @@ AbstractBackgroundWidget {
                         TacitFigure {
                             horizontalAlignment: Text.AlignRight
                             text: Math.round(root.valueFor(index) * 100) + "%"
-                            font.pixelSize: 15
+                            font.pixelSize: 17
                         }
                     }
                     TacitMeter {

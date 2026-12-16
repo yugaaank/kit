@@ -13,16 +13,16 @@ Singleton {
     // ("org.kde.Dolphin"), so every comparison against the pinned list folds case.
     function isPinned(appId) {
         const target = (appId ?? "").toLowerCase();
-        return (Config.options.dock.pinnedApps ?? []).some(id => id.toLowerCase() === target);
+        return (Config.options.bar.pinnedApps ?? []).some(id => id.toLowerCase() === target);
     }
 
     function togglePin(appId) {
-        const pins = Config.options.dock.pinnedApps ?? [];
+        const pins = Config.options.bar.pinnedApps ?? [];
         const target = (appId ?? "").toLowerCase();
         if (root.isPinned(appId)) {
-            Config.options.dock.pinnedApps = pins.filter(id => id.toLowerCase() !== target)
+            Config.options.bar.pinnedApps = pins.filter(id => id.toLowerCase() !== target)
         } else {
-            Config.options.dock.pinnedApps = pins.concat([appId])
+            Config.options.bar.pinnedApps = pins.concat([appId])
         }
     }
 
@@ -64,7 +64,7 @@ Singleton {
         var map = new Map();
 
         // Pinned apps
-        const pinnedApps = Config.options?.dock.pinnedApps ?? [];
+        const pinnedApps = Config.options?.bar.pinnedApps ?? [];
         for (const appId of pinnedApps) {
             if (!map.has(appId.toLowerCase())) map.set(appId.toLowerCase(), ({
                 pinned: true,
@@ -73,7 +73,7 @@ Singleton {
         }
 
         // Ignored apps
-        const ignoredRegexStrings = Config.options?.dock.ignoredAppRegexes ?? [];
+        const ignoredRegexStrings = Config.options?.bar.ignoredAppRegexes ?? [];
         // a config list is a Qt sequence: it has map and filter, not flatMap (which threw and emptied the dock)
         const ignoredRegexes = ignoredRegexStrings.map(pattern => {
             try {
@@ -83,8 +83,12 @@ Singleton {
             }
         }).filter(re => re !== null);
         // Open windows: eswm's dock entries when the backend feeds them,
-        // else the toplevel manager's windows.
+        // else the toplevel manager's windows. The backend lists only the
+        // active workspace, so windows on other workspaces join from the
+        // window list (same refresh batch) — the taskbar/dock keep showing
+        // every opened app and only the active marking follows the switch.
         if (root.useDockBackend) {
+            const seen = new Set();
             for (const entry of WM.backend.dockEntries) {
                 if (ignoredRegexes.some(re => re.test(entry.appId))) continue;
                 const key = root.aliases[(entry.appId ?? "").toLowerCase()] ?? (entry.appId ?? "").toLowerCase();
@@ -93,6 +97,19 @@ Singleton {
                     toplevels: []
                 }));
                 map.get(key).toplevels.push(root.backendWindow(entry));
+                seen.add(String(entry.id));
+            }
+            for (const w of WM.windowList) {
+                if (seen.has(String(w.id)) || ignoredRegexes.some(re => re.test(w.appId))) continue;
+                const key = root.aliases[(w.appId ?? "").toLowerCase()] ?? (w.appId ?? "").toLowerCase();
+                if (!map.has(key)) map.set(key, ({
+                    pinned: false,
+                    toplevels: []
+                }));
+                map.get(key).toplevels.push(root.backendWindow({
+                    "id": w.id, "appId": w.appId, "title": w.title,
+                    "minimized": w.minimized, "focused": w.focused
+                }));
             }
         } else {
             for (const toplevel of ToplevelManager.toplevels.values) {

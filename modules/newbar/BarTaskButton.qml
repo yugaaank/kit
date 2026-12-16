@@ -5,7 +5,6 @@ import Quickshell
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import qs.modules.ii.dock
 import qs.services
 import Tacit.Kit as K
 
@@ -37,7 +36,7 @@ Item {
     property int lastFocused: -1
 
     // WM's normalised rows for these toplevels (focused/minimized/mode),
-    // matched by id as DockMenu passes it to WM.focusWindow; the toplevel
+    // matched by id as TaskbarMenu passes it to WM.focusWindow; the toplevel
     // itself stands in where no row matches yet.
     function winFor(t) {
         if (t.id === undefined)
@@ -339,13 +338,12 @@ Item {
         onClicked: root.toggleMaximize()
     }
 
-    // the dock's menu, as the icon button opens it: above the button for
-    // a bottom bar, below for a top one
+    // the taskbar menu: above the name for a bottom bar, below for a top one
     Loader {
         id: menuLoader
         active: false
 
-        sourceComponent: DockMenu {
+        sourceComponent: TaskbarMenu {
             appToplevel: root.appToplevel
             toplevels: root.toplevels
             label: root.label

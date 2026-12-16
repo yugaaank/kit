@@ -42,7 +42,7 @@ Item {
                 readonly property color rightInkSec: BarContrast.inkSec("right")
                 readonly property color rightInkMeta: BarContrast.inkMeta("right")
 
-                // Hide modes, as the dock's (DockContent.reveal): always
+                // Hide modes, as the drawers' reveal: always
                 // shown; hover only at the top edge; smart hidden while a
                 // maximized/fullscreen window is focused here. Any open
                 // drawer holds the strip up - they hang off its buttons.

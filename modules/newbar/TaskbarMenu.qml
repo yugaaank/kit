@@ -9,10 +9,10 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
 
-// A dock icon's context menu (macOS Dock menus): the app's open windows,
+// A taskbar name's context menu: the app's open windows,
 // a new window, pin state and close-all - the tray menu's dress
-// (colLayer0, window rounding, hairline) at dock scale. Anchored above
-// the icon; a click elsewhere or on an item puts it away.
+// (colLayer0, window rounding, hairline) at bar scale. Anchored above
+// the name; a click elsewhere or on an item puts it away.
 PopupWindow {
     id: root
 
@@ -30,7 +30,7 @@ PopupWindow {
     implicitWidth: menuColumn.implicitWidth + 16
     implicitHeight: menuColumn.implicitHeight + 16
 
-    // Created by a Loader in DockIconButton only while open, and opened
+    // Created by a Loader in BarTaskButton only while open, and opened
     // on completion, as the tray menu is: a PopupWindow kept alive and
     // merely unhidden does not take its anchor (it mapped at the screen's
     // left edge), and the anchor itself is set at the instantiation site,
@@ -148,7 +148,7 @@ PopupWindow {
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         verticalAlignment: Text.AlignVCenter
-                        text: root.pinned ? Translation.tr("Unpin from Dock") : Translation.tr("Pin to Dock")
+                        text: root.pinned ? Translation.tr("Unpin from Taskbar") : Translation.tr("Pin to Taskbar")
                         font.pixelSize: Tacit.size.meta
                         color: Tacit.inkMain
                     }

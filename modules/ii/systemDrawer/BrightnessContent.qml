@@ -19,18 +19,22 @@ Item {
     readonly property int percent: Math.round((monitor?.multipliedBrightness ?? monitor?.brightness ?? 0) * 100)
 
     implicitWidth: 340
-    implicitHeight: column.implicitHeight + Kit.tokens.space.l * 2
+    // Top-anchored only, not fill: a fill-anchored column's implicit height
+    // feeds back through the loader's height binding and stretches the
+    // panel to the drawer's cap (the TrayContent loop).
+    implicitHeight: column.implicitHeight + Kit.tokens.space.l + Kit.tokens.space.xl
 
     BarDrawerBackground {}
 
     ColumnLayout {
         id: column
         anchors {
-            fill: parent
+            left: parent.left
+            right: parent.right
+            top: parent.top
             leftMargin: Kit.tokens.space.l
             rightMargin: Kit.tokens.space.l
             topMargin: Kit.tokens.space.l
-            bottomMargin: Kit.tokens.space.xl
         }
         spacing: Kit.tokens.space.m
 

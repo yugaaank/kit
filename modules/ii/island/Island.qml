@@ -8,11 +8,12 @@ import qs.services
 import qs.modules.common
 
 /**
- * The Dynamic Island: one top-centre layer window per screen, holding the morphing container.
+ * The Dynamic Island: one layer window per screen at the edge opposite the bar
+ * (bar at the bottom -> notch at the top; bar at the top -> notch at the
+ * bottom; bar off -> notch at the top), holding the morphing container.
  * The window itself never moves or resizes - only IslandContent does - so the reserved zone stays
  * constant and windows never jitter. It stays mapped while the screen is locked too: only the notch
- * inside it goes at lock and comes back at unlock. The bar strip is its own window at the
- * opposite edge now (NewBar.qml, bottom); this window is the notch alone again.
+ * inside it goes at lock and comes back at unlock.
  */
 Scope {
     id: island
@@ -31,6 +32,17 @@ Scope {
             id: islandLoader
             active: true
             required property ShellScreen modelData
+
+            // The notch sits opposite the bar, and flipping anchors on a
+            // mapped layer surface does not cleanly reposition it (the
+            // window stretches between edges and stays wrong until the
+            // shell restarts). Recreate the window on the flip instead:
+            // fresh surface, correct anchor from birth.
+            readonly property bool notchAtBottom: Config.options.bar.show && !Config.options.bar.bottom
+            onNotchAtBottomChanged: {
+                islandLoader.active = false;
+                Qt.callLater(() => islandLoader.active = true);
+            }
 
             component: PanelWindow {
                 id: islandRoot
@@ -77,40 +89,40 @@ Scope {
                 // width only, and the clicked sheet OVERLAYS windows like a menu does - so
                 // nothing on the desktop ever reflows because of the notch, and nothing moves
                 // under the pointer.
-                // The bar now sits at the bottom (NewBar.qml) and reserves
-                // there; the notch keeps its own top reserve unless the bar
-                // is at the top (bar.bottom off), where the strip owns it and
-                // the notch hangs from its underside with no reserve of its
-                // own. In the notch's hide modes (not "always") there is no
-                // reserve either: it overlays maximized windows on reveal.
+                // The notch sits opposite the bar: bar at the bottom -> notch
+                // at the top; bar at the top -> notch at the bottom; bar off
+                // -> notch at the top. It keeps its own reserve on its edge
+                // in every case. In the notch's hide modes (not "always")
+                // there is no reserve either: it overlays maximized windows
+                // on reveal.
                 readonly property bool barShown: Config.options.bar.show
-                readonly property bool barAtTop: islandRoot.barShown && !Config.options.bar.bottom
+                readonly property bool notchAtBottom: islandRoot.barShown && !Config.options.bar.bottom
                 readonly property bool notchShown: Config.options.island.enable
                     && (!(Config.options.island.screenList?.length) || Config.options.island.screenList.includes(islandRoot.screen?.name ?? ""))
-                readonly property int reserveZone: islandRoot.barAtTop ? -1
-                    : (islandRoot.notchShown && Config.options.island.hideMode === "always"
-                        ? (WM.compositor === "eswm"
-                            ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
-                            : (Config.options.island.reservedHeight + Config.options.island.topMargin))
-                        : 0)
+                readonly property int reserveZone: (islandRoot.notchShown && Config.options.island.hideMode === "always")
+                    ? (WM.compositor === "eswm"
+                        ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
+                        : (Config.options.island.reservedHeight + Config.options.island.topMargin))
+                    : 0
                 exclusionMode: reserveZone > 0 ? ExclusionMode.Normal : ExclusionMode.Ignore
                 exclusiveZone: reserveZone
 
-                // Top-anchored only (the compositor centres it), at a FIXED size that never
-                // changes: 860 x 540 since the browser's address sheet (820 wide with its shadow,
-                // 2026-10-02); the other sheets keep to 440 (34 header + the halves (calendar
+                // Anchored to the notch's edge only (the compositor centres it), at a
+                // FIXED size that never changes: 860 x 540+margin since the browser's
+                // address sheet (820 wide with its shadow, 2026-10-02); the other
+                // sheets keep to 440 (34 header + the halves (calendar
                 // and player) + 36 timer row + the rows that fit). Not the screen's width: the compositor blends every mapped
                 // layer over every damaged pixel it overlaps. A window that resized on open/close
                 // was tried and reverted: Hyprland animates a layer's size change, scaling what it
                 // shows, so the notch shrank and swung aside (seen again growing it for the
                 // address sheet). The mask keeps everything outside the notch click-through.
                 anchors {
-                    top: true
+                    top: !islandRoot.notchAtBottom
+                    bottom: islandRoot.notchAtBottom
                 }
+
                 implicitWidth: 860
-                implicitHeight: islandRoot.barAtTop ? 540 : (540 + Config.options.island.topMargin)
-                // Bar at the top: the notch draws over the strip (chip at the screen's top edge).
-                // Otherwise: the notch sits at its pre-bar offset from the top edge.
+                implicitHeight: 540 + Config.options.island.topMargin
                 readonly property bool contentShown: contentLoader.item !== null
                 mask: islandRoot.contentShown ? notchMask : emptyMask
                 Region {
@@ -168,7 +180,11 @@ Scope {
                         height: awayCatcher.height
                         Region {
                             x: (awayCatcher.width - islandRoot.width) / 2 + contentLoader.x
-                            y: contentLoader.y
+                            // the island window's own global top: 0 at the top edge,
+                            // the screen remainder when it sits at the bottom —
+                            // without this the hole misses the notch there and the
+                            // catcher steals its hover, looping open/close
+                            y: (islandRoot.notchAtBottom ? awayCatcher.height - islandRoot.height : 0) + contentLoader.y
                             width: contentLoader.width
                             height: contentLoader.height
                             intersection: Intersection.Subtract
@@ -217,16 +233,24 @@ Scope {
                     id: contentLoader
                     active: !GlobalStates.screenLocked
                     focus: true
-                    // hide modes: the content folds itself into the top
-                    // edge (IslandContent.hideProgress, Apple-fashion);
+                    // hide modes: the content folds itself into its edge
+                    // (IslandContent.hideProgress, Apple-fashion);
                     // hover still tracks underneath, so pointing at its
                     // place calls it back
-                    // Bar shown: the header sits on the bar's centre line. Bar off: the notch
-                    // keeps its pre-bar offset from the top edge.
+                    // On the bar's opposite edge: at the top it sits flush when
+                    // the bar is shown (bottom) and at its margin when the bar
+                    // is off; at the bottom it sits at its margin above the edge.
                     visible: islandRoot.contentShown
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: islandRoot.barShown ? 0 : Config.options.island.topMargin
+                    anchors.top: islandRoot.notchAtBottom ? undefined : parent.top
+                    anchors.bottom: islandRoot.notchAtBottom ? parent.bottom : undefined
+                    anchors.topMargin: islandRoot.notchAtBottom ? 0 : (islandRoot.barShown ? 0 : Config.options.island.topMargin)
+                    anchors.bottomMargin: islandRoot.notchAtBottom ? Config.options.island.topMargin : 0
+                    // explicit size from the item: anchored to one edge only, a
+                    // loader left to its implicit size can be stretched by the
+                    // window's full height (the tall-pill bug in bottom mode)
+                    width: item?.implicitWidth ?? 0
+                    height: item?.implicitHeight ?? 0
                     sourceComponent: IslandContent {
                         screenData: islandRoot.screen
                     }

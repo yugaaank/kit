@@ -123,6 +123,8 @@ Item {
     function flyMediaArt() {
         if (root.view !== "home" || !IslandController.mediaVisible)
             return;
+        if (root.notchAtBottom)
+            return; // art rects are computed top-down; no flight at the bottom edge
         if ((MprisController.activePlayer?.trackArtUrl ?? "").length === 0)
             return;
         let from, to;
@@ -226,12 +228,12 @@ Item {
 
     readonly property var headerGeometry: IslandController.geometryFor(root.headerState)
     readonly property var openGeometry: IslandController.geometryFor("open")
-    // Bar shown + "Follow the bar": the notch wears the bar's material, so the body starts at
-    // the bar's underside and the 34 px header stays clear (the bar's own pixels). Bar off, or
-    // "Dark": the notch stands alone at the screen's top edge with its pre-bar coves/reserve.
-    // ...and only while the bar is actually shown: slid away (its smart/
-    // hover hide), the notch stands alone at the screen top as bar-off.
-    readonly property bool flushWithBar: Config.options.bar.show && !Config.options.bar.bottom && IslandController.barBody && GlobalStates.barVisible
+    // The notch always sits opposite the bar (bar at the bottom -> notch at
+    // the top; bar at the top -> notch at the bottom), so it never merges
+    // into the strip: flushWithBar stays false and the notch keeps its
+    // standalone coves/reserve on its own edge.
+    readonly property bool notchAtBottom: Config.options.bar.show && !Config.options.bar.bottom
+    readonly property bool flushWithBar: false
     readonly property real barBand: Appearance.sizes.baseBarHeight
     // Hide modes, as the dock's: always shown; hover only while pointed at;
     // smart hidden while a maximized/fullscreen window is focused here.
@@ -243,15 +245,15 @@ Item {
     readonly property bool suppressed: ((hideMode === "smart" && maximizedHere) || hideMode === "hover")
         && !islandHover.hovered && !root.open && !root.peekShowing && !IslandController.recording
     // Hide/unhide with the control panel's motion (SidebarRight): the
-    // chip slides a full chip-height into the top edge and swells back
+    // chip slides a full chip-height into its edge (top, or bottom when
+    // the notch sits opposite a top bar) and swells back
     // from it (0.96), no fade — out on the decelerated close, in on the
     // spatial spring, overshoot and all. The root's bounds never move,
     // so hover still tracks the resting chip's place while it is away.
     property real hideProgress: root.suppressed ? 0 : 1
-    // far enough that the chip clears the window's top edge entirely:
-    // the flush offset, the chip height, and any standalone top margin
-    readonly property real hideSlide: (root.flushWithBar ? root.barBand : 0)
-        + 34 * IslandController.notchScale
+    // far enough that the chip clears its edge entirely: the chip height,
+    // and any standalone edge margin
+    readonly property real hideSlide: 34 * IslandController.notchScale
         + (Config.options.bar.show ? 0 : Config.options.island.topMargin)
     Behavior on hideProgress {
         NumberAnimation {
@@ -376,12 +378,12 @@ Item {
     // darken the strip right above the join, which is the one place that must not show a seam.
     RectangularShadow {
         x: 12
-        y: 30
+        y: root.notchAtBottom ? 0 : 30
         width: Math.max(0, root.width - 24)
         height: Math.max(0, root.height - 30)
         radius: 24
         blur: 34
-        offset: Qt.vector2d(0, 14)
+        offset: Qt.vector2d(0, root.notchAtBottom ? -14 : 14)
         color: ColorUtils.transparentize(Appearance.m3colors.m3shadow, 0.64)
         visible: opacity > 0
         opacity: root.open && root.view === "address" && !root.flushWithBar ? 1 : 0
@@ -423,16 +425,17 @@ Item {
         // the notch's coves.
         cornerRadius: root.radius
         fillet: root.flushWithBar ? 0 : root.fillet
+        edge: root.notchAtBottom ? "bottom" : "top"
         Behavior on cornerRadius {
             NumberAnimation { duration: 220 }
         }
-        // The chip slides into the top edge while suppressed
+        // The chip slides into its edge while suppressed
         // (hideProgress, above); the grid takes the notch over entirely
         // while it is out.
         opacity: 1
         scale: 1 - (1 - root.hideProgress) * 0.04
-        transformOrigin: Item.Top
-        transform: Translate { y: -(1 - root.hideProgress) * root.hideSlide }
+        transformOrigin: root.notchAtBottom ? Item.Bottom : Item.Top
+        transform: Translate { y: (root.notchAtBottom ? 1 : -1) * (1 - root.hideProgress) * root.hideSlide }
         color: IslandController.bodyColor
         Behavior on color {
             ColorAnimation {
@@ -794,10 +797,10 @@ Item {
         topLeftRadius: 0
         topRightRadius: 0
         // folds with the shape (background, above): the same slide into
-        // the top edge and swell from it, no fade of its own
+        // its edge and swell from it, no fade of its own
         scale: 1 - (1 - root.hideProgress) * 0.04
-        transformOrigin: Item.Top
-        transform: Translate { y: -(1 - root.hideProgress) * root.hideSlide }
+        transformOrigin: root.notchAtBottom ? Item.Bottom : Item.Top
+        transform: Translate { y: (root.notchAtBottom ? 1 : -1) * (1 - root.hideProgress) * root.hideSlide }
 
         // Flow listening: the voice as sand behind the time (SandLayer.qml). Without the component (an older shell
         // start), the load fails and the notch keeps Flow's level bars.
@@ -809,10 +812,12 @@ Item {
             onStatusChanged: IslandController.sandReady = status === Loader.Ready
         }
 
-        // The header: the time in the centre, wings for the state. Always the top chip-height.
+        // The header: the time in the centre, wings for the state. Always the chip-height,
+        // at the top edge normally, at the bottom edge when the notch sits opposite a top bar.
         IslandHeader {
             id: header
-            anchors.top: parent.top
+            anchors.top: root.notchAtBottom ? undefined : parent.top
+            anchors.bottom: root.notchAtBottom ? parent.bottom : undefined
             anchors.left: parent.left
             anchors.right: parent.right
             height: 34 * IslandController.notchScale
@@ -824,13 +829,14 @@ Item {
         }
 
 
-        // The sheet, under the header. boring.notch: scale 0.8 from the top + opacity, 350ms.
+        // The sheet, under the header (above it at the bottom edge).
+        // boring.notch: scale 0.8 from the header + opacity, 350ms.
         Item {
             id: sheetHolder
-            anchors.top: header.bottom
+            anchors.top: root.notchAtBottom ? undefined : header.bottom
+            anchors.bottom: root.notchAtBottom ? header.top : parent.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
             // Content (calendar especially) is clipped to the sheet's animated
             // height, so unfolding reads as the notch extending, not calendar
             // rows overflowing under a still-growing body.
@@ -838,7 +844,7 @@ Item {
             opacity: root.open ? 1 : 0
             // the address's contents rise into place instead (states/IslandAddress.qml)
             scale: root.open || root.view === "address" ? 1 : 0.8
-            transformOrigin: Item.Top
+            transformOrigin: root.notchAtBottom ? Item.Bottom : Item.Top
             Behavior on opacity {
                 Anim {
                     type: Anim.DefaultEffects
@@ -863,7 +869,10 @@ Item {
             CalendarWidget {
                 id: calWidget
                 visible: root.view === "home"
-                anchors.top: parent.top
+                // top mode: at the sheet's top; bottom mode: hanging from the
+                // sheet's bottom (just above the header)
+                anchors.top: root.notchAtBottom ? undefined : parent.top
+                anchors.bottom: root.notchAtBottom ? parent.bottom : undefined
                 anchors.right: parent.right
                 anchors.rightMargin: 20
                 // Always extended: the full month, no week strip to unfold.
@@ -881,9 +890,9 @@ Item {
                 anchors.leftMargin: 20
                 anchors.right: calWidget.left
                 anchors.rightMargin: Tacit.space.l
-                anchors.top: parent.top
+                anchors.top: root.notchAtBottom ? undefined : parent.top
                 anchors.topMargin: Tacit.space.m
-                anchors.bottom: calWidget.bottom
+                anchors.bottom: root.notchAtBottom ? calWidget.top : calWidget.bottom
                 anchors.bottomMargin: Tacit.space.m
 
                 // Who this is: the desktop user card's picture and lines, compressed
@@ -896,7 +905,8 @@ Item {
                     id: profileCard
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.top: parent.top
+                    anchors.top: root.notchAtBottom ? undefined : parent.top
+                    anchors.bottom: root.notchAtBottom ? parent.bottom : undefined
                     height: 76
                     radius: Tacit.radius.slab
                     color: Appearance.colors.colLayer1
@@ -1009,9 +1019,10 @@ Item {
                     id: musicCard
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.top: profileCard.bottom
+                    anchors.top: root.notchAtBottom ? undefined : profileCard.bottom
                     anchors.topMargin: Tacit.space.m
-                    anchors.bottom: parent.bottom
+                    anchors.bottom: root.notchAtBottom ? profileCard.top : parent.bottom
+                    anchors.bottomMargin: root.notchAtBottom ? Tacit.space.m : 0
                     radius: Tacit.radius.slab
                     color: Appearance.colors.colLayer1
 
@@ -1287,8 +1298,10 @@ Item {
                 anchors.leftMargin: 20
                 anchors.right: parent.right
                 anchors.rightMargin: 20
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8 + (root.timerRunning ? 38 : 0)
+                anchors.bottom: root.notchAtBottom ? undefined : parent.bottom
+                anchors.bottomMargin: root.notchAtBottom ? 0 : 8 + (root.timerRunning ? 38 : 0)
+                anchors.top: root.notchAtBottom ? parent.top : undefined
+                anchors.topMargin: root.notchAtBottom ? 8 + (root.timerRunning ? 38 : 0) : 0
                 spacing: 0
 
 

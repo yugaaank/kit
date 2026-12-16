@@ -38,6 +38,16 @@ ShellRoot {
                 smooth: false
                 fillMode: Image.Stretch
             }
+
+            // the script waits for this before starting slurp: selection must
+            // begin over the mapped frozen frame (below slurp in the stack),
+            // not over the live desktop with the frame popping in mid-drag
+            Timer {
+                interval: 100
+                running: true
+                repeat: false
+                onTriggered: console.log("READY")
+            }
         }
     }
 }

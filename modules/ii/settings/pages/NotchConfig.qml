@@ -82,7 +82,7 @@ ContentPage {
             }
             ConfigSpinBox {
                 icon: "vertical_align_top"
-                text: Translation.tr("Distance from the top edge")
+                text: Translation.tr("Distance from the screen edge")
                 value: Config.options.island.topMargin
                 from: 0
                 to: 40

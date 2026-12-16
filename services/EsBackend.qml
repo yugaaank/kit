@@ -357,7 +357,7 @@ Scope {
     function maybeTakeOverDock() {
         if (root.dockHeightTakenOver || !Config.ready)
             return;
-        if (Config.options.dock.enable || Config.options.bar.show) {
+        if (Config.options.bar.show) {
             root.dockHeightTakenOver = true;
             root.ctl("dock.set_height", { "height": 0 });
         }
@@ -366,10 +366,6 @@ Scope {
     Connections {
         target: Config
         function onReadyChanged() { root.maybeTakeOverDock(); }
-    }
-    Connections {
-        target: Config.options.dock
-        function onEnableChanged() { root.maybeTakeOverDock(); }
     }
     Connections {
         target: Config.options.bar

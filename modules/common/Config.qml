@@ -30,7 +30,7 @@ Singleton {
     // declares, so without a stamp on the file there is no way to tell a value that was never
     // set from one this build no longer knows the name of - and the next settings change writes
     // the loss to disk. migrate() carries a file with a lower stamp forward.
-    readonly property int currentConfigVersion: 7
+    readonly property int currentConfigVersion: 8
 
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
@@ -99,10 +99,10 @@ Singleton {
         }
         // v4: Tacit's own apps back in the dock, once. Before 1.2.9 a right click or a two-finger tap unpinned an app,
         // and people lost them without meaning to (Discord, 2026-11-04: "the apps in the dock aren't coming"). Each
-        // missing one goes back after the default it follows (dock.pinnedApps' default below); an app unpinned after
+        // missing one goes back after the default it follows (bar.pinnedApps' default below); an app unpinned after
         // this stays off.
         if (from < 4) {
-            const pins = Array.from(root.options.dock.pinnedApps ?? []);
+            const pins = Array.from(root.options.bar.pinnedApps ?? []);
             const has = id => pins.some(p => p.toLowerCase() === id);
             let at = 0;
             for (const id of ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"]) {
@@ -113,7 +113,7 @@ Singleton {
                 pins.splice(at, 0, id);
                 at++;
             }
-            root.options.dock.pinnedApps = pins;
+            root.options.bar.pinnedApps = pins;
         }
         // v5: the loudest allowed volume is 100. 1.2.14 changed the default from 99, but every file already held the old
         // default, so the volume still stopped at 99% after the update (Discord, Mustiya, 2026-11-12; #83). A 99 is that
@@ -161,6 +161,19 @@ Singleton {
             for (const k of ["calendar", "notes", "todo", "media", "visualizer"])
                 root.options.background.widgets[k].enable = false;
         // a file a newer build stamped is left as it is: lowered and rewritten here, that build ran its steps again over it
+        // v8: the floating dock is gone; its pins and ignored apps move to the bar taskbar.
+        // The dock object leaves the schema, so the values are read from the raw file.
+        if (from < 8) {
+            try {
+                const raw = JSON.parse(configFileView.text());
+                const pins = raw?.dock?.pinnedApps;
+                if (Array.isArray(pins) && pins.length > 0)
+                    root.options.bar.pinnedApps = pins;
+                const ignored = raw?.dock?.ignoredAppRegexes;
+                if (Array.isArray(ignored) && ignored.length > 0)
+                    root.options.bar.ignoredAppRegexes = ignored;
+            } catch (e) {}
+        }
         if (from >= root.currentConfigVersion) return;
         root.options.configVersion = root.currentConfigVersion;
         root.writeNow();
@@ -718,6 +731,9 @@ Singleton {
                 // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
                 property string hideMode: "always"
                 property bool showTaskbarIcons: true
+                // Taskbar pins (moved from the removed floating dock in v8)
+                property list<string> pinnedApps: ["foot", "thyris", "settings"]
+                property list<string> ignoredAppRegexes: []
                 property bool showTrayButton: true
                 property bool showBatteryButton: true
                 property bool showBatteryPercentage: false
@@ -931,27 +947,6 @@ Singleton {
             property JsonObject crosshair: JsonObject {
                 // Valorant crosshair format. Use https://www.vcrdb.net/builder
                 property string code: "0;P;d;1;0l;10;0o;2;1b;0"
-            }
-
-            property JsonObject dock: JsonObject {
-                property bool enable: true
-                property bool showBackground: true
-                property bool showPinButton: true
-                property bool showMedia: true
-                property bool monochromeIcons: true
-                // with monochrome on: tint the grayscale icons toward the ink
-                // (off = plain grayscale)
-                property bool tintIcons: true
-                property real height: 60
-                property real iconSize: 36
-                property real hoverRegionHeight: 10
-                property bool pinnedOnStartup: false
-                property string hideMode: "hover" // always: docked, pushes windows up | hover: reveal on hover | smart: hidden only while a maximized window is on this workspace
-                property bool hoverToReveal: true // When false, only reveals on empty workspace
-                // Pinned in the dock by default: the terminal, the browser, Settings. Apps not
-                // installed show their initial instead of a broken icon.
-                property list<string> pinnedApps: ["foot", "thyris", "settings"] // IDs of pinned entries
-                property list<string> ignoredAppRegexes: []
             }
 
             property JsonObject interactions: JsonObject {

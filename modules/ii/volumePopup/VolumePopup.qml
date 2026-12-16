@@ -264,28 +264,32 @@ Scope {
                         Item {
                             id: body
                             implicitWidth: 340
-                            // The silhouette hugs its content: two paddings, the master row, the
-                            // slider, their gaps and the audio section's own animated height. The
-                            // layer window stays at full height so it never resizes; only the panel
-                            // drawn inside grows and shrinks, leaving no empty ground at the bottom.
+                            // The silhouette hugs its content: the column's natural
+                            // height (it is top-anchored only, so no feedback
+                            // through the loader) plus the two paddings, capped
+                            // at the panel max. The layer window stays full
+                            // height so it never resizes; only the drawn panel
+                            // grows and shrinks, leaving no empty ground below.
                             implicitHeight: Math.min(
-                                Kit.tokens.space.l + 34
-                                + Kit.tokens.space.m + 28   // the kit slider's implicit height
-                                + Kit.tokens.space.m + output.implicitHeight
-                                + Kit.tokens.space.m + Kit.tokens.space.xl,
+                                bodyColumn.implicitHeight
+                                + Kit.tokens.space.l + Kit.tokens.space.xl,
                                 panelWindow.panelMaxHeight)
 
                             BarDrawerBackground {}
 
                             ColumnLayout {
+                                id: bodyColumn
+                                // Top-anchored only, not fill: a fill-anchored
+                                // column stretches to this body's implicit
+                                // height (the trailing spacer below absorbs the
+                                // surplus as empty ground at the card's foot).
                                 anchors {
-                                    fill: parent
+                                    left: parent.left
+                                    right: parent.right
+                                    top: parent.top
                                     leftMargin: Kit.tokens.space.l
                                     rightMargin: Kit.tokens.space.l
                                     topMargin: Kit.tokens.space.l
-                                    // The silhouette curves in at the bottom; keep the last row
-                                    // above that curve rather than letting it cut the text.
-                                    bottomMargin: Kit.tokens.space.xl
                                 }
                                 spacing: Kit.tokens.space.m
 
