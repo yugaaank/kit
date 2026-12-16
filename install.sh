@@ -145,7 +145,7 @@ DEP_PKGS=(
     quickshell grim slurp wl-clipboard cliphist imagemagick wtype
     xdg-user-dirs python jq fd ripgrep playerctl cava ffmpeg
     brightnessctl matugen libqalculate tesseract wf-recorder hyprpicker
-    upower networkmanager libsecret gnome-keyring glib2 udisks libnotify
+    upower networkmanager libsecret gnome-keyring glib2 udisks2 libnotify
     xdg-utils gtk3 hyprsunset pacman-contrib ydotool fprintd ddcutil
     ttf-jetbrains-mono-nerd
 )
@@ -158,7 +158,7 @@ DEP_CMDS=(
     "brightnessctl:brightnessctl" "matugen:matugen" "qalc:libqalculate"
     "tesseract:tesseract" "wf-recorder:wf-recorder" "hyprpicker:hyprpicker"
     "wpctl:wireplumber" "nmcli:networkmanager" "secret-tool:libsecret"
-    "gio:glib2" "udisksctl:udisks" "notify-send:libnotify"
+    "gio:glib2" "udisksctl:udisks2" "notify-send:libnotify"
     "xdg-open:xdg-utils" "gtk-launch:gtk3" "hyprsunset:hyprsunset"
     "checkupdates:pacman-contrib" "ydotool:ydotool" "ddcutil:ddcutil"
 )
