@@ -4,7 +4,8 @@
 # config on a new system, or just the missing kit lines on an existing
 # one. Hyprland config is never touched. Idempotent: re-running only adds
 # what is missing. Your kit config (~/.config/kit) and shell state
-# (~/.local/state/quickshell/kit) are never touched.
+# (~/.local/state/quickshell/kit) are kept. An existing palette is applied
+# to GTK and KDE according to Kit's wallpaper settings.
 #
 #   ./install.sh [--compositor=eswm|none] [--prefix DIR] [--link]
 #                [--no-deps] [--start] [--dry-run]
@@ -162,7 +163,7 @@ DEP_PKGS=(
     brightnessctl matugen libqalculate tesseract wf-recorder hyprpicker
     upower networkmanager libsecret gnome-keyring glib2 udisks2 libnotify
     xdg-utils gtk3 hyprsunset pacman-contrib ydotool fprintd ddcutil
-    ttf-jetbrains-mono-nerd
+    ttf-jetbrains-mono-nerd adw-gtk-theme gsettings-desktop-schemas kconfig
 )
 # command:package pairs for the still-missing report after an install attempt
 DEP_CMDS=(
@@ -175,6 +176,7 @@ DEP_CMDS=(
     "wpctl:wireplumber" "nmcli:networkmanager" "secret-tool:libsecret"
     "gio:glib2" "udisksctl:udisks2" "notify-send:libnotify"
     "xdg-open:xdg-utils" "gtk-launch:gtk3" "hyprsunset:hyprsunset"
+    "gsettings:glib2" "kwriteconfig6:kconfig"
     "checkupdates:pacman-contrib" "ydotool:ydotool" "ddcutil:ddcutil"
 )
 
@@ -263,6 +265,21 @@ install_venv() {
         run "$venv/bin/pip" install --quiet materialyoucolor pillow \
             || warn "pip install failed — palette generation will fall back to plain colours"
     fi
+}
+
+install_app_themes() {
+    local palette="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/kit/user/generated/colors.json"
+    if [[ ! -s "$palette" ]]; then
+        log "GTK and KDE themes will be generated with the first wallpaper palette"
+        return 0
+    fi
+    if ! jq -e 'type == "object" and (.primary and .background and .onSurface)' "$palette" >/dev/null; then
+        warn "cannot validate Kit palette; leaving app themes unchanged"
+        return 0
+    fi
+    log "applying Kit wallpaper theme settings for GTK and KDE"
+    run bash "$PREFIX/scripts/colors/export_app_themes.sh" "$palette" \
+        || warn "app theme export failed; check GTK and KDE configuration"
 }
 
 # ---------------------------------------------------------------- install/copy
@@ -579,6 +596,7 @@ fi
 install_files
 install_fonts
 install_venv
+install_app_themes
 
 want_eswm=0
 case "$COMPOSITOR" in

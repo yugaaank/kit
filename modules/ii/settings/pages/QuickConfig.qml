@@ -136,75 +136,10 @@ ContentPage {
                         SmallLightDarkPreferenceButton { dark: false }
                         SmallLightDarkPreferenceButton { dark: true }
                     }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        columns: 3
-                        rowSpacing: 2
-                        columnSpacing: 2
-
-                        Repeater {
-                            model: [
-                                { value: "auto",               displayName: Translation.tr("Auto"),        icon: "auto_awesome" },
-                                { value: "scheme-content",     displayName: Translation.tr("Content"),     icon: "image" },
-                                { value: "scheme-expressive",  displayName: Translation.tr("Expressive"),  icon: "palette" },
-                                { value: "scheme-fidelity",    displayName: Translation.tr("Fidelity"),    icon: "equal" },
-                                { value: "scheme-fruit-salad", displayName: Translation.tr("Fruit Salad"), icon: "nutrition" },
-                                { value: "scheme-monochrome",  displayName: Translation.tr("Monochrome"),  icon: "invert_colors" },
-                                { value: "scheme-neutral",     displayName: Translation.tr("Neutral"),     icon: "tonality" },
-                                { value: "scheme-rainbow",     displayName: Translation.tr("Rainbow"),     icon: "gradient" },
-                                { value: "scheme-tonal-spot",  displayName: Translation.tr("Tonal Spot"),  icon: "lens" },
-                            ]
-
-                            delegate: Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: width * 0.6
-                                radius: Appearance.rounding.normal
-
-                                property bool isSelected: Config.options.appearance.palette.type === modelData.value
-                                property bool hovered: hoverArea.containsMouse
-
-                                color: isSelected ? Appearance.colors.colPrimary 
-                                    : hovered ? Appearance.colors.colSecondaryContainerHover 
-                                    : Appearance.colors.colSecondaryContainer
-
-                                MaterialSymbol {
-                                    anchors.top: parent.top
-                                    anchors.left: parent.left
-                                    anchors.margins: 8
-                                    text: modelData.icon
-                                    iconSize: Appearance.font.pixelSize.larger
-                                    color: parent.isSelected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-                                }
-
-                                StyledText {
-                                    anchors.bottom: parent.bottom
-                                    anchors.right: parent.right
-                                    anchors.margins: 8
-                                    text: modelData.displayName
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    font.weight: Font.Medium
-                                    color: parent.isSelected ? Appearance.colors.colOnPrimary : Appearance.colors.colOnPrimaryContainer
-                                }
-
-                                MouseArea {
-                                    id: hoverArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Config.options.appearance.palette.type = modelData.value
-                                        Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --noswitch`])
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
 
-            // The accent: pinned, or taken from the wallpaper. The picker above could only set it -
-            // nothing said which of the two was in force, and nothing could put it back.
+            // The accent: pinned, or taken from the wallpaper.
             RowLayout {
                 id: accentRow
                 Layout.fillWidth: true

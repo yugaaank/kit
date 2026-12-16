@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 
 // A choice with its name under a glyph: the control panel's pill language (a quiet ground and a
-// primary glyph when it is the one) with a label, since nine colour schemes have no names to learn.
+// primary glyph when it is the one) with a label.
 RippleButton {
     id: root
     property string glyph: ""

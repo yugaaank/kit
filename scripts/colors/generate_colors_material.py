@@ -129,6 +129,28 @@ for color in vars(MaterialDynamicColors).keys():
         rgba = color_name.get_hct(scheme).to_rgba()
         material_colors[color] = rgba_to_hex(rgba)
 
+# Keep the wallpaper's hue in the ground, but make the dark shell read like
+# macOS: near-black surfaces with only a trace of the wallpaper hue instead of
+# Material's brighter tonal ladder. Accent and text roles stay wallpaper-based.
+dark_surface_tones = {
+    'background': 5.0,
+    'surface': 6.0,
+    'surfaceDim': 5.0,
+    'surfaceBright': 18.0,
+    'surfaceContainerLowest': 3.0,
+    'surfaceContainerLow': 7.0,
+    'surfaceContainer': 9.0,
+    'surfaceContainerHigh': 12.0,
+    'surfaceContainerHighest': 16.0,
+    'surfaceVariant': 14.0,
+}
+for color, tone in dark_surface_tones.items():
+    if color not in material_colors:
+        continue
+    surface = Hct.from_int(hex_to_argb(material_colors[color]))
+    tinted = Hct.from_hct(surface.hue, min(surface.chroma * 0.06, 1.5), tone)
+    material_colors[color] = argb_to_hex(tinted.to_int())
+
 # Extended material
 if darkmode == True:
     material_colors['success'] = '#B5CCBA'

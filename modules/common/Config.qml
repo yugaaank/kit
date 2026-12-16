@@ -327,8 +327,8 @@ Singleton {
                     }
                 }
                 property JsonObject palette: JsonObject {
-                    // scheme-content: the owner's (2026-10-16), which Tacit's calm palette was made with from dusk.jpg
-                    property string type: "scheme-content" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
+                    // Fidelity keeps the wallpaper's hue and chroma in the dark palette.
+                    property string type: "scheme-fidelity"
                     property string accentColor: ""
                 }
             }

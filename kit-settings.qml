@@ -1383,25 +1383,6 @@ ApplicationWindow {
                         }
                     }
                 }
-                ChoiceRow {
-                    label: "Colour style"
-                    description: ({
-                        "auto": "Picks a style that suits each wallpaper",
-                        "scheme-fidelity": "Keeps the picture's own colours",
-                        "scheme-content": "One quiet tone taken from the picture"
-                    })[Config.options.appearance.palette.type] ?? ""
-                    options: [
-                        { value: "auto", label: "Automatic" },
-                        { value: "scheme-fidelity", label: "True to the picture" },
-                        { value: "scheme-content", label: "One tone" }
-                    ]
-                    current: Config.options.appearance.palette.type
-                    onPicked: value => {
-                        Config.options.appearance.palette.type = value;
-                        // config.json is written late; the script would read the previous scheme
-                        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--type", value]);
-                    }
-                }
                 SettingRow {
                     label: "Accent"
                     description: accentPicker.running ? "Click any colour on the screen, or press Esc"

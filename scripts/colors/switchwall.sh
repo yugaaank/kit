@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Standalone palette generation: wallpaper -> generated/colors.json (+ lock
 # variant, glass measurement and bar luminance) in this shell's own state
-# dir. Replaces Tacit's switchwall.sh, which also drove matugen to rewrite
-# GTK/KDE/Hyprland/terminal themes and read Tacit's session config; none of
-# that happens here. Called by services/Wallpapers.qml (--mode/--image) and
-# modules/ii/lock/Lock.qml (--mode/--colors_lock/--image).
+# dir. It also exports the palette to the user's GTK and KDE/Qt app themes.
+# Called by services/Wallpapers.qml (--mode/--image) and modules/ii/lock/Lock.qml
+# (--mode/--colors_lock/--image).
 set -u
 
 MODE="dark"
 IMAGE=""
 LOCK=0
-SCHEME="scheme-tonal-spot"
+SCHEME="scheme-fidelity"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mode) MODE="${2:-dark}"; shift 2 ;;
@@ -20,6 +19,11 @@ while [[ $# -gt 0 ]]; do
     *) shift ;;
   esac
 done
+
+# Older configs used styles that are no longer offered in Settings.
+case "$SCHEME" in
+  auto|scheme-content|scheme-expressive) SCHEME="scheme-fidelity" ;;
+esac
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/kit"
 GENERATED="$STATE_DIR/user/generated"
@@ -79,4 +83,5 @@ PYEOF
 if [[ "$LOCK" != 1 ]]; then
   "$PY" "$SCRIPT_DIR/seethrough.py" "$IMAGE" "$OUT" >/dev/null 2>&1 || true
   "$PY" "$SCRIPT_DIR/bar_luminance.py" "$IMAGE" >/dev/null 2>&1 || true
+  "$SCRIPT_DIR/export_app_themes.sh" "$OUT" >/dev/null 2>&1 || true
 fi
