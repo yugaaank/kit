@@ -228,12 +228,15 @@ Item {
 
     readonly property var headerGeometry: IslandController.geometryFor(root.headerState)
     readonly property var openGeometry: IslandController.geometryFor("open")
-    // The notch always sits opposite the bar (bar at the bottom -> notch at
-    // the top; bar at the top -> notch at the bottom), so it never merges
-    // into the strip: flushWithBar stays false and the notch keeps its
-    // standalone coves/reserve on its own edge.
-    readonly property bool notchAtBottom: Config.options.bar.show && !Config.options.bar.bottom
-    readonly property bool flushWithBar: false
+    // The notch is always at the top. While the menu bar is at the top it
+    // is single with the bar (flushWithBar: no body at rest - the header
+    // sits in the strip's centre - and the sheet hangs from the strip when
+    // open); with the bar at the bottom or off it stands alone with its
+    // coves and its own reserve.
+    readonly property bool notchAtBottom: false
+    // (No bar background, or pilled style with its transparent strip: no flush -
+    // the solid chip stays, readable on the wallpaper, in the strip's centre row.)
+    readonly property bool flushWithBar: Config.options.bar.show && !Config.options.bar.bottom && Config.options.bar.showBackground && Config.options.bar.style !== "pilled"
     readonly property real barBand: Appearance.sizes.baseBarHeight
     // Hide modes, as the dock's: always shown; hover only while pointed at;
     // smart hidden while a maximized/fullscreen window is focused here.
@@ -245,8 +248,7 @@ Item {
     readonly property bool suppressed: ((hideMode === "smart" && maximizedHere) || hideMode === "hover")
         && !islandHover.hovered && !root.open && !root.peekShowing && !IslandController.recording
     // Hide/unhide with the control panel's motion (SidebarRight): the
-    // chip slides a full chip-height into its edge (top, or bottom when
-    // the notch sits opposite a top bar) and swells back
+    // chip slides a full chip-height into its edge (the top) and swells back
     // from it (0.96), no fade — out on the decelerated close, in on the
     // spatial spring, overshoot and all. The root's bounds never move,
     // so hover still tracks the resting chip's place while it is away.
@@ -813,7 +815,7 @@ Item {
         }
 
         // The header: the time in the centre, wings for the state. Always the chip-height,
-        // at the top edge normally, at the bottom edge when the notch sits opposite a top bar.
+        // at the top edge: inside the strip's band while flush with a top bar.
         IslandHeader {
             id: header
             anchors.top: root.notchAtBottom ? undefined : parent.top

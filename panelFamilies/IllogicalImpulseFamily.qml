@@ -86,9 +86,13 @@ Scope {
     // notch replaced them, and turning the notch off used to bring the end-4 bar back.
     // The top strip (Settings > Bar). Off: the shell falls back to the pre-bar layout (no
     // strip, notch standalone, control panel bottom-right, notifications at the top corner).
-    // Load order affects layer stacking; NewBar last so Island stacks above it.
+    // Stacking between the notch and the strip is settled by layer, not load order (Island.qml).
     PanelLoader { extraCondition: Config.options.island.enable; component: Island {} }
     PanelLoader { extraCondition: Config.options.bar.show; component: NewBar {} }
+    // The taskbar on its own bottom strip, only while the menu bar is at
+    // the top (the notch then sits in the bar's centre). With the bar at
+    // the bottom the taskbar stays inside it.
+    PanelLoader { extraCondition: Config.options.bar.show && !Config.options.bar.bottom && Config.options.bar.showTaskbarIcons; component: BottomTaskbar {} }
     Connections {
         target: Config.options.bar
         function onShowChanged() {

@@ -19,6 +19,10 @@ RowLayout {
     property real to: slider.to
     property real textWidth: 120
     property bool showLabel: true
+    // For commit-on-release handlers: valueChanged fires all through a drag
+    // (each tick a config write + file reload), moved fires when the drag ends.
+    property alias pressed: slider.pressed
+    signal moved
 
     RowLayout {
         id: row
@@ -44,5 +48,6 @@ RowLayout {
         value: root.value
         from: root.from
         to: root.to
+        onMoved: root.moved()
     }
 }

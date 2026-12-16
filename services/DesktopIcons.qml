@@ -16,6 +16,9 @@ import qs.modules.common.functions
  * Files job (Jobs, scripts/files/job.sh), so each one has its Undo and reports as Files' do.
  * A file with no saved place joins the end of the order; dragging icons reorders it. (The grid
  * order replaced Tacit's freeform places: an old desktopicons.json migrates on first load.)
+ * In free mode the same drags drop the icons where they let go instead: places are saved as
+ * fractions of the screen (freePlaces, same file), so they survive a resolution change, and the
+ * order is kept untouched — switching back to the grid shows it again.
  */
 Singleton {
     id: root
@@ -23,7 +26,9 @@ Singleton {
     readonly property string home: FileUtils.trimFileProtocol(Directories.home)
     property string dir: root.home + "/Desktop"
     property bool hidden: false
+    property bool freeMode: false       // false: the grid; true: icons sit where they were dropped
     property var order: []             // file names in grid order (the saved arrangement)
+    property var freePlaces: ({})      // file name -> [x, y] as fractions of the screen, free mode only
     property var legacyPlaces: ({})    // pre-grid freeform places, migrated to order on first load
     property bool migrated: false
     property var entries: []           // [{ name, path, dir, glyph, picture, icon, label }], folders first, then oldest first
@@ -233,24 +238,50 @@ Singleton {
         if (root.loaded)
             saveTimer.restart();
     }
-    Timer { id: saveTimer; interval: 400; onTriggered: stateFile.setText(JSON.stringify({ "hidden": root.hidden, "order": root.order.filter(n => root.entry(n) !== null) })) }
+    Timer {
+        id: saveTimer; interval: 400
+        onTriggered: {
+            const fp = ({});
+            for (const n in root.freePlaces)
+                if (root.entry(n) !== null)
+                    fp[n] = root.freePlaces[n];
+            stateFile.setText(JSON.stringify({ "hidden": root.hidden, "mode": root.freeMode ? "free" : "snap", "order": root.order.filter(n => root.entry(n) !== null), "freePlaces": fp }));
+        }
+    }
     FileView {
         id: stateFile
         path: Qt.resolvedUrl(root.filePath)
+        // watched: Settings is its own process and writes this file too (its Desktop page
+        // carries the same toggles); without this the shell would only see them on a restart
+        watchChanges: true
         onLoaded: {
             try {
                 const s = JSON.parse(stateFile.text());
-                root.hidden = s.hidden === true;
-                if (Array.isArray(s.order))
-                    root.order = s.order.filter(n => typeof n === "string");
+                const nextOrder = Array.isArray(s.order) ? s.order.filter(n => typeof n === "string") : root.order;
+                const fp = ({});
+                for (const k in (s.freePlaces ?? ({})))
+                    if (Array.isArray(s.freePlaces[k]) && s.freePlaces[k].length === 2 && typeof s.freePlaces[k][0] === "number" && typeof s.freePlaces[k][1] === "number")
+                        fp[k] = s.freePlaces[k];
                 const p = ({});
                 for (const k in (s.places ?? ({})))
                     if (Array.isArray(s.places[k]) && s.places[k].length === 2)
                         p[k] = s.places[k];
-                root.legacyPlaces = p;
+                // our own saves echo back through the watcher; applying the same state
+                // again would rebuild every icon for nothing
+                const same = (s.hidden === true) === root.hidden && (s.mode === "free") === root.freeMode
+                    && JSON.stringify(nextOrder) === JSON.stringify(root.order)
+                    && JSON.stringify(fp) === JSON.stringify(root.freePlaces)
+                    && JSON.stringify(p) === JSON.stringify(root.legacyPlaces);
+                if (!same) {
+                    root.hidden = s.hidden === true;
+                    root.freeMode = s.mode === "free";
+                    root.order = nextOrder;
+                    root.freePlaces = fp;
+                    root.legacyPlaces = p;
+                    root.refresh();   // the saved order applies as soon as it lands
+                }
             } catch (e) {}
             root.loaded = true;
-            root.refresh();   // the saved order applies as soon as it lands
         }
         onLoadFailed: root.loaded = true
         Component.onCompleted: reload()
@@ -258,6 +289,36 @@ Singleton {
     function setHidden(v) {
         root.hidden = v;
         root.save();
+    }
+    function setFreeMode(v) {
+        if (root.freeMode === v)
+            return;
+        root.freeMode = v;
+        root.save();
+    }
+    // free places land as a batch: the dragged names -> [fx, fy]; one save, one rebuild
+    // of the board (the reassignment is what the board's bindings listen for)
+    function setFreePlaces(places) {
+        const merged = Object.assign({}, root.freePlaces);
+        for (const n in places)
+            merged[n] = places[n];
+        root.freePlaces = merged;
+        root.save();
+    }
+    // For the Settings app, which runs in its own process: its toggles are asked of the shell
+    // over IPC (a file write alone does not reach a running shell; the watcher misses writes
+    // that land while it reloads), and saved here as usual.
+    IpcHandler {
+        target: "desktopIcons"
+        function freeOn(): bool {
+            return root.freeMode;
+        }
+        function applyFree(on: bool): void {
+            root.setFreeMode(on);
+        }
+        function applyHidden(hidden: bool): void {
+            root.setHidden(hidden);
+        }
     }
     // drag-drop: the dragged names (the selection, in display order) land as a
     // block starting at target in the grid order; everyone else closes up
@@ -347,6 +408,12 @@ Singleton {
         if (!e || clean.length === 0 || clean === name || clean.includes("/") || root.nameTaken(clean, name))
             return;
         root.order = root.order.map(n => n === name ? clean : n);
+        if (root.freePlaces[name] !== undefined) {
+            const fp = Object.assign({}, root.freePlaces);
+            fp[clean] = fp[name];
+            delete fp[name];
+            root.freePlaces = fp;
+        }
         if (root.order.includes(clean))
             root.save();
         root.selected = [clean];

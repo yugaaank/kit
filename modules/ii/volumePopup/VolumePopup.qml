@@ -87,7 +87,7 @@ Scope {
         }
 
         exclusiveZone: 0
-        readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
+        readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.style === "pilled" || Config.options.bar.drawerStyle !== "attached")
         // The cove and the window's measure. The body is 340 wide; the extra cove is where the
         // silhouette flares into the strip, like the control panel's own cove.
         readonly property int cove: floating ? 0 : 12

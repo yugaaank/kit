@@ -33,14 +33,23 @@ Item {
     readonly property Item maskItem: barMask
     implicitHeight: Appearance.sizes.baseBarHeight + (hideMode === "always" ? 0 : 8)
 
-                readonly property color leftInkMain: BarContrast.inkMain("left")
-                readonly property color leftInkSec: BarContrast.inkSec("left")
+                // Pilled style (Settings > Bar): no strip ground; the left and
+                // right groups carry their own pill ground, so their inks are
+                // the plain Tacit inks on that ground, whatever the wallpaper
+                // contrast or the background setting say. The centre keeps the
+                // wallpaper-contrast inks (its ground is whatever is behind).
+                readonly property bool pilled: Config.options.bar.style === "pilled"
+                // Uniform space above/below the pills: inset from the strip's edges;
+                readonly property real pillHeight: Appearance.sizes.baseBarHeight - Tacit.space.xs * 2
+                readonly property bool barGround: Config.options.bar.showBackground && !root.pilled
+                readonly property color leftInkMain: pilled ? Tacit.inkMain : BarContrast.inkMain("left")
+                readonly property color leftInkSec: pilled ? Tacit.inkSec : BarContrast.inkSec("left")
                 readonly property color centreInkMain: BarContrast.inkMain("center")
                 readonly property color centreInkSec: BarContrast.inkSec("center")
                 readonly property color centreInkFaint: BarContrast.inkFaint("center")
-                readonly property color rightInkMain: BarContrast.inkMain("right")
-                readonly property color rightInkSec: BarContrast.inkSec("right")
-                readonly property color rightInkMeta: BarContrast.inkMeta("right")
+                readonly property color rightInkMain: pilled ? Tacit.inkMain : BarContrast.inkMain("right")
+                readonly property color rightInkSec: pilled ? Tacit.inkSec : BarContrast.inkSec("right")
+                readonly property color rightInkMeta: pilled ? Tacit.inkMeta : BarContrast.inkMeta("right")
 
                 // Hide modes, as the drawers' reveal: always
                 // shown; hover only at the top edge; smart hidden while a
@@ -110,18 +119,18 @@ Item {
                 Rectangle {
                     id: strip
                     anchors.fill: parent
-                    color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : "transparent"
+                    color: root.barGround ? Appearance.colors.colBarFrost : "transparent"
                 }
                 Rectangle {
                     anchors.fill: parent
-                    visible: Config.options.bar.showBackground
+                    visible: root.barGround
                     color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
                 }
                 // Clear's blur arrives at full strength and so do the picture's colours. The veil
                 // takes the colour out of them and leaves the picture in place (Clear only).
                 Rectangle {
                     anchors.fill: parent
-                    visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
+                    visible: root.barGround && Appearance.colors.colBarVeil.a > 0
                     color: Appearance.colors.colBarVeil
                 }
                 // The docked bar's depth cue (Apple's material separator):
@@ -133,7 +142,7 @@ Item {
                     anchors.right: parent.right
                     y: Config.options.bar.bottom ? 0 : Appearance.sizes.baseBarHeight - 1
                     height: 1
-                    visible: Config.options.bar.showBackground
+                    visible: root.barGround
                     color: Appearance.colors.colLayer0Border
                 }
 
@@ -147,7 +156,10 @@ Item {
                         id: zoneScrim
                         required property string modelData
                         required property int index
-                        visible: !Config.options.bar.showBackground && Config.options.bar.showShadow
+                        // Pilled: the outer zones have their own pill ground; only the
+                        // centre (no ground of its own) keeps the readability scrim.
+                        visible: (root.pilled ? (modelData === "center" && !Config.options.bar.showBackground)
+                            : !Config.options.bar.showBackground) && Config.options.bar.showShadow
                         x: parent.width * index / 3
                         width: parent.width / 3
                         anchors.top: parent.top
@@ -181,9 +193,47 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
 
+                        // Pilled style: the group's own ground, width following its
+                        // content, inset from the strip's top and bottom edges by
+                        // Tacit.space.xs (buttons shrink to the pill's height).
+                        Rectangle {
+                            visible: root.pilled
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: leftRow.implicitWidth > 0 ? leftRow.implicitWidth + Tacit.space.m * 2 : 0
+                            height: root.pillHeight
+                            radius: Config.options.bar.pillRadius
+                            color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : Appearance.colors.colDockSurface
+                            border.width: 1
+                            border.color: Appearance.colors.colLayer0Border
+
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: Appearance.animationCurves.expressiveFastSpatialDuration
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Config.options.bar.pillRadius
+                                visible: Config.options.bar.showBackground
+                                color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Config.options.bar.pillRadius
+                                visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
+                                color: Appearance.colors.colBarVeil
+                            }
+                        }
+
                         RowLayout {
+                            id: leftRow
                             anchors {
                                 left: parent.left
+                                leftMargin: root.pilled ? Tacit.space.m : 0
                                 verticalCenter: parent.verticalCenter
                             }
                             spacing: Tacit.space.m
@@ -193,6 +243,7 @@ Item {
                             // shell's palette is only the workspace grid and Super+/.
                             BarActionButton {
                                 id: circlePlaceholderButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 // The right-hand buttons' ink, so its hover wash matches
                                 // theirs even when the zones contrast differently.
                                 ink: root.rightInkMain
@@ -283,6 +334,9 @@ Item {
                     // running apps (minimized included, as a taskbar keeps them);
                     // BarTaskButton carries the click states: focus/restore,
                     // minimize the focused window, maximize, the Dock menu.
+                    // Only with the bar at the bottom: at the top the notch
+                    // takes the centre (single with the bar) and the taskbar
+                    // keeps the bottom edge (BottomTaskbar.qml).
                     Item {
                         id: centreZone
                         Layout.fillWidth: true
@@ -293,6 +347,7 @@ Item {
                             id: centreRow
                             anchors.centerIn: parent
                             spacing: Tacit.space.xs
+                            visible: Config.options.bar.bottom
 
                             readonly property var pinnedApps: (TaskbarApps.apps ?? []).filter(a => a.pinned)
                             readonly property var runningApps: (TaskbarApps.apps ?? []).filter(a => !a.pinned && a.toplevels.length > 0)
@@ -309,6 +364,7 @@ Item {
                                 BarTaskButton {
                                     required property var modelData
                                     appToplevel: modelData
+                                    reportDock: Config.options.bar.bottom
                                     barBottom: Config.options.bar.bottom
                                     screen: root.screen
                                     windowHeight: root.implicitHeight
@@ -337,6 +393,7 @@ Item {
                                 BarTaskButton {
                                     required property var modelData
                                     appToplevel: modelData
+                                    reportDock: Config.options.bar.bottom
                                     barBottom: Config.options.bar.bottom
                                     screen: root.screen
                                     windowHeight: root.implicitHeight
@@ -355,9 +412,45 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
 
+                        // Pilled style: the group's own ground (see the left pill).
+                        Rectangle {
+                            visible: root.pilled
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: rightRow.implicitWidth > 0 ? rightRow.implicitWidth + Tacit.space.m * 2 : 0
+                            height: root.pillHeight
+                            radius: Config.options.bar.pillRadius
+                            color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : Appearance.colors.colDockSurface
+                            border.width: 1
+                            border.color: Appearance.colors.colLayer0Border
+
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: Appearance.animationCurves.expressiveFastSpatialDuration
+                                    easing.type: Easing.BezierSpline
+                                    easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
+                                }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Config.options.bar.pillRadius
+                                visible: Config.options.bar.showBackground
+                                color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Config.options.bar.pillRadius
+                                visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
+                                color: Appearance.colors.colBarVeil
+                            }
+                        }
+
                         RowLayout {
+                            id: rightRow
                             anchors {
                                 right: parent.right
+                                rightMargin: root.pilled ? Tacit.space.m : 0
                                 verticalCenter: parent.verticalCenter
                             }
                             spacing: Tacit.space.xs
@@ -365,6 +458,7 @@ Item {
                             // --- Indicators ---
                             BarActionButton {
                                 id: trayButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 show: Config.options.bar.showTrayButton
                                 ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom
@@ -378,7 +472,7 @@ Item {
                                 visible: Config.options.bar.showBatteryButton && Battery.available
                                 Layout.alignment: Qt.AlignVCenter
                                 implicitWidth: Math.max(Appearance.sizes.baseBarHeight, batteryRow.implicitWidth + Tacit.space.m)
-                                implicitHeight: Appearance.sizes.baseBarHeight
+                                implicitHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 readonly property bool showBatteryPercent: Config.options.bar.showBatteryPercentage && Battery.available
                                 activeFocusOnTab: true
                                 Accessible.role: Accessible.Button
@@ -442,6 +536,7 @@ Item {
                             }
                             BarActionButton {
                                 id: networkButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 show: Config.options.bar.showNetworkButton
                                 ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom
@@ -452,6 +547,7 @@ Item {
                             }
                             BarActionButton {
                                 id: volumeButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 show: Config.options.bar.showVolumeButton
                                 ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom
@@ -462,6 +558,7 @@ Item {
                             }
                             BarActionButton {
                                 id: brightnessButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 show: Config.options.bar.showBrightnessButton
                                 ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom
@@ -475,6 +572,7 @@ Item {
                             // (quickshell:sidebarRightToggle -> GlobalStates.sidebarRightOpen).
                             BarActionButton {
                                 id: controlButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
                                 show: Config.options.bar.showControlButton
                                 ink: root.rightInkMain
                                 barBottom: Config.options.bar.bottom

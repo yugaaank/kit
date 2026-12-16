@@ -5,10 +5,11 @@ import qs.modules.common.widgets
 import Tacit.Kit as K
 
 /**
- * One Desktop file in its grid cell: a press selects (Ctrl adds, Shift extends), a drag moves
- * the selection (the cell keeps its slot while the drag lasts; letting go reorders the grid),
- * a double click opens, a right click opens the tag's menu. The cell's place comes from its
- * index in the order (the board's slots, animated like Ambxst's).
+ * One Desktop file in its cell: a press selects (Ctrl adds, Shift extends), a drag moves
+ * the selection (in the grid the dragged cells step slot to slot while it lasts and letting
+ * go reorders it; in free mode they follow freely and land where they let go), a double click opens,
+ * a right click opens the tag's menu. The cell's place comes from the board (iconPos: its
+ * slot in the order, animated like Ambxst's, or its saved free place).
  */
 Item {
     id: entry
@@ -18,8 +19,8 @@ Item {
     readonly property string name: info.name
     width: desk.cell
     height: desk.cell
-    x: desk.slotX(index)
-    y: desk.slotY(index)
+    x: desk.iconPos(index).x
+    y: desk.iconPos(index).y
 
     Behavior on x { enabled: !entry.desk.dragging; Anim {} }
     Behavior on y { enabled: !entry.desk.dragging; Anim {} }
@@ -38,7 +39,7 @@ Item {
         ring: DesktopIcons.cursor === entry.name
         nameTaken: n => DesktopIcons.nameTaken(n, entry.name)
         z: entry.desk.dragging && selected ? 10 : 0
-        transform: Translate { x: entry.desk.dragging && tag.selected ? entry.desk.dragDx : 0; y: entry.desk.dragging && tag.selected ? entry.desk.dragDy : 0 }
+        transform: Translate { x: entry.desk.dragging && tag.selected ? entry.desk.dragDxFor(entry.index) : 0; y: entry.desk.dragging && tag.selected ? entry.desk.dragDyFor(entry.index) : 0 }
         onRenamed: to => { DesktopIcons.rename(entry.name, to); entry.desk.forceActiveFocus(); }
         onEditDone: { DesktopIcons.editing = ""; entry.desk.forceActiveFocus(); }
         Component.onCompleted: entry.desk.register(entry.name, tag)

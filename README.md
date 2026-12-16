@@ -16,8 +16,8 @@ for each). Wallpapers are skwd-wall's job in both sessions (`Super+,`).
 
 The installer checks for the runtime tools, copies this repo (minus `.git`)
 to the prefix, and adds only what's missing to the compositor configs:
-autostart, `Super+,` (the skwd-wall picker), `Super+Shift+S` (frozen-frame
-screenshot) and `Super+I` (Settings), plus `KIT_SHELL` for Hyprland's lua
+autostart, `Super+,` (the skwd-wall picker), `Super+Shift+S` (select an area
+with slurp and capture it with grim) and `Super+I` (Settings), plus `KIT_SHELL` for Hyprland's lua
 layout. Both the dots-hyprland `custom/` lua layout and a classic
 `hyprland.conf` are supported, as is eswm's Lua config. Re-running is safe;
 `--uninstall` removes the copy and every line it added. Your config and
@@ -92,7 +92,8 @@ scripts/settings/open.sh [page]   # or --toggle
   both sessions. Praxis, Pinax/Files,
   Graphis, Viewer, Activity, the store, setup/welcome/bootlock, the
   Hyprland/Niri session config, portal pickers, the equalizer, the old bars
-  and the screenshot region selector are deleted outright.
+  and the old screenshot region selector are deleted outright; `Super+Shift+S`
+  uses the installed `scripts/screenshot.sh` helper.
 - Coexistence notes: running this next to an installed Tacit is fine for
   testing (its bar sits below Tacit's reserved zone), but the second
   instance's Polkit agent and notification/tray watchers lose to the first.

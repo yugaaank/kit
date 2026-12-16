@@ -8,12 +8,15 @@ import qs.services
 import qs.modules.common
 
 /**
- * The Dynamic Island: one layer window per screen at the edge opposite the bar
- * (bar at the bottom -> notch at the top; bar at the top -> notch at the
- * bottom; bar off -> notch at the top), holding the morphing container.
- * The window itself never moves or resizes - only IslandContent does - so the reserved zone stays
- * constant and windows never jitter. It stays mapped while the screen is locked too: only the notch
- * inside it goes at lock and comes back at unlock.
+ * The Dynamic Island: one layer window per screen at the top edge, holding
+ * the morphing container. It is single with the menu bar while the bar is
+ * at the top (flushWithBar in IslandContent: no body at rest, the header
+ * sits in the strip's centre, and the bar's own reserve covers the edge);
+ * with the bar at the bottom, or off, the notch stands alone at the top
+ * with its own reserve. The window itself never moves or resizes - only
+ * IslandContent does - so the reserved zone stays constant and windows
+ * never jitter. It stays mapped while the screen is locked too: only the
+ * notch inside it goes at lock and comes back at unlock.
  */
 Scope {
     id: island
@@ -33,16 +36,9 @@ Scope {
             active: true
             required property ShellScreen modelData
 
-            // The notch sits opposite the bar, and flipping anchors on a
-            // mapped layer surface does not cleanly reposition it (the
-            // window stretches between edges and stays wrong until the
-            // shell restarts). Recreate the window on the flip instead:
-            // fresh surface, correct anchor from birth.
-            readonly property bool notchAtBottom: Config.options.bar.show && !Config.options.bar.bottom
-            onNotchAtBottomChanged: {
-                islandLoader.active = false;
-                Qt.callLater(() => islandLoader.active = true);
-            }
+            // The notch no longer flips edges, so the window never needs
+            // recreating: it is anchored to the top from birth in every bar
+            // position, and only IslandContent's flush state changes.
 
             component: PanelWindow {
                 id: islandRoot
@@ -78,9 +74,14 @@ Scope {
                     && !MprisController.playsIn(fullscreenWindow, MprisController.activePlayer)
                 // Top is buried under a fullscreen window, which puts the notch behind a game or
                 // film with no map/unmap flicker. Overlay is only for the deliberate case where a
-                // different app plays music in fullscreen. The panel family creates the bar after
-                // the notch, so on this same layer the notch stacks above the strip.
-                WlrLayershell.layer: overFullscreen ? WlrLayer.Overlay : WlrLayer.Top
+                // different app plays music in fullscreen - plus the merged case below.
+                // Merged with a top bar (mergedWithBar: flush in the strip's centre), the notch
+                // must draw OVER the strip. Same-layer stacking between two surfaces depends on
+                // creation order and the compositor (seen both ways), so do not rely on it: ride
+                // the Overlay layer while no fullscreen window is up. When one is up the bar is
+                // buried under it, so the notch drops to Top with it (the media case above still
+                // lifts it back to Overlay).
+                WlrLayershell.layer: (islandRoot.overFullscreen || (islandRoot.mergedWithBar && islandRoot.fullscreenWindow === null)) ? WlrLayer.Overlay : WlrLayer.Top
                 color: "transparent"
 
                 // Window-aware means honest: the reserve is exactly the resting header (34px)
@@ -89,17 +90,29 @@ Scope {
                 // width only, and the clicked sheet OVERLAYS windows like a menu does - so
                 // nothing on the desktop ever reflows because of the notch, and nothing moves
                 // under the pointer.
-                // The notch sits opposite the bar: bar at the bottom -> notch
-                // at the top; bar at the top -> notch at the bottom; bar off
-                // -> notch at the top. It keeps its own reserve on its edge
-                // in every case. In the notch's hide modes (not "always")
-                // there is no reserve either: it overlays maximized windows
-                // on reveal.
+                // The notch is always at the top. Single with the menu bar
+                // while the bar is at the top: then the bar's own reserve
+                // covers the edge and the notch reserves nothing (two
+                // reserves on one edge would push windows down twice as
+                // far). Bar at the bottom or off: the notch stands alone
+                // and keeps its own reserve. In the notch's hide modes
+                // (not "always") there is no reserve either: it overlays
+                // maximized windows on reveal.
                 readonly property bool barShown: Config.options.bar.show
-                readonly property bool notchAtBottom: islandRoot.barShown && !Config.options.bar.bottom
+                readonly property bool notchAtBottom: false
+                // Merged for reserve/stacking also in pilled style (transparent strip):
+                // the bar's reserve covers this edge either way, and on eswm the window
+                // must still pull up over the strip. (Flush has its own gate, below.)
+                readonly property bool mergedWithBar: islandRoot.barShown && !Config.options.bar.bottom
+                    && (Config.options.bar.showBackground || Config.options.bar.style === "pilled")
+                // The reserve the top bar holds on this edge (NewBar's exclusive zone):
+                // eswm places this window below it instead of overlapping the bar, so the
+                // merged notch sat a bar-height under the strip (measured on screen).
+                readonly property int barReserve: Config.options.bar.hideMode === "always"
+                    ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0
                 readonly property bool notchShown: Config.options.island.enable
                     && (!(Config.options.island.screenList?.length) || Config.options.island.screenList.includes(islandRoot.screen?.name ?? ""))
-                readonly property int reserveZone: (islandRoot.notchShown && Config.options.island.hideMode === "always")
+                readonly property int reserveZone: (islandRoot.notchShown && Config.options.island.hideMode === "always" && !islandRoot.mergedWithBar)
                     ? (WM.compositor === "eswm"
                         ? Math.round(34 * IslandController.notchScale) + Config.options.island.topMargin + 3
                         : (Config.options.island.reservedHeight + Config.options.island.topMargin))
@@ -120,6 +133,10 @@ Scope {
                     top: !islandRoot.notchAtBottom
                     bottom: islandRoot.notchAtBottom
                 }
+                // Pull the window back up over the bar on eswm (see barReserve above):
+                // overlap the strip instead of sitting under it. Hyprland places the
+                // surface at the edge as anchored, no compensation needed or wanted.
+                margins.top: (islandRoot.mergedWithBar && WM.compositor === "eswm") ? -islandRoot.barReserve : 0
 
                 implicitWidth: 860
                 implicitHeight: 540 + Config.options.island.topMargin
@@ -237,9 +254,10 @@ Scope {
                     // (IslandContent.hideProgress, Apple-fashion);
                     // hover still tracks underneath, so pointing at its
                     // place calls it back
-                    // On the bar's opposite edge: at the top it sits flush when
-                    // the bar is shown (bottom) and at its margin when the bar
-                    // is off; at the bottom it sits at its margin above the edge.
+                    // At the top edge: flush (margin 0) while any bar is
+                    // shown - merged into a top bar, or at the screen's top
+                    // corner above a bottom one - and at its margin when the
+                    // bar is off.
                     visible: islandRoot.contentShown
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: islandRoot.notchAtBottom ? undefined : parent.top

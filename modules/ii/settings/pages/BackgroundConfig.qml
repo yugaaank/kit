@@ -380,6 +380,36 @@ ContentPage {
         }
 
         ContentSection {
+            icon: "desktop_windows"
+            shape: MaterialShape.Shape.Pill
+            title: Translation.tr("Desktop icons")
+
+            GroupedList {
+                ConfigSwitch {
+                    buttonIcon: "desktop_windows"
+                    text: Translation.tr("Show desktop icons")
+                    checked: !DesktopIcons.hidden
+                    onSwitched: (value) => {
+                        DesktopIcons.setHidden(!value);
+                    }
+                }
+
+                ConfigSelectionArray {
+                    text: Translation.tr("Icon arrangement")
+                    icon: "grid_view"
+                    currentValue: DesktopIcons.freeMode ? "free" : "snap"
+                    options: [
+                        { "displayName": Translation.tr("Snap to grid"), "icon": "grid_view", "value": "snap" },
+                        { "displayName": Translation.tr("Free"),          "icon": "drag_pan",  "value": "free" },
+                    ]
+                    onSelected: newValue => {
+                        DesktopIcons.setFreeMode(newValue === "free");
+                    }
+                }
+            }
+        }
+
+        ContentSection {
             id: settingsClock
             icon: "clock_loader_40"
             shape: MaterialShape.Shape.Bun

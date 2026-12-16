@@ -23,6 +23,10 @@ Item {
 
     required property var appToplevel
     property bool barBottom: false
+    // Only the live taskbar reports dock rects (see reportDockRect): the
+    // other container's buttons may still exist hidden (the strip's centre
+    // while the bar is at the top) and must not claim the minimize target.
+    property bool reportDock: true
     // the bar's screen and window height, passed by BarStrip: layer
     // windows expose neither reliably through Item.window
     property var screen: null
@@ -143,10 +147,29 @@ Item {
     }
 
     // Report this entry's on-screen rect to the eswm dock backend, keyed by
-    // every window of the app, so minimize/restore slides travel here
-    // wherever the bar sits. No-ops off eswm.
+    // every window of the app, so minimize/restore slides travel here.
+    // Only the live taskbar reports (reportDock): animations always follow
+    // the taskbar, never a hidden duplicate. No-ops off eswm.
     property var dockRectIds: []
+    property var lastDockRect: null
+    onReportDockChanged: reportDockRect()
+    // Withdraw only rects this entry itself last reported (see
+    // EsBackend.clearDockFrontendRectIf): the other container may already
+    // own the same window ids after a bar-position flip.
+    function clearOwnDockRects() {
+        const backend = WM.backend;
+        if (backend?.clearDockFrontendRectIf && root.lastDockRect)
+            root.dockRectIds.forEach(id => backend.clearDockFrontendRectIf(id, root.lastDockRect));
+        else if (backend?.clearDockFrontendRect)
+            root.dockRectIds.forEach(id => backend.clearDockFrontendRect(id));
+        root.dockRectIds = [];
+        root.lastDockRect = null;
+    }
     function reportDockRect() {
+        if (!root.reportDock) {
+            root.clearOwnDockRects();
+            return;
+        }
         if (WM.compositor !== "eswm" || !root.width)
             return;
         const backend = WM.backend; // EsBackend instance (a plain type, not a singleton)
@@ -164,9 +187,14 @@ Item {
         const rect = ({ "x": g.x + p.x, "y": winTop + p.y, "width": root.width, "height": root.height });
         const ids = root.toplevels.map(t => t.id);
         for (const oldId of root.dockRectIds)
-            if (!ids.includes(oldId))
-                backend.clearDockFrontendRect(oldId);
+            if (!ids.includes(oldId)) {
+                if (backend.clearDockFrontendRectIf && root.lastDockRect)
+                    backend.clearDockFrontendRectIf(oldId, root.lastDockRect);
+                else
+                    backend.clearDockFrontendRect(oldId);
+            }
         root.dockRectIds = ids;
+        root.lastDockRect = rect;
         for (const id of ids)
             backend.setDockFrontendRect(id, rect);
     }
@@ -176,12 +204,7 @@ Item {
     onWidthChanged: reportDockRect()
     onHeightChanged: reportDockRect()
     onToplevelsChanged: reportDockRect()
-    Component.onDestruction: {
-        const backend = WM.backend;
-        if (backend?.clearDockFrontendRect)
-            for (const id of root.dockRectIds)
-                backend.clearDockFrontendRect(id);
-    }
+    Component.onDestruction: root.clearOwnDockRects()
 
     function activate() {
         if (!root.running) {

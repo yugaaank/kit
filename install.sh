@@ -115,6 +115,21 @@ ensure_bind() {
     ensure_line "$file" "$line"
 }
 
+# Update the screenshot bind written by older installers. The script opens
+# slurp's area selector, then captures the selection with grim.
+upgrade_screenshot_bind() {
+    local file="$1" old="$2" new="$3"
+    grep -Fq "$old" "$file" || return 0
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would update the screenshot bind in $file"
+        return 0
+    fi
+    awk -v old="$old" -v new="$new" '
+        { pos = index($0, old); if (pos) print substr($0, 1, pos - 1) new substr($0, pos + length(old)); else print }
+    ' "$file" > "$file.kit-tmp" && mv "$file.kit-tmp" "$file"
+    log "updated the screenshot bind in $file"
+}
+
 # remove every line carrying the kit-install tag (lua files)
 strip_tagged() {
     local file="$1"
@@ -184,8 +199,18 @@ install_deps() {
     if command -v pacman >/dev/null 2>&1; then
         local sudo_cmd=()
         [[ $(id -u) -ne 0 ]] && sudo_cmd=(sudo)
-        if ! run "${sudo_cmd[@]}" pacman -S --needed --noconfirm "${DEP_PKGS[@]}"; then
-            warn "pacman install failed — continuing; affected features degrade on their own"
+        if ! run "${sudo_cmd[@]}" pacman -Sy --needed --noconfirm "${DEP_PKGS[@]}"; then
+            # One package failing to download (a mirror 404ing a version the
+            # local database already moved past) aborts the whole bulk
+            # transaction — quickshell included. Retry one by one so a
+            # single failure only costs that one package.
+            warn "bulk install failed — retrying packages one by one"
+            local failed=()
+            local pkg
+            for pkg in "${DEP_PKGS[@]}"; do
+                run "${sudo_cmd[@]}" pacman -S --needed --noconfirm "$pkg" || failed+=("$pkg")
+            done
+            [[ ${#failed[@]} -gt 0 ]] && warn "could not install: ${failed[*]} (features using them degrade on their own)"
         fi
     else
         warn "pacman not found (non-Arch?): install these packages with your distro's tool: ${DEP_PKGS[*]}"
@@ -365,8 +390,8 @@ es.bind_cmd("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
 es.bind_cmd("XF86MonBrightnessUp", "brightnessctl set +5%")
 es.bind_cmd("XF86MonBrightnessDown", "brightnessctl set 5%-")
 
--- Frozen-frame region screenshot
-es.bind_cmd("Super+Shift+s", kit_dir .. "/scripts/screenshot-frozen.sh")
+-- Area screenshot (slurp + grim)
+es.bind_cmd("Super+Shift+s", "bash " .. kit_dir .. "/scripts/screenshot.sh")
 
 -- Quit eswm
 es.bind("Super+Shift+Q", "quit")
@@ -459,7 +484,13 @@ eswm() {
     ensure_bind "$conf" "Super+comma" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_bind "$conf" "Ctrl+Alt+w" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_bind "$conf" "Super+r" "es.bind_cmd(\"Super+r\", \"qs -p $PREFIX/shell.qml reload\")"
-    ensure_bind "$conf" "Super+Shift+s" "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")"
+    upgrade_screenshot_bind "$conf" \
+        "es.bind_cmd(\"Super+Shift+s\", \"$PREFIX/scripts/screenshot-frozen.sh\")" \
+        "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot.sh\")"
+    upgrade_screenshot_bind "$conf" \
+        "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot-frozen.sh\")" \
+        "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot.sh\")"
+    ensure_bind "$conf" "Super+Shift+s" "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot.sh\")"
     ensure_bind "$conf" "Super+i" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
     ensure_bind "$conf" "Super+Escape" "es.bind_cmd(\"Super+Escape\", \"qs -p $PREFIX/shell.qml ipc call session toggle\")"
     ensure_bind "$conf" "Super+l" "es.bind_cmd(\"Super+l\", \"qs -p $PREFIX/shell.qml ipc call lock activate\")"

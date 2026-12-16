@@ -30,7 +30,7 @@ Singleton {
     // declares, so without a stamp on the file there is no way to tell a value that was never
     // set from one this build no longer knows the name of - and the next settings change writes
     // the loss to disk. migrate() carries a file with a lower stamp forward.
-    readonly property int currentConfigVersion: 8
+    readonly property int currentConfigVersion: 9
 
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
@@ -97,24 +97,7 @@ Singleton {
             root.options.appearance.transparency.enable = true;
             root.options.appearance.transparency.automatic = true;
         }
-        // v4: Tacit's own apps back in the dock, once. Before 1.2.9 a right click or a two-finger tap unpinned an app,
-        // and people lost them without meaning to (Discord, 2026-11-04: "the apps in the dock aren't coming"). Each
-        // missing one goes back after the default it follows (bar.pinnedApps' default below); an app unpinned after
-        // this stays off.
-        if (from < 4) {
-            const pins = Array.from(root.options.bar.pinnedApps ?? []);
-            const has = id => pins.some(p => p.toLowerCase() === id);
-            let at = 0;
-            for (const id of ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"]) {
-                if (has(id)) {
-                    at = pins.findIndex(p => p.toLowerCase() === id) + 1;
-                    continue;
-                }
-                pins.splice(at, 0, id);
-                at++;
-            }
-            root.options.bar.pinnedApps = pins;
-        }
+        // v4 (the Tacit-era dock re-pin) is gone: kit has none of those apps. See v9.
         // v5: the loudest allowed volume is 100. 1.2.14 changed the default from 99, but every file already held the old
         // default, so the volume still stopped at 99% after the update (Discord, Mustiya, 2026-11-12; #83). A 99 is that
         // default left as it was: Settings' "Loudest allowed" moves it in fives.
@@ -173,6 +156,13 @@ Singleton {
                 if (Array.isArray(ignored) && ignored.length > 0)
                     root.options.bar.ignoredAppRegexes = ignored;
             } catch (e) {}
+        }
+        // v9: the taskbar starts with no apps pinned. The old default (foot, thyris, settings) and the removed
+        // v4 re-pin put six Tacit-era apps on every fresh taskbar — praxis, Pinax (org.quickshell) and graphis
+        // do not exist in kit. Off, once; pinning again is the taskbar right-click.
+        if (from < 9) {
+            const stale = ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"];
+            root.options.bar.pinnedApps = (root.options.bar.pinnedApps ?? []).filter(id => !stale.includes(id.toLowerCase()));
         }
         if (from >= root.currentConfigVersion) return;
         root.options.configVersion = root.currentConfigVersion;
@@ -730,9 +720,21 @@ Singleton {
                 // When the strip shows: "always" | "hover" (reveal at the bar's edge) |
                 // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)
                 property string hideMode: "always"
+                // Bar style: "flat" (one ground across the strip) | "pilled"
+                // (transparent strip; the left and right widget groups sit in
+                // their own pills, centres keep their own ground/contrast)
+                property string style: "flat"
+                // Corner radius (px) of the taskbar pill and, in pilled style,
+                // the bar's left/right pills (Settings > Bar slider)
+                property int pillRadius: 12
+                // The bottom taskbar pill (top-bar mode): "never" always shown |
+                // "always" hidden, revealed by hovering the bottom edge |
+                // "smart" hidden while a maximized/fullscreen window is focused
+                // on the screen, revealed by hovering the bottom edge
+                property string taskbarHideMode: "never"
                 property bool showTaskbarIcons: true
-                // Taskbar pins (moved from the removed floating dock in v8)
-                property list<string> pinnedApps: ["foot", "thyris", "settings"]
+                // Taskbar pins (moved from the removed floating dock in v8); none by default
+                property list<string> pinnedApps: []
                 property list<string> ignoredAppRegexes: []
                 property bool showTrayButton: true
                 property bool showBatteryButton: true

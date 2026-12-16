@@ -204,6 +204,15 @@ Scope {
                         }
                     }
 
+                    MenuRow {
+                        glyph: DesktopIcons.freeMode ? "grid_view" : "drag_pan"
+                        label: DesktopIcons.freeMode ? Translation.tr("Snap icons to grid") : Translation.tr("Free icon placement")
+                        onClicked: {
+                            GlobalStates.desktopMenuOpen = false
+                            DesktopIcons.setFreeMode(!DesktopIcons.freeMode)
+                        }
+                    }
+
                     MenuHairline {}
 
                     MenuRow {

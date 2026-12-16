@@ -5,10 +5,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The bar and the notch. Show or hide the strip, dock it to the top or the bottom edge
- * (the notch then stands alone at the opposite edge); when the strip is off the shell
- * returns to the pre-bar layout (control panel bottom-right, notifications at the top
- * corner, notch standalone). Height and indicators apply only while the bar is shown.
+ * The bar and the notch. Show or hide the strip, dock it to the top or the bottom edge,
+ * flat (one ground) or pilled (transparent strip, left/right groups as pills).
+ * At the top the notch sits in the strip (single with it) and the taskbar keeps the
+ * bottom edge; at the bottom the taskbar stays in the strip and the notch stands
+ * alone at the top. When the strip is off the shell returns to the pre-bar layout
+ * (control panel bottom-right, notifications at the top corner, notch standalone).
+ * Height and indicators apply only while the bar is shown.
  */
 ContentPage {
     id: page
@@ -63,6 +66,54 @@ ContentPage {
                     { displayName: Translation.tr("Bottom"), icon: "dock_to_bottom", value: "bottom" }
                 ]
             }
+            ConfigSelectionArray {
+                Layout.fillWidth: true
+                icon: "pill"
+                text: Translation.tr("Bar style")
+                currentValue: Config.options.bar.style
+                onSelected: newValue => {
+                    Config.options.bar.style = newValue;
+                    if (newValue === "pilled" && Config.options.bar.drawerStyle === "attached")
+                        Config.options.bar.drawerStyle = "floating";
+                }
+                options: [
+                    { displayName: Translation.tr("Flat"), icon: "rectangle", value: "flat" },
+                    { displayName: Translation.tr("Pilled"), icon: "pill", value: "pilled" }
+                ]
+            }
+            ConfigSlider {
+                visible: page.barShown
+                text: Translation.tr("Pill corner rounding")
+                value: Config.options.bar.pillRadius
+                usePercentTooltip: false
+                buttonIcon: "rounded_corner"
+                from: 0
+                to: 24
+                stopIndicatorValues: [12]
+                // Commit on release (moved), not every drag tick: a write +
+                // config reload per tick raced the adapter back to defaults
+                // mid-drag, flipping the bar flat. Keyboard steps still commit.
+                onMoved: {
+                    Config.options.bar.pillRadius = Math.round(value);
+                }
+                onValueChanged: {
+                    if (!pressed)
+                        Config.options.bar.pillRadius = Math.round(value);
+                }
+            }
+            ConfigSelectionArray {
+                visible: page.barShown && !Config.options.bar.bottom
+                Layout.fillWidth: true
+                icon: "visibility"
+                text: Translation.tr("Taskbar hide")
+                currentValue: Config.options.bar.taskbarHideMode
+                onSelected: newValue => { Config.options.bar.taskbarHideMode = newValue; }
+                options: [
+                    { displayName: Translation.tr("Never hide"), icon: "visibility", value: "never" },
+                    { displayName: Translation.tr("Always hide"), icon: "visibility_off", value: "always" },
+                    { displayName: Translation.tr("Smart hide"), icon: "fullscreen", value: "smart" }
+                ]
+            }
             ConfigSwitch {
                 buttonIcon: "wallpaper"
                 text: Translation.tr("Show bar background")
@@ -91,7 +142,7 @@ ContentPage {
                 text: Translation.tr("Drawer style")
                 currentValue: Config.options.bar.drawerStyle
                 onSelected: newValue => { Config.options.bar.drawerStyle = newValue; }
-                options: Config.options.bar.showBackground ? [
+                options: (Config.options.bar.showBackground && Config.options.bar.style !== "pilled") ? [
                     { displayName: Translation.tr("Floating"), icon: "open_in_new", value: "floating" },
                     { displayName: Translation.tr("Attached"), icon: "dock_to_bottom", value: "attached" }
                 ] : [

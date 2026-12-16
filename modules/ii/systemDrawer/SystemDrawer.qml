@@ -105,7 +105,7 @@ Scope {
         }
 
         exclusiveZone: 0
-        readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
+        readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.style === "pilled" || Config.options.bar.drawerStyle !== "attached")
         readonly property int cove: floating ? 0 : 12
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
         // every floating surface hangs the same distance off its edge

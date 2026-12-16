@@ -1789,7 +1789,7 @@ ApplicationWindow {
 
             Group {
                 title: "Bar"
-                note: "A strip docked to the top or bottom edge; the notch stands alone at the opposite edge. Off: the control panel sits at the bottom-right and the notch stands alone as before."
+                note: "A strip docked to the top or bottom edge. At the top the notch sits in the strip (single with it) and the taskbar keeps the bottom edge; at the bottom the taskbar stays in the strip and the notch stands alone at the top. Pilled drops the strip ground and puts the left and right groups in pills. Off: the control panel sits at the bottom-right and the notch stands alone as before."
                 SwitchRow {
                     glyph: "bottom_app_bar"
                     label: "Show bar"
@@ -1806,6 +1806,33 @@ ApplicationWindow {
                     ]
                     current: Config.options.bar.bottom ? "bottom" : "top"
                     onPicked: value => Config.options.bar.bottom = value === "bottom"
+                }
+                ChoiceRow {
+                    visible: barShown
+                    glyph: "pill"
+                    label: "Bar style"
+                    options: [
+                        { value: "flat", label: "Flat" },
+                        { value: "pilled", label: "Pilled" }
+                    ]
+                    current: Config.options.bar.style
+                    onPicked: value => {
+                        Config.options.bar.style = value
+                        if (value === "pilled" && Config.options.bar.drawerStyle === "attached")
+                            Config.options.bar.drawerStyle = "floating"
+                    }
+                }
+                ChoiceRow {
+                    visible: barShown && !Config.options.bar.bottom
+                    glyph: "visibility"
+                    label: "Taskbar hide"
+                    options: [
+                        { value: "never", label: "Never hide" },
+                        { value: "always", label: "Always hide" },
+                        { value: "smart", label: "Smart hide" }
+                    ]
+                    current: Config.options.bar.taskbarHideMode
+                    onPicked: value => Config.options.bar.taskbarHideMode = value
                 }
                 ChoiceRow {
                     visible: barShown
@@ -1846,7 +1873,7 @@ ApplicationWindow {
                     description: Config.options.bar.showBackground
                         ? "How widget drawers sit below the bar"
                         : "Floating drawers are used when the bar background is hidden"
-                    options: Config.options.bar.showBackground ? [
+                    options: (Config.options.bar.showBackground && Config.options.bar.style !== "pilled") ? [
                         { value: "floating", label: "Floating" },
                         { value: "attached", label: "Attached" }
                     ] : [
@@ -1871,6 +1898,17 @@ ApplicationWindow {
                     stepSize: 2
                     suffix: " px"
                     onMoved: value => Config.options.bar.height = value
+                }
+                StepperRow {
+                    glyph: "rounded_corner"
+                    label: "Pill corner rounding"
+                    description: "Corner radius of the taskbar pill and the pilled bar's left/right pills"
+                    value: Config.options.bar.pillRadius
+                    from: 0
+                    to: 24
+                    stepSize: 1
+                    suffix: " px"
+                    onMoved: value => Config.options.bar.pillRadius = value
                 }
             }
 
@@ -2310,6 +2348,12 @@ ApplicationWindow {
                     description: "On the desktop, and the weather they show"
                     onActivated: dk.viewing = "widgets"
                 }
+                OpenRow {
+                    label: "Desktop icons"
+                    value: DesktopIcons.freeMode ? "Free placement" : "Snap to grid"
+                    description: "The files on the desktop, and whether they are shown"
+                    onActivated: dk.viewing = "icons"
+                }
             }
             BackLine {
                 visible: dk.viewing !== ""
@@ -2335,6 +2379,31 @@ ApplicationWindow {
                     options: [{ value: "default", label: "Grid" }, { value: "niri", label: "Stacked" }]
                     current: Config.options.overview.style
                     onPicked: value => Config.options.overview.style = value
+                }
+            }
+            Group {
+                visible: dk.viewing === "icons"
+                title: "Desktop icons"
+                note: "Snap keeps the icons in their grid slots. Free lets a drag drop them where it lets go; switching back shows the grid again."
+                SwitchRow {
+                    glyph: "desktop_windows"
+                    label: "Show desktop icons"
+                    checked: !DesktopIcons.hidden
+                    onToggled: value => {
+                        DesktopIcons.setHidden(!value);
+                        root.callShell(["desktopIcons", "applyHidden", (!value).toString()]);
+                    }
+                }
+                ChoiceRow {
+                    glyph: "grid_view"
+                    label: "Icon arrangement"
+                    options: [{ value: "snap", label: "Snap to grid" }, { value: "free", label: "Free" }]
+                    current: DesktopIcons.freeMode ? "free" : "snap"
+                    onPicked: value => {
+                        const free = value === "free";
+                        DesktopIcons.setFreeMode(free);
+                        root.callShell(["desktopIcons", "applyFree", free.toString()]);
+                    }
                 }
             }
             Group {

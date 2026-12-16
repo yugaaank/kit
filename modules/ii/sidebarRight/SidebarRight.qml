@@ -90,7 +90,7 @@ Scope {
         // button, and drops down out of it. Bar at the bottom: rises above the strip.
         // Bar off: returns to the pre-bar bottom-right corner and rises up.
         readonly property bool barShown: Config.options.bar.show
-        readonly property bool floating: barShown && (!Config.options.bar.showBackground || Config.options.bar.drawerStyle !== "attached")
+        readonly property bool floating: barShown && (!Config.options.bar.showBackground || Config.options.bar.style === "pilled" || Config.options.bar.drawerStyle !== "attached")
         readonly property int cove: floating ? 0 : 12
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
         // every floating surface hangs the same distance off its edge

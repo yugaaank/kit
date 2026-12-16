@@ -173,11 +173,9 @@ Singleton {
             return;
         const s = root.screenOf(address);
         const g = IslandController.geometryFor("window");
-        // the notch sits opposite the bar: bottom when the bar is at the top
-        const notchAtBottom = Config.options.bar.show && !Config.options.bar.bottom;
-        const ty = notchAtBottom
-            ? s.y + s.height - Config.options.island.topMargin - g.h
-            : s.y + Config.options.island.topMargin;
+        // the notch is always at the top: flush (no margin) while any bar
+        // is shown, at its margin when the bar is off
+        const ty = s.y + (Config.options.bar.show ? 0 : Config.options.island.topMargin);
         Quickshell.execDetached(["hyprctl", "tacitgrip", "target", address, "close",
                                  `${s.x + (s.width - g.w) / 2}`, `${ty}`, `${g.w}`, `${g.h}`]);
     }

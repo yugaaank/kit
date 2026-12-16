@@ -16,7 +16,8 @@ import Tacit.Kit as K
  * around them (drag there to rubber-band a selection; a click there clears it, a right
  * click there opens the desktop menu), on the open menu, and on the Notice — everywhere
  * else the wallpaper's right click and drops pass through untouched. Dragging cells
- * reorders the grid (the drop slot is ringed while it lasts); a drop will land shows the
+ * reorders the grid (the drop slot is ringed while it lasts), or in free mode drops the
+ * selection where it lets go (DesktopIcons.freeMode: saved places, no slots); a drop will land shows the
  * ghost cell it joins. Selection, Enter, F2, Delete, Ctrl+Z and the arrows work from
  * the keyboard. DesktopIcons keeps the order, the selection and the actions.
  */
@@ -49,6 +50,8 @@ Scope {
             // Rebuild after the position bindings have followed the new order.
             function onOrderChanged() { Qt.callLater(win.mask.changed); }
             function onDisplayedChanged() { Qt.callLater(win.mask.changed); }
+            function onFreeModeChanged() { Qt.callLater(win.mask.changed); }
+            function onFreePlacesChanged() { Qt.callLater(win.mask.changed); }
         }
 
         FocusScope {
@@ -62,6 +65,7 @@ Scope {
             readonly property int cell: 96                              // Ambxst's square: icon 40 + label + air
             readonly property int maxRows: Math.max(1, Math.floor((board.height - board.topGap - board.bottomClear) / board.cell))
             readonly property int maxCols: Math.max(1, Math.floor((board.width - board.edgeGap - Tacit.space.xl) / board.cell))
+            readonly property var freePos: DesktopIcons.freeMode ? board.computeFreePos() : []
             readonly property int iconCount: DesktopIcons.displayed.length + (DesktopIcons.dropShown ? 1 : 0)
             readonly property int colsInUse: Math.min(board.maxCols, Math.max(1, Math.ceil(board.iconCount / board.maxRows)))
             property bool dragging: false
@@ -76,7 +80,16 @@ Scope {
             property real bandX1: 0
             property real bandY1: 0
             property var bandBase: []
-            readonly property int hoverIndex: board.dragging ? board.gridIndexAt(board.dragX, board.dragY) : -1
+            // the slot the snapped drag is over: the dragged icon's own cell, not the pointer's
+            readonly property int hoverIndex: {
+                if (!board.dragging || DesktopIcons.freeMode)
+                    return -1;
+                const i = DesktopIcons.displayed.findIndex(e => DesktopIcons.selected.includes(e.name));
+                if (i < 0)
+                    return board.gridIndexAt(board.dragX, board.dragY);
+                const p = board.iconPos(i);
+                return board.gridIndexAt(p.x + board.dragDxFor(i) + board.cell / 2, p.y + board.dragDyFor(i) + board.cell / 2);
+            }
             property var tagItems: []
             // where the pointer lands on this layer: the cells, the icon field (drag-select,
             // click-away, the desktop menu), the open menu (the whole layer), the Notice
@@ -91,6 +104,61 @@ Scope {
                 return col * board.maxRows + row;
             }
 
+            // ---- free mode: a saved place is a fraction of the screen, so it lands in the
+            //      same spot at any resolution; an icon with no place takes the first grid
+            //      slot no earlier icon sits on, so switching modes in keeps the arrangement
+            function clampPos(x, y) {
+                return { "x": Math.max(board.edgeGap, Math.min(x, Math.max(board.edgeGap, board.width - board.edgeGap - board.cell))),
+                         "y": Math.max(board.topGap, Math.min(y, Math.max(board.topGap, board.height - board.bottomClear - board.cell))) };
+            }
+            function firstFreeSlot(taken) {
+                for (let col = 0; col < board.maxCols; col++)
+                    for (let row = 0; row < board.maxRows; row++) {
+                        const p = { "x": board.slotX(col * board.maxRows + row), "y": board.slotY(col * board.maxRows + row) };
+                        if (!taken.some(r => p.x < r.x + board.cell && r.x < p.x + board.cell && p.y < r.y + board.cell && r.y < p.y + board.cell))
+                            return board.clampPos(p.x, p.y);
+                    }
+                return board.clampPos(board.slotX(taken.length), board.slotY(taken.length));
+            }
+            function computeFreePos() {
+                const out = [];
+                DesktopIcons.displayed.forEach(e => {
+                    const pl = DesktopIcons.freePlaces[e.name];
+                    out.push(Array.isArray(pl) ? board.clampPos(pl[0] * board.width, pl[1] * board.height) : board.firstFreeSlot(out));
+                });
+                return out;
+            }
+            // where icon i sits: its grid slot, or its free place in free mode
+            function iconPos(i) {
+                return DesktopIcons.freeMode ? (board.freePos[i] ?? { "x": board.slotX(i), "y": board.slotY(i) }) : { "x": board.slotX(i), "y": board.slotY(i) };
+            }
+            // the icon field in free mode runs out to the furthest icon, plus a spare cell,
+            // capped as the grid's field is (one spare column past the last icon)
+            function fieldWidth() {
+                let right = board.edgeGap;
+                for (let i = 0; i < DesktopIcons.displayed.length; i++)
+                    right = Math.max(right, board.iconPos(i).x + board.cell);
+                return Math.min(board.width - board.edgeGap - Tacit.space.xl, right - board.edgeGap + board.cell);
+            }
+            // ---- snap dragging: in the grid a drag does not follow the pointer pixel by
+            //      pixel; the dragged icons step from slot to slot (their delta quantised
+            //      to whole cells), so they sit only at particular positions while it lasts
+            function snappedDelta(base, d, origin) {
+                return Math.round((base + d - origin) / board.cell) * board.cell + origin - base;
+            }
+            function dragDxFor(i) {
+                return DesktopIcons.freeMode ? board.dragDx : board.snappedDelta(board.iconPos(i).x, board.dragDx, board.edgeGap);
+            }
+            function dragDyFor(i) {
+                return DesktopIcons.freeMode ? board.dragDy : board.snappedDelta(board.iconPos(i).y, board.dragDy, board.topGap);
+            }
+            function fieldHeight() {
+                let bottom = board.topGap;
+                for (let i = 0; i < DesktopIcons.displayed.length; i++)
+                    bottom = Math.max(bottom, board.iconPos(i).y + board.cell);
+                return Math.min(Math.max(0, board.height - board.topGap - board.bottomClear), bottom - board.topGap + board.cell);
+            }
+
             function register(name, tag) {
                 board.byName[name] = tag;
                 board.tagItems = board.tagItems.concat([tag]);
@@ -101,9 +169,25 @@ Scope {
                 board.tagItems = board.tagItems.filter(t => t !== tag);
             }
 
-            // ---- a drag ends: the selection lands as a block at the drop slot
+            // ---- a drag ends: in the grid the selection lands as a block at the drop slot;
+            //      in free mode it lands where it lets go, saved as fractions of the screen
             function commitDrop() {
-                DesktopIcons.moveTo(DesktopIcons.selected, board.gridIndexAt(board.dragX, board.dragY));
+                console.log("DESKDBG commitDrop free=", DesktopIcons.freeMode, "hover=", board.hoverIndex, "dragX=", board.dragX, "dragY=", board.dragY, "dx=", board.dragDx, "dy=", board.dragDy, "sel=", JSON.stringify(DesktopIcons.selected), "order=", JSON.stringify(DesktopIcons.order));
+                if (DesktopIcons.freeMode) {
+                    const places = ({});
+                    if (board.width > 0 && board.height > 0)
+                        DesktopIcons.selected.forEach(n => {
+                            const i = DesktopIcons.displayed.findIndex(e => e.name === n);
+                            if (i < 0)
+                                return;
+                            const p = board.iconPos(i), at = board.clampPos(p.x + board.dragDx, p.y + board.dragDy);
+                            places[n] = [at.x / board.width, at.y / board.height];
+                        });
+                    if (Object.keys(places).length > 0)
+                        DesktopIcons.setFreePlaces(places);
+                } else {
+                    DesktopIcons.moveTo(DesktopIcons.selected, board.hoverIndex >= 0 ? board.hoverIndex : board.gridIndexAt(board.dragX, board.dragY));
+                }
                 board.dragging = false;
                 board.dragDx = 0;
                 board.dragDy = 0;
@@ -112,14 +196,15 @@ Scope {
             }
 
             // ---- the icon field: takes the pointer only in the grid's columns
-            // (one spare column past the last icon), so the rest of the
-            // wallpaper keeps its own clicks. Invisible; the mask carries it.
+            // (one spare column past the last icon; in free mode out to the furthest
+            // icon), so the rest of the wallpaper keeps its own clicks. Invisible;
+            // the mask carries it.
             Item {
                 id: gridArea
                 x: board.edgeGap
                 y: board.topGap
-                width: Math.min(board.width - board.edgeGap - Tacit.space.xl, board.colsInUse * board.cell)
-                height: Math.max(0, board.height - board.topGap - board.bottomClear)
+                width: DesktopIcons.freeMode ? board.fieldWidth() : Math.min(board.width - board.edgeGap - Tacit.space.xl, board.colsInUse * board.cell)
+                height: DesktopIcons.freeMode ? board.fieldHeight() : Math.max(0, board.height - board.topGap - board.bottomClear)
                 opacity: 0
             }
 
@@ -165,8 +250,8 @@ Scope {
                     const y0 = Math.min(board.bandY0, board.bandY1), y1 = Math.max(board.bandY0, board.bandY1);
                     const hits = [];
                     DesktopIcons.displayed.forEach((e, i) => {
-                        const cx = board.slotX(i), cy = board.slotY(i);
-                        if (cx < x1 && cx + board.cell > x0 && cy < y1 && cy + board.cell > y0)
+                        const p = board.iconPos(i);
+                        if (p.x < x1 && p.x + board.cell > x0 && p.y < y1 && p.y + board.cell > y0)
                             hits.push(e.name);
                     });
                     DesktopIcons.selected = (mouse.modifiers & Qt.ControlModifier)
@@ -200,9 +285,9 @@ Scope {
                 border.color: Qt.alpha(Tacit.accent, 0.55)
             }
 
-            // the slot a drag would land in, ringed while it lasts
+            // the slot a drag would land in, ringed while it lasts (free mode has no slots)
             Rectangle {
-                visible: board.hoverIndex >= 0
+                visible: board.hoverIndex >= 0 && !DesktopIcons.freeMode
                 x: board.slotX(Math.max(0, board.hoverIndex))
                 y: board.slotY(Math.max(0, board.hoverIndex))
                 width: board.cell
@@ -317,8 +402,8 @@ Scope {
             // ---- the cell a drop will land in
             Item {
                 visible: DesktopIcons.dropShown
-                x: board.slotX(DesktopIcons.displayed.length)
-                y: board.slotY(DesktopIcons.displayed.length)
+                x: DesktopIcons.freeMode ? board.firstFreeSlot(board.freePos).x : board.slotX(DesktopIcons.displayed.length)
+                y: DesktopIcons.freeMode ? board.firstFreeSlot(board.freePos).y : board.slotY(DesktopIcons.displayed.length)
                 width: board.cell
                 height: board.cell
 

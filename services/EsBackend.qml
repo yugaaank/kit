@@ -340,6 +340,21 @@ Scope {
             frontendRectTimer.restart();
         }
     }
+    // Clear only if the stored rect is still the caller's own: two taskbar
+    // containers (strip centre / bottom pill) flip ownership of the same
+    // window ids on a bar-position flip, and the outgoing one's clear must
+    // not wipe the incoming one's fresh rect.
+    function clearDockFrontendRectIf(id, rect) {
+        if (id === undefined || id === null || !rect)
+            return;
+        const key = String(id);
+        const cur = root.frontendDockRects[key];
+        if (cur && cur.x === Math.round(rect.x) && cur.y === Math.round(rect.y)
+                && cur.width === Math.round(rect.width) && cur.height === Math.round(rect.height)) {
+            delete root.frontendDockRects[key];
+            frontendRectTimer.restart();
+        }
+    }
 
     function sendFrontendRects() {
         const rects = [];
