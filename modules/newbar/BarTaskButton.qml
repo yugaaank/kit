@@ -6,18 +6,16 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import qs.services
-import Tacit.Kit as K
 
-// One bar taskbar entry: the app's name as text, no icon. The bar under
-// the name carries the state — full accent width under the focused app, a
-// short ink dash while it runs unfocused or sits minimized, nothing while
-// a pinned app is closed; pointed at or focused, the dash grows to the
-// name's width (no hover pill). Left click launches a closed app, focuses +
-// restores an unfocused one (cycling its windows), and minimizes the
-// focused window when the app is already active; middle click launches
-// another instance, right click opens the Dock menu. The trailing glyph
-// (hover, or while maximized/fullscreen) toggles maximize on the active
-// window, or the first one when none is active.
+// One bar taskbar entry: the app's name as text and nothing else — no icon,
+// no window count, no trailing button. The bar under the name carries the
+// state — full accent width under the focused app, a short ink dash while
+// it runs unfocused or sits minimized, nothing while a pinned app is
+// closed; pointed at or focused, the dash grows to the name's width (no
+// hover pill). Left click launches a closed app, focuses + restores an
+// unfocused one (cycling its windows), and minimizes the focused window
+// when the app is already active; middle click launches another instance,
+// right click opens the Dock menu (where every open window is listed).
 Item {
     id: root
 
@@ -50,7 +48,6 @@ Item {
 
     readonly property var wins: toplevels.map(t => root.winFor(t))
     readonly property var activeWin: wins.find(w => w.focused === true || w.activated === true) ?? null
-    readonly property var activeTop: toplevels.find(t => t.activated === true) ?? null
     readonly property bool appIsActive: activeWin !== null
     readonly property bool allMinimized: running && wins.every(w => w.minimized === true
         || (w.minimized === undefined && w.mapped === false))
@@ -58,7 +55,6 @@ Item {
         && (activeWin.mode === "fullscreen" || activeWin.fullscreen === true)
     readonly property bool activeMaximized: activeWin !== null && !activeFullscreen
         && (activeWin.mode === "maximized" || activeWin.maximized === true)
-    readonly property bool stateShown: activeFullscreen || activeMaximized
 
     // the app's display name, resolved as the dock button resolves it
     property var entry: null
@@ -99,7 +95,7 @@ Item {
     readonly property color nameColor: appIsActive ? inkMain
         : (!running || allMinimized) ? inkFaint : inkSec
     // pointed at or keyboard-focused: the bar grows to the name's width
-    readonly property bool lit: hover.hovered || glyphHover.hovered || root.activeFocus
+    readonly property bool lit: hover.hovered || root.activeFocus
     readonly property color barColor: appIsActive ? Tacit.accent
         : lit ? inkMain
         : allMinimized ? inkFaint : ColorUtils.applyAlpha(inkMain, 0.45)
@@ -221,15 +217,7 @@ Item {
         t.activate();
     }
 
-    function toggleMaximize() {
-        const t = root.activeTop ?? root.toplevels[0] ?? null;
-        const target = root.stateTarget(t);
-        if (target)
-            target.maximized = !(target.maximized === true);
-    }
-
     HoverHandler { id: hover }
-    HoverHandler { id: glyphHover }
 
     // press feedback only: no hover wash and none for the focused app —
     // the bar under the name (growing on hover, see lit) is the only mark
@@ -296,34 +284,6 @@ Item {
             }
         }
 
-        BarText {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.toplevels.length > 1
-            text: String(root.toplevels.length)
-            color: root.inkFaint
-            font.family: Tacit.font.main
-            font.pixelSize: Tacit.size.meta
-            font.weight: Tacit.weight.regular
-        }
-
-        // maximize/restore: shown while pointed at, kept while the active
-        // window is maximized or fullscreen so the state stays readable
-        K.Symbol {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.running
-            text: (root.activeMaximized || root.activeFullscreen) ? "fullscreen_exit" : "fullscreen"
-            size: 13
-            color: root.inkSec
-            opacity: (root.stateShown || hover.hovered || glyphHover.hovered) ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Tacit.motion.fadeFast.ms
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Tacit.motion.fadeFast.curve
-                }
-            }
-        }
     }
 
     PopupToolTip {
@@ -346,19 +306,6 @@ Item {
             else if (click.button === Qt.RightButton)
                 menuLoader.active = true;
         }
-    }
-
-    // the trailing glyph's own target, over the main one
-    MouseArea {
-        anchors.right: parent.right
-        anchors.rightMargin: Tacit.space.xs
-        anchors.verticalCenter: parent.verticalCenter
-        width: Tacit.space.xl
-        height: parent.height
-        visible: root.running
-        acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.toggleMaximize()
     }
 
     // the taskbar menu: above the name for a bottom bar, below for a top one

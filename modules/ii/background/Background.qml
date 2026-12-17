@@ -27,6 +27,15 @@ import qs.modules.ii.background.widgets.usercard
 import qs.modules.ii.background.widgets.notes
 import qs.modules.ii.background.widgets.todo
 import qs.modules.ii.background.widgets.timers
+import qs.modules.ii.background.widgets.battery
+import qs.modules.ii.background.widgets.devicebatteries
+import qs.modules.ii.background.widgets.levels
+import qs.modules.ii.background.widgets.toggles
+import qs.modules.ii.background.widgets.workspaces
+import qs.modules.ii.background.widgets.notifications
+import qs.modules.ii.background.widgets.squircleclock
+import qs.modules.ii.background.widgets.taildrop
+import qs.modules.ii.background.widgets.launcher
 
 Variants {
     id: root
@@ -793,7 +802,9 @@ Variants {
                 }
                 Instantiator {
                     model: ["visualizer", "customImage", "calendar", "weather", "clock", "notes", "media", "images",
-                        "resources", "worldClock", "userCard", "todo", "timers"]
+                        "resources", "worldClock", "userCard", "todo", "timers", "battery", "deviceBatteries",
+                        "volume", "brightness", "toggles", "workspaces", "notifications", "squircleClock",
+                        "taildrop", "launcher"]
                     delegate: Connections {
                         required property string modelData
                         target: Config.options.background.widgets[modelData]
@@ -1003,6 +1014,137 @@ Variants {
                         && (Config.options.background.screenList.length === 0
                             || Config.options.background.screenList.includes(bgRoot.screen.name))
                     sourceComponent: TimerWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.battery.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: BatteryWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.deviceBatteries.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: DeviceBatteriesWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.volume.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: VolumeWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.brightness.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: BrightnessWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.toggles.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: TogglesWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.workspaces.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: WorkspacesWidget {
+                        screenName:         bgRoot.screen.name
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.notifications.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: NotificationsWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.squircleClock.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: SquircleClockWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.taildrop.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: TaildropWidget {
+                        screenWidth:        bgRoot.screen.width
+                        screenHeight:       bgRoot.screen.height
+                        scaledScreenWidth:  bgRoot.screen.width
+                        scaledScreenHeight: bgRoot.screen.height
+                        wallpaperScale:     1
+                        wallpaperItem: bgRoot.widgetWallpaper
+                    }
+                }
+                FadeLoader {
+                    shown: Config.options.background.widgets.launcher.enable
+                        && (Config.options.background.screenList.length === 0
+                            || Config.options.background.screenList.includes(bgRoot.screen.name))
+                    sourceComponent: LauncherWidget {
                         screenWidth:        bgRoot.screen.width
                         screenHeight:       bgRoot.screen.height
                         scaledScreenWidth:  bgRoot.screen.width

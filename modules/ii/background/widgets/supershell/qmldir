@@ -1,0 +1,9 @@
+module qs.modules.ii.background.widgets.supershell
+singleton SuperTheme 1.0 SuperTheme.qml
+GlassTile 1.0 GlassTile.qml
+Icon 1.0 Icon.qml
+IconToggle 1.0 IconToggle.qml
+BatteryPill 1.0 BatteryPill.qml
+GlassLevel 1.0 GlassLevel.qml
+DropZone 1.0 DropZone.qml
+WorkspaceDot 1.0 WorkspaceDot.qml

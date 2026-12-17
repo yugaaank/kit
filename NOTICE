@@ -4,6 +4,18 @@ Kit is a standalone Quickshell shell developed from Tacit
 (GPL-3.0, see LICENSE), which itself began as a fork of
 end-4's dots-hyprland.
 
+Adapted third-party material:
+
+- The battery, device batteries, volume and brightness level pills,
+  quick toggles, workspace dots, notifications list, squircle clock,
+  Taildrop sending/receiving and the search/clipboard doors in
+  modules/ii/background/widgets/ (and services/Taildrop.qml,
+  scripts/taildrop/) are adapted from supershell by d1rshan
+  (github.com/d1rshan/supershell), MIT licensed; see LICENSE there.
+  Adapted to this shell's services, cards and settings; unreadable
+  parts (the Super overlay morphs, AirPods via librepods) were not
+  carried over.
+
 Bundled third-party material:
 
 - assets/fonts/MaterialSymbolsRounded.ttf — Google Material

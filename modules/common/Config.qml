@@ -656,6 +656,109 @@ Singleton {
                         property bool vertical: false
                     }
 
+                    // The rest are adapted from supershell's overlay tiles
+                    // (github.com/d1rshan/supershell, MIT): the same widgets,
+                    // in this shell's card and settings.
+                    property JsonObject battery: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject deviceBatteries: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject volume: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject brightness: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject toggles: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject workspaces: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject notifications: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject squircleClock: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject taildrop: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
+                    property JsonObject launcher: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                    }
+
                     // showControls, showTitles and backgroundShape were declared here and read nowhere.
                     property JsonObject media: JsonObject {
                         property bool enable: false
@@ -1114,6 +1217,7 @@ Singleton {
             property JsonObject sounds: JsonObject {
                 property bool battery: true
                 property bool pomodoro: false
+                property bool notification: true
                 property string theme: "freedesktop"
             }
 

@@ -40,7 +40,7 @@ Singleton {
     // open one on the click that opens the next; on eswm there is no grab,
     // so the flags keep exclusivity themselves there too.
     function closeBarDrawers(except) {
-        for (const k of ["volumeOpen", "networkOpen", "batteryOpen", "brightnessOpen", "trayOpen", "sidebarRightOpen"])
+        for (const k of ["volumeOpen", "networkOpen", "batteryOpen", "brightnessOpen", "trayOpen", "sidebarRightOpen", "notificationCenterOpen"])
             if (k !== except)
                 root[k] = false;
     }
@@ -137,8 +137,12 @@ Singleton {
     // the corner rest included). The control panel used to mark everything read and hold popups
     // back although it shows no notifications.
     onNotificationCenterOpenChanged: {
-        if (GlobalStates.notificationCenterOpen)
+        if (GlobalStates.notificationCenterOpen) {
+            // One bar surface at a time, as the drawers: opening the centre (bell, hover,
+            // corner, IPC) puts the others away, and opening one puts the centre away.
+            root.closeBarDrawers("notificationCenterOpen");
             Notifications.markAllRead();
+        }
     }
 
     // This property is the whole lock: LockScreen's WlSessionLock is bound straight to it, and a

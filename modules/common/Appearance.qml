@@ -62,7 +62,7 @@ Singleton {
     readonly property string glassLook: !Config?.options.appearance.transparency.enable ? "solid"
         : Config?.options.appearance.transparency.automatic ? "frosted" : "clear"
     // How much of the wallpaper a shell panel lets through: the frost's designed 24 % while Frosted,
-    // the person's amount while Clear, none while Solid. The bar and the notch draw it, so the three
+    // 10 % surface opacity while Clear, none while Solid. The bar and the notch draw it, so the three
     // looks change them together and the panels stop wearing a frost the setting never asked for.
     // Never past 40 %: below an alpha of 0.6 the compositor stops blurring the surface (its layer
     // rule's ignore_alpha, session/hypr/tacit/rules.lua) and the panel turns into raw wallpaper
@@ -71,12 +71,12 @@ Singleton {
         : Math.min(0.6, root.glassLook === "frosted" ? 0.24
             : Math.max(0.24, Config.options.appearance.transparency.backgroundTransparency))
           * root.seeThroughScale
-    // The bar is the one surface with nothing to read on its ground, so Clear takes almost all of it
-    // away: 10 % opaque, the words and marks sitting on the picture. Solid and Frosted keep the panel's
+    // Keep the layer opaque enough for the compositor blur rule while Clear lowers its ground.
+    // Solid and Frosted keep the panel's
     // own amounts.
     readonly property real barTransparency: root.glassLook === "solid" ? 0
         : root.glassLook === "frosted" ? 0.24 * root.seeThroughScale
-        : 0.9
+        : root.panelTransparency
     // How much of this wallpaper the glass lets through (scripts/colors/seethrough.py, at every wallpaper change): one
     // scale on every designed see-through amount, 1 on dark wallpapers and less on bright ones, so the grounds under the
     // text stay as dark as on dusk. Tacit.windowSeeThrough and the frost take it; Hyprland's rules and foot read the file.

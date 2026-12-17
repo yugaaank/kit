@@ -1,0 +1,4 @@
+module qs.modules.ii.background.widgets.notifications
+NotificationsWidget 1.0 NotificationsWidget.qml
+NotificationRow 1.0 NotificationRow.qml
+HeaderGlyph 1.0 HeaderGlyph.qml

@@ -231,6 +231,25 @@ Singleton {
         n.popup = true;
         if (interval != 0)
             n.timer = notifTimerComponent.createObject(root, { "notificationId": n.notificationId, "interval": interval });
+        root.chimeFor(n);
+    }
+    // The arrival sound, in the desktop's own voice (Audio.playSystemSound, as the battery
+    // and timer chimes). popUp is the one gate every shown popup passes - silent, muted,
+    // quiet phone posts and folded duplicates never reach it - so the sound follows the
+    // popup exactly: none under Do not disturb, none while locked, none for a transient
+    // progress note or a low-urgency one, and never two on top of each other in a burst
+    // (a reconnect can deliver a dozen at once).
+    property double lastChimeAt: 0
+    function chimeFor(n) {
+        if (!Config.options.sounds.notification || n.isTransient || GlobalStates.screenLocked)
+            return;
+        if (n.urgency === NotificationUrgency.Low.toString())
+            return;
+        const now = Date.now();
+        if (now - root.lastChimeAt < 800)
+            return;
+        root.lastChimeAt = now;
+        Audio.playSystemSound(n.urgency === NotificationUrgency.Critical.toString() ? "dialog-warning" : "message-new-instant");
     }
     // a held popup shows once its record is in, unless the phone posted it silently
     function settlePopup(n) {

@@ -2310,6 +2310,16 @@ ApplicationWindow {
                 { key: "resources", label: "System resources", glyph: "monitor_heart" },
                 { key: "timers", label: "Timers", glyph: "timer" },
                 { key: "images", label: "Image converter", glyph: "photo_library" },
+                { key: "battery", label: "Battery", glyph: "battery_full" },
+                { key: "deviceBatteries", label: "Device batteries", glyph: "devices" },
+                { key: "volume", label: "Volume level", glyph: "volume_up" },
+                { key: "brightness", label: "Brightness level", glyph: "brightness_6" },
+                { key: "toggles", label: "Quick toggles", glyph: "tune" },
+                { key: "workspaces", label: "Workspaces", glyph: "workspaces" },
+                { key: "notifications", label: "Notifications", glyph: "notifications" },
+                { key: "squircleClock", label: "Squircle clock", glyph: "schedule" },
+                { key: "taildrop", label: "Send to a device", glyph: "send" },
+                { key: "launcher", label: "Search and clipboard", glyph: "search" },
                 { key: "customImage", label: "Custom image", glyph: "image" },
                 { key: "userCard", label: "Your name and picture", glyph: "person" }
             ]
@@ -2658,6 +2668,12 @@ ApplicationWindow {
                     label: "A timer finishing"
                     checked: Config.options.sounds.pomodoro
                     onToggled: value => Config.options.sounds.pomodoro = value
+                }
+                SwitchRow {
+                    label: "A notification arriving"
+                    description: "Only when a pop-up shows: never in Do not disturb or on the lock screen"
+                    checked: Config.options.sounds.notification
+                    onToggled: value => Config.options.sounds.notification = value
                 }
             }
             Advanced {

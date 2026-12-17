@@ -21,7 +21,17 @@ Item {
             { "key": "worldClock", "name": "World clock", "icon": "public" },
             { "key": "resources", "name": "System resources", "icon": "monitor_heart" },
             { "key": "timers", "name": "Timers", "icon": "timer" },
-            { "key": "images", "name": "Image converter", "icon": "photo_library" }
+            { "key": "images", "name": "Image converter", "icon": "photo_library" },
+            { "key": "battery", "name": "Battery", "icon": "battery_full" },
+            { "key": "deviceBatteries", "name": "Device batteries", "icon": "devices" },
+            { "key": "volume", "name": "Volume level", "icon": "volume_up" },
+            { "key": "brightness", "name": "Brightness level", "icon": "brightness_6" },
+            { "key": "toggles", "name": "Quick toggles", "icon": "tune" },
+            { "key": "workspaces", "name": "Workspaces", "icon": "workspaces" },
+            { "key": "notifications", "name": "Notifications", "icon": "notifications" },
+            { "key": "squircleClock", "name": "Squircle clock", "icon": "schedule" },
+            { "key": "taildrop", "name": "Send to a device", "icon": "send" },
+            { "key": "launcher", "name": "Search and clipboard", "icon": "search" }
         ]
         const pics = [{ "key": "customImage", "name": "Picture", "icon": "image" }]
         const items = Config.options.background.widgets.customImages.items

@@ -11,7 +11,7 @@ import QtQuick.Effects
 //   Colour    - text is ranked by ink (inkMain, inkSec, inkMeta, inkFaint), never text with opacity
 //   Actions   - the right-hand buttons are IconButton from the kit (square at the bar's height, a wash on hover)
 //
-// Zones: left (workspaces, active window), centre (taskbar app names), right (indicators, control centre).
+// Zones: left (workspaces, active window), centre (taskbar app names), right (indicators, control centre, notifications).
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -333,7 +333,7 @@ Item {
                     // centred on the screen by the three equal zones. Pinned and
                     // running apps (minimized included, as a taskbar keeps them);
                     // BarTaskButton carries the click states: focus/restore,
-                    // minimize the focused window, maximize, the Dock menu.
+                    // minimize the focused window, the Dock menu.
                     // Only with the bar at the bottom: at the top the notch
                     // takes the centre (single with the bar) and the taskbar
                     // keeps the bottom edge (BottomTaskbar.qml).
@@ -582,6 +582,20 @@ Item {
                                 onActivated: GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen
                             }
 
+                            // Notifications last: its arrivals hang off this end of the bar,
+                            // and its badge counts what has not been read yet.
+                            BarActionButton {
+                                id: notifButton
+                                buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
+                                show: Config.options.bar.showNotificationsButton
+                                ink: root.rightInkMain
+                                barBottom: Config.options.bar.bottom
+                                symbol: Notifications.unread > 0 ? "bell-ring" : "bell"
+                                badge: Notifications.unread
+                                label: Notifications.unread > 0 ? Translation.tr("Notifications (%1 unread)").arg(Notifications.unread) : Translation.tr("Notifications")
+                                active: GlobalStates.notificationCenterOpen
+                                onActivated: GlobalStates.notificationCenterOpen = !GlobalStates.notificationCenterOpen
+                            }
 
                         }
                     }
@@ -628,6 +642,10 @@ Item {
                         if (GlobalStates.trayOpen)
                             root.publishAnchor("trayAnchor", trayButton);
                     }
+                    function onNotificationCenterOpenChanged() {
+                        if (GlobalStates.notificationCenterOpen)
+                            root.publishAnchor("notificationAnchor", notifButton);
+                    }
                 }
                 Connections {
                     target: controlButton
@@ -658,5 +676,19 @@ Item {
                     target: trayButton
                     function onXChanged() { root.publishAnchor("trayAnchor", trayButton) }
                     function onWidthChanged() { root.publishAnchor("trayAnchor", trayButton) }
+                }
+                Connections {
+                    target: notifButton
+                    function onXChanged() { root.publishAnchor("notificationAnchor", notifButton) }
+                    function onWidthChanged() { root.publishAnchor("notificationAnchor", notifButton) }
+                }
+                // A transient popup arrives without opening the centre, so refresh the anchor on
+                // arrival too; otherwise the popup lands wherever the last geometry change left it.
+                Connections {
+                    target: Notifications
+                    function onPopupListChanged() {
+                        if (Notifications.popupList.length > 0)
+                            root.publishAnchor("notificationAnchor", notifButton);
+                    }
                 }
 }

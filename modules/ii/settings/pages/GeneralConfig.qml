@@ -323,6 +323,14 @@ ContentPage {
                         Config.options.sounds.pomodoro = value;
                     }
                 }
+                ConfigSwitch {
+                    buttonIcon: "notifications"
+                    text: Translation.tr("Notification arriving")
+                    checked: Config.options.sounds.notification
+                    onSwitched: (value) => {
+                        Config.options.sounds.notification = value;
+                    }
+                }
             }
         }
 

@@ -58,6 +58,7 @@ singleton SettingsPages 1.0 SettingsPages.qml
 singleton Shortcuts 1.0 Shortcuts.qml
 singleton SongRec 1.0 SongRec.qml
 singleton SystemInfo 1.0 SystemInfo.qml
+singleton Taildrop 1.0 Taildrop.qml
 singleton TaskbarApps 1.0 TaskbarApps.qml
 singleton Things 1.0 Things.qml
 singleton Threads 1.0 Threads.qml

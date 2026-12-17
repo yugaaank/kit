@@ -15,6 +15,8 @@ Item {
     property bool show: true
     property string symbol: ""
     property string label: ""
+    // An unread count on the glyph's corner (the notification bell): 0 shows nothing.
+    property int badge: 0
     property bool active: false
     property color ink: Tacit.inkMain
     // square, following the bar's own height (Appearance.sizes.baseBarHeight)
@@ -60,6 +62,41 @@ Item {
             shadowBlur: 0.75
             shadowHorizontalOffset: 0
             shadowVerticalOffset: 2
+        }
+    }
+
+    // The badge anchors to the glyph's own 18 px box, not the button: anchoring it to the
+    // (taller, pill- or bar-height) button would put it beside the glyph like a second icon.
+    Item {
+        id: glyphBox
+        anchors.centerIn: parent
+        width: 18
+        height: 18
+    }
+    Rectangle {
+        anchors {
+            right: glyphBox.right
+            top: glyphBox.top
+            rightMargin: -2
+            topMargin: -2
+        }
+        implicitWidth: Math.max(13, badgeCount.implicitWidth + 4)
+        implicitHeight: 13
+        width: implicitWidth
+        height: implicitHeight
+        radius: height / 2
+        // The count sits on the accent fill, so it needs no shadow: BarText's layer effect smeared it inside this small badge.
+        color: Tacit.accent
+        visible: root.badge > 0
+
+        StyledText {
+            id: badgeCount
+            anchors.centerIn: parent
+            text: root.badge > 99 ? "99+" : String(root.badge)
+            color: Tacit.inkOnAccent
+            font.family: Tacit.font.main
+            font.pixelSize: 8
+            font.weight: Font.Medium
         }
     }
 
