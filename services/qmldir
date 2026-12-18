@@ -57,6 +57,7 @@ singleton SettingsCatalog 1.0 SettingsCatalog.qml
 singleton SettingsPages 1.0 SettingsPages.qml
 singleton Shortcuts 1.0 Shortcuts.qml
 singleton SongRec 1.0 SongRec.qml
+singleton SuperApps 1.0 SuperApps.qml
 singleton SystemInfo 1.0 SystemInfo.qml
 singleton Taildrop 1.0 Taildrop.qml
 singleton TaskbarApps 1.0 TaskbarApps.qml
@@ -67,7 +68,6 @@ singleton Todo 1.0 Todo.qml
 singleton Translation 1.0 Translation.qml
 singleton TrayService 1.0 TrayService.qml
 singleton Updates 1.0 Updates.qml
-singleton Vicinae 1.0 Vicinae.qml
 singleton Voice 1.0 Voice.qml
 singleton Vpn 1.0 Vpn.qml
 singleton WM 1.0 WM.qml

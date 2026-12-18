@@ -223,6 +223,9 @@ Singleton {
 
     function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
+        // A picker preview is only temporary. Clear it before changing the saved picture, or
+        // Background.qml will keep preferring the preview over the picture we just chose.
+        root.stopPreview();
         root.remember(path);
         // into the shell's own settings first, as the first run does: switchwall.sh writes the same path later, and a
         // write of its lost under the shell's left the old path on disk while confirmedPath kept the new picture on

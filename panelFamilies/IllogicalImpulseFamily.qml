@@ -12,6 +12,7 @@ import qs.modules.ii.notificationPopup
 import qs.modules.ii.onScreenDisplay
 import qs.modules.ii.onScreenKeyboard
 import qs.modules.ii.overview
+import qs.modules.ii.superLauncher
 import qs.modules.ii.polkit
 import qs.modules.ii.settings
 import qs.modules.ii.sessionScreen
@@ -134,6 +135,10 @@ Scope {
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }
     PanelLoader { component: Overview {} }
+    // Always loaded: the supershell launcher window (apps + clipboard), opened by
+    // GlobalStates.searchOpen from Overview's shortcuts/IPC, the bar button and
+    // the desktop widget; it stands down on its own while it is not open.
+    PanelLoader { component: SuperLauncher {} }
     PanelLoader { component: Polkit {} }
     // Pairing questions from BlueZ, in the polkit window's shape. Needs quiet-btagent running;
     // with no agent, the sheet simply never appears and BlueZ refuses the pairing itself.

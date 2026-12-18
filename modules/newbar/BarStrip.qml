@@ -239,8 +239,9 @@ Item {
                             spacing: Tacit.space.m
 
                             // Placeholder: a circle mark that opens the app launcher.
-                            // The launcher is Vicinae now (services/Vicinae.qml); the
-                            // shell's palette is only the workspace grid and Super+/.
+                            // The launcher is the supershell launcher now
+                            // (modules/ii/superLauncher); the shell's workspace grid
+                            // is Super+Tab's own window, beside it in Overview.qml.
                             BarActionButton {
                                 id: circlePlaceholderButton
                                 buttonHeight: root.pilled ? root.pillHeight : Appearance.sizes.baseBarHeight
@@ -250,7 +251,11 @@ Item {
                                 barBottom: Config.options.bar.bottom
                                 symbol: "ring"
                                 label: Translation.tr("App launcher")
-                                onActivated: Vicinae.toggle()
+                                onActivated: {
+                                    GlobalStates.searchKind = "launcher";
+                                    GlobalStates.searchQuery = "";
+                                    GlobalStates.searchOpen = !GlobalStates.searchOpen;
+                                }
                             }
 
                             Row {

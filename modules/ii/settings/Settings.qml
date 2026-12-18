@@ -71,7 +71,7 @@ Scope {
             opacity: GlobalStates.settingsOpen ? 1 : 0
             z: 0
             Behavior on opacity {
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
             }
             MouseArea {
                 anchors.fill: parent
@@ -101,10 +101,10 @@ Scope {
             scale: GlobalStates.settingsOpen ? 1 : 0.95
 
             Behavior on opacity {
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
             }
             Behavior on scale {
-                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
             }
 
             // Tab and Shift+Tab move between the controls on a page, which Qt does when the key is let through; the

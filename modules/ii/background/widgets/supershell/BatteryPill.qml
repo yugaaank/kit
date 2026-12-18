@@ -49,7 +49,7 @@ GlassTile {
         // track
         ShapePath {
             strokeWidth: 2.5 * pill._s
-            strokeColor: Qt.rgba(1, 1, 1, 0.14)
+            strokeColor: SuperTheme.withAlpha(SuperTheme.ink, 0.14)
             fillColor: "transparent"
             PathAngleArc {
                 centerX: pill.width / 2

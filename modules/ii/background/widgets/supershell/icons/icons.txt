@@ -76,6 +76,8 @@ file-text
 clipboard
 text
 link
+smile
+shapes
 tabler:airpods-l
 tabler:airpods-r
 tabler:device-airpods-case

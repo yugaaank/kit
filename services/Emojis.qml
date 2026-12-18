@@ -33,10 +33,12 @@ Singleton {
         });
     }
 
-    // Copy it, then type it into the window the person was in once the palette has closed. If typing is not
+    // Copy it, then type it into the window the person was in once the launcher has closed. If typing is not
     // possible (no wtype, or no window holds the keyboard) the notice says it was copied, so the pick is never lost.
-    // The palette and the window are asked of the running compositor, as Cliphist's paste does: on niri hyprctl answers
-    // nothing, and every pick ended as "Copied".
+    // The launcher and the window are asked of the running compositor, as Cliphist's paste does: on niri hyprctl answers
+    // nothing, and every pick ended as "Copied". The wait covers both layer
+    // namespaces a picker here has used (the old palette's overview, the
+    // supershell launcher's superlauncher).
     function insert(glyph: string) {
         Quickshell.clipboardText = glyph;
         const copied = StringUtils.shellSingleQuoteEscape(Translation.tr("Copied - paste it where you want it"));
@@ -46,7 +48,7 @@ Singleton {
         const activeWindow = niri ? "niri msg -j focused-window" : "hyprctl activewindow -j";
         const windowId = niri ? ".id" : ".address";
         Quickshell.execDetached(["bash", "-c",
-            `for i in $(seq 1 40); do ${layers} | grep -q 'quickshell:overview' || break; sleep 0.05; done; sleep 0.15; `
+            `for i in $(seq 1 40); do ${layers} | grep -qE 'quickshell:(overview|superlauncher)' || break; sleep 0.05; done; sleep 0.15; `
             + `[ -n "$(${activeWindow} | jq -r '${windowId} // empty')" ] && wtype -- "$1" `
             + `|| notify-send '${title}' '${copied}' -a "Tacit"`, "emoji", glyph]);
     }

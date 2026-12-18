@@ -28,6 +28,7 @@ Scope {
             } else {
                 // a cancelled lock-screen pick must not aim the next pick at the lock
                 GlobalStates.wallpaperSelectorTarget = "wallpaper";
+                Wallpapers.stopPreview();
                 closeAnimTimer.restart();
             }
         }

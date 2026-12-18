@@ -1,0 +1,7 @@
+module qs.modules.ii.background.widgets.supershell.launcher
+AppSource 1.0 AppSource.qml
+ClipSource 1.0 ClipSource.qml
+EmojiSource 1.0 EmojiSource.qml
+Results 1.0 Results.qml
+SearchTile 1.0 SearchTile.qml
+SymbolsSource 1.0 SymbolsSource.qml

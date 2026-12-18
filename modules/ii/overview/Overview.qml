@@ -28,9 +28,11 @@ Scope {
     // Back in the notch: the notch is shown again first, the sheet goes two frames later and its
     // window after that. Unmapped at once, the screen showed one empty frame before the notch.
     property bool sheetHome: false
-    // Super raises Vicinae, the launcher now: its own toggle opens and closes.
-    // This window is the workspace grid (and the Alt+Tab switcher) only; the
-    // palette/search that shared it is gone.
+    // Super raises the supershell launcher (modules/ii/superLauncher): its own
+    // open state (GlobalStates.searchOpen) opens and closes it. This window is
+    // the workspace grid (and the Alt+Tab switcher) only; the palette/search
+    // that shared it is gone. The launcher's shortcuts and `search` IPC below
+    // set those flags.
     Binding {
         target: GlobalStates
         property: "gridOver"
@@ -350,36 +352,59 @@ Scope {
     }
 
 
-    // Clipboard, emoji and symbols are Vicinae commands now (Super+V, Super+Period,
-    // the search IPC): the palette's own prefixed sections stay reachable only from
-    // inside the palette, which the keybinds sheet below still opens.
+    // The supershell launcher's modes (Super+V clipboard, Super+Period emoji,
+    // symbols behind the same bar): each shortcut below opens it on its mode.
+    // The launcher itself is GlobalStates.searchOpen, watched by
+    // modules/ii/superLauncher/SuperLauncher.qml.
+    function toggleSearch() {
+        if (GlobalStates.searchOpen) {
+            GlobalStates.searchOpen = false;
+        } else {
+            GlobalStates.searchKind = "launcher";
+            GlobalStates.searchQuery = "";
+            GlobalStates.searchOpen = true;
+        }
+    }
+
+    function openSearch(query) {
+        GlobalStates.searchKind = "launcher";
+        GlobalStates.searchQuery = query ?? "";
+        GlobalStates.searchOpen = true;
+    }
+
     function toggleClipboard() {
-        Vicinae.launch("clipboard:history");
+        GlobalStates.searchKind = "clipboard";
+        GlobalStates.searchQuery = "";
+        GlobalStates.searchOpen = true;
     }
 
     function toggleEmojis() {
-        Vicinae.launch("core:search-emojis");
+        GlobalStates.searchKind = "emoji";
+        GlobalStates.searchQuery = "";
+        GlobalStates.searchOpen = true;
     }
 
     function toggleSymbols() {
-        Vicinae.launch("core:search-emojis");
+        GlobalStates.searchKind = "symbols";
+        GlobalStates.searchQuery = "";
+        GlobalStates.searchOpen = true;
     }
 
     IpcHandler {
         target: "search"
 
         function toggle() {
-            Vicinae.toggle();
+            overviewScope.toggleSearch();
         }
         function workspacesToggle() {
             overviewScope.openWorkspaces();
         }
         function close() {
             GlobalStates.overviewOpen = false;
-            Vicinae.close();
+            GlobalStates.searchOpen = false;
         }
         function open() {
-            Vicinae.open();
+            overviewScope.openSearch("");
         }
         function toggleReleaseInterrupt() {
             GlobalStates.superReleaseMightTrigger = false;
@@ -387,24 +412,30 @@ Scope {
         function clipboardToggle() {
             overviewScope.toggleClipboard();
         }
+        function emojiToggle() {
+            overviewScope.toggleEmojis();
+        }
+        function symbolsToggle() {
+            overviewScope.toggleSymbols();
+        }
 
-        // Opens the palette with a query in it, as if typed (scripts, and checking the palette
-        // without sending keys)
+        // Opens the launcher with a query in it, as if typed (scripts, and checking the
+        // launcher without sending keys)
         // The launcher window, as the dock's own search button opens it
         function dock(): void {
-            Vicinae.open();
+            overviewScope.openSearch("");
         }
         function query(text: string): void {
-            Vicinae.open(text);
+            overviewScope.openSearch(text);
         }
     }
 
     CompositorGlobalShortcut {
         name: "searchToggle"
-        description: "Toggles the Vicinae launcher on press"
+        description: "Toggles the supershell launcher on press"
 
         onPressed: {
-            Vicinae.toggle();
+            overviewScope.toggleSearch();
         }
     }
     CompositorGlobalShortcut {
@@ -472,7 +503,7 @@ Scope {
             }
             // A bare Super tap toggles the launcher; the interrupt (set by every
             // Super combo, in the session's keybinds) keeps a combo from landing here.
-            Vicinae.toggle();
+            overviewScope.toggleSearch();
         }
     }
     CompositorGlobalShortcut {

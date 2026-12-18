@@ -35,27 +35,11 @@ StyledImage {
     readonly property point focusAt: Wallpapers.focusFor(root.shown)
     readonly property size targetSize: Wallpapers.sizeFor(root.target)
 
-    fillMode: Image.Stretch
-    readonly property real viewAspect: root.view.width / root.view.height
-    readonly property real coverW: root.aspect > root.viewAspect ? root.view.height * root.aspect : root.view.width
-    readonly property real coverH: root.aspect > root.viewAspect ? root.view.height : root.view.width / root.aspect
-    // Qt decodes it at its own size (no side larger than the covering size asked for)
-    readonly property bool small: root.natural.width > 0
-        && root.natural.width <= Math.ceil(root.coverW) && root.natural.height <= Math.ceil(root.coverH)
-    // the part with the box's shape, in the picture's own pixels
-    readonly property real cutW: Math.min(root.natural.width, root.natural.height * root.viewAspect)
-    readonly property real cutH: root.cutW / root.viewAspect
-    sourceSize: root.aspect <= 0 || root.small ? Qt.size(0, 0) : Qt.size(Math.ceil(root.coverW), Math.ceil(root.coverH))
-    sourceClipRect: root.aspect <= 0 ? Qt.rect(0, 0, 0, 0)
-        : root.small ? Qt.rect(
-            Math.floor(root.focusAt.x * (root.natural.width - root.cutW)),
-            Math.floor(root.focusAt.y * (root.natural.height - root.cutH)),
-            Math.floor(root.cutW), Math.floor(root.cutH))
-        // Qt rounds the covering size it decodes at: the cut stays inside the rounded-down one
-        : Qt.rect(
-            Math.floor(root.focusAt.x * (Math.floor(root.coverW) - root.view.width)),
-            Math.floor(root.focusAt.y * (Math.floor(root.coverH) - root.view.height)),
-            root.view.width, root.view.height)
+    // Keep the applied wallpaper on the same reliable full-bleed path as the picker preview.
+    // The previous sourceClipRect calculation mixed logical and device pixels on some outputs,
+    // leaving the decoded picture smaller than the background window and exposing black bands.
+    fillMode: Image.PreserveAspectCrop
+    sourceSize: Qt.size(Math.ceil(root.view.width), Math.ceil(root.view.height))
 
     onTargetChanged: {
         if (root.target === "") {

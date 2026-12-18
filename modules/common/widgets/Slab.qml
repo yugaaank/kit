@@ -32,7 +32,7 @@ Item {
     implicitHeight: forwardHeight
     activeFocusOnTab: true
     scale: area.pressed ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     Keys.onReturnPressed: slab.picked()
     Keys.onEnterPressed: slab.picked()
     Keys.onSpacePressed: slab.picked()
@@ -47,7 +47,7 @@ Item {
         border.color: slab.accent ? ColorUtils.transparentize(Tacit.accent, 0.25)
                     : slab.risky ? ColorUtils.transparentize(Tacit.risk, 0.45)
                     : ColorUtils.transparentize(Tacit.inkMain, 0.58)
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: 180 } }
     }
     Row {
         id: row
@@ -67,7 +67,7 @@ Item {
             font.pixelSize: slab.accent && slab.large ? 17 : Tacit.size.row
             font.weight: slab.accent ? Font.Medium : Font.Normal
             color: slab.ink
-            Behavior on color { ColorAnimation { duration: 140 } }
+            Behavior on color { ColorAnimation { duration: 180 } }
         }
     }
     MouseArea {

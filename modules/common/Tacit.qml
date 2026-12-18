@@ -177,22 +177,22 @@ Singleton {
     }
     // ---- motion: easing.bezierCurve and duration for each named scheme (curve [] = linear)
     readonly property QtObject motion: QtObject {
-        readonly property QtObject arrive: QtObject { readonly property var curve: [0.05, 0.7, 0.1, 1.0, 1, 1]; readonly property int ms: 300 }
-        readonly property QtObject arriveSmall: QtObject { readonly property var curve: [0.05, 0.7, 0.1, 1.0, 1, 1]; readonly property int ms: 250 }
-        readonly property QtObject leave: QtObject { readonly property var curve: [0.3, 0.0, 0.8, 0.15, 1, 1]; readonly property int ms: 200 }
-        readonly property QtObject fade: QtObject { readonly property var curve: [0.34, 0.8, 0.34, 1.0, 1, 1]; readonly property int ms: 200 }
-        readonly property QtObject fadeFast: QtObject { readonly property var curve: [0.31, 0.94, 0.34, 1.0, 1, 1]; readonly property int ms: 150 }
-        readonly property QtObject hover: QtObject { readonly property var curve: []; readonly property int ms: 80 }
-        readonly property QtObject scroll: QtObject { readonly property var curve: [0, 0, 0, 1, 1, 1]; readonly property int ms: 200 }
-        readonly property QtObject spring: QtObject { readonly property var curve: [0.42, 1.67, 0.21, 0.9, 1, 1]; readonly property int ms: 350 }
+        readonly property QtObject arrive: QtObject { readonly property var curve: [0.05, 0.7, 0.1, 1.0, 1, 1]; readonly property int ms: 340 }
+        readonly property QtObject arriveSmall: QtObject { readonly property var curve: [0.05, 0.7, 0.1, 1.0, 1, 1]; readonly property int ms: 280 }
+        readonly property QtObject leave: QtObject { readonly property var curve: [0.3, 0.0, 0.8, 0.15, 1, 1]; readonly property int ms: 240 }
+        readonly property QtObject fade: QtObject { readonly property var curve: [0.34, 0.8, 0.34, 1.0, 1, 1]; readonly property int ms: 220 }
+        readonly property QtObject fadeFast: QtObject { readonly property var curve: [0.31, 0.94, 0.34, 1.0, 1, 1]; readonly property int ms: 170 }
+        readonly property QtObject hover: QtObject { readonly property var curve: []; readonly property int ms: 90 }
+        readonly property QtObject scroll: QtObject { readonly property var curve: [0, 0, 0, 1, 1, 1]; readonly property int ms: 240 }
+        readonly property QtObject spring: QtObject { readonly property var curve: [0.42, 1.67, 0.21, 0.9, 1, 1]; readonly property int ms: 400 }
         readonly property QtObject notice: QtObject { readonly property var curve: []; readonly property int ms: 6000 }
         readonly property QtObject barStays: QtObject { readonly property var curve: []; readonly property int ms: 900 }
         readonly property QtObject confirmWait: QtObject { readonly property var curve: []; readonly property int ms: 4000 }
-        readonly property QtObject press: QtObject { readonly property var curve: [0.215, 0.61, 0.355, 1.0, 1, 1]; readonly property int ms: 120 }
-        readonly property QtObject tone: QtObject { readonly property var curve: []; readonly property int ms: 140 }
-        readonly property QtObject reveal: QtObject { readonly property var curve: []; readonly property int ms: 110 }
-        readonly property QtObject dismiss: QtObject { readonly property var curve: []; readonly property int ms: 100 }
-        readonly property QtObject follow: QtObject { readonly property var curve: []; readonly property int ms: 120 }
+        readonly property QtObject press: QtObject { readonly property var curve: [0.215, 0.61, 0.355, 1.0, 1, 1]; readonly property int ms: 140 }
+        readonly property QtObject tone: QtObject { readonly property var curve: []; readonly property int ms: 160 }
+        readonly property QtObject reveal: QtObject { readonly property var curve: []; readonly property int ms: 140 }
+        readonly property QtObject dismiss: QtObject { readonly property var curve: []; readonly property int ms: 120 }
+        readonly property QtObject follow: QtObject { readonly property var curve: []; readonly property int ms: 140 }
         readonly property QtObject sweep: QtObject { readonly property var curve: [0.455, 0.03, 0.515, 0.955, 1, 1]; readonly property int ms: 1400 }
     }
     // ---- states

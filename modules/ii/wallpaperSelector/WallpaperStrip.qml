@@ -224,6 +224,9 @@ Item {
                 Wallpapers.setFocus(c.path, root.panX, root.panY);
             Wallpapers.select(c.path, root.darkMode);
         }
+        // The full-screen picture is a preview, not a second wallpaper source. The async
+        // selection below will apply the chosen path, while this removes any older preview now.
+        Wallpapers.stopPreview();
         root.closeRequested();
     }
 

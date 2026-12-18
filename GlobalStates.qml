@@ -65,7 +65,13 @@ Singleton {
     // takes its place, so the notch hides its body and centre and fades its wings (Overview.qml).
     property bool gridOver: false
     property bool regionSelectorOpen: false
+    // The supershell launcher (modules/ii/superLauncher): open or closed, which
+    // of its modes ("launcher" apps / "clipboard" history / "emoji" / "symbols")
+    // it opens on, and a query typed elsewhere (`search query …`) the tile
+    // consumes as it latches.
     property bool searchOpen: false
+    property string searchKind: "launcher"
+    property string searchQuery: ""
     property bool screenLocked: false
     property bool screenLockContainsCharacters: false
     property bool screenUnlockFailed: false
@@ -118,11 +124,13 @@ Singleton {
             console.log(`GlobalStates: corner action "${name}" is not a state this shell has; ignoring.`);
             return;
         }
-        // The corner's launcher action ("overviewOpen" in saved configs) is Vicinae
-        // now, not a shell state to flip; the workspace grid keeps overviewOpen for
-        // Super+Tab and Alt+Tab, which set it directly.
+        // The corner's launcher action ("overviewOpen" in saved configs) is the
+        // supershell launcher now, not a shell state to flip; the workspace grid
+        // keeps overviewOpen for Super+Tab and Alt+Tab, which set it directly.
         if (name === "overviewOpen") {
-            Vicinae.toggle();
+            root.searchKind = "launcher";
+            root.searchQuery = "";
+            root.searchOpen = !root.searchOpen;
             return;
         }
         // The media corner goes where SUPER+M goes: the notch, when it shows what is playing.

@@ -18,7 +18,7 @@ GlassTile {
     radius: height / 2
     small: true
     fill: hover.containsMouse
-        ? SuperTheme.mix(SuperTheme.tile, Qt.rgba(1, 1, 1, SuperTheme.tile.a), SuperTheme.glassRaised.a)
+        ? SuperTheme.mix(SuperTheme.tile, SuperTheme.withAlpha(SuperTheme.ink, SuperTheme.tile.a), SuperTheme.glassRaised.a)
         : SuperTheme.tile
     Behavior on fill { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
 

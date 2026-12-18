@@ -11,7 +11,7 @@ Rectangle {
     width: dotState === "active" ? 24 : 8
     height: 8
     radius: 4
-    color: dotState === "active" ? SuperTheme.activeFill : dotState === "occupied" ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.14)
+    color: dotState === "active" ? SuperTheme.activeFill : dotState === "occupied" ? SuperTheme.withAlpha(SuperTheme.ink, 0.45) : SuperTheme.withAlpha(SuperTheme.ink, 0.14)
 
     Behavior on width { NumberAnimation { duration: SuperTheme.motionBase; easing.type: Easing.OutCubic } }
     Behavior on color { ColorAnimation { duration: SuperTheme.motionBase; easing.type: Easing.OutCubic } }

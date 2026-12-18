@@ -51,7 +51,7 @@ GlassTile {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: root._hover ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+            color: root._hover ? SuperTheme.withAlpha(SuperTheme.ink, 0.12) : "transparent"
             Behavior on color { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
         }
 

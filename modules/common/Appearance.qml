@@ -447,15 +447,15 @@ Singleton {
     }
 
     animationCurves: QtObject {
-        readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
-        readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms
-        readonly property list<real> expressiveSlowSpatial: [0.39, 1.29, 0.35, 0.98, 1, 1] // Default, 650ms
-        readonly property list<real> expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // Default, 200ms
+        readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Premium quick move, 400ms
+        readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Premium default, 560ms
+        readonly property list<real> expressiveSlowSpatial: [0.39, 1.29, 0.35, 0.98, 1, 1] // Large spatial move, 700ms
+        readonly property list<real> expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // Quiet effect, 220ms
         // Fast/slow effects pair, from caelestia plugin/src/Caelestia/Config/tokens.hpp:25,27.
         // expressiveEffects above is their expressiveDefaultEffects; aliased below.
-        readonly property list<real> expressiveFastEffects: [0.31, 0.94, 0.34, 1.00, 1, 1] // 150ms
+        readonly property list<real> expressiveFastEffects: [0.31, 0.94, 0.34, 1.00, 1, 1] // 170ms
         readonly property list<real> expressiveDefaultEffects: expressiveEffects
-        readonly property list<real> expressiveSlowEffects: [0.34, 0.88, 0.34, 1.00, 1, 1] // 300ms
+        readonly property list<real> expressiveSlowEffects: [0.34, 0.88, 0.34, 1.00, 1, 1] // 320ms
         readonly property list<real> emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedFirstHalf: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82]
         readonly property list<real> emphasizedLastHalf: [5 / 24, 0.82, 0.25, 1, 1, 1]
@@ -464,10 +464,10 @@ Singleton {
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
-        readonly property real expressiveFastSpatialDuration: 350
-        readonly property real expressiveDefaultSpatialDuration: 500
-        readonly property real expressiveSlowSpatialDuration: 650
-        readonly property real expressiveEffectsDuration: 200
+        readonly property real expressiveFastSpatialDuration: 400
+        readonly property real expressiveDefaultSpatialDuration: 560
+        readonly property real expressiveSlowSpatialDuration: 700
+        readonly property real expressiveEffectsDuration: 220
         // Duration tokens that were missing, from caelestia tokens.hpp:80-93. The 140
         // hardcoded `duration: 150/200/300/400/1000` literals across modules are these
         // values typed by hand because there was nothing to reference.
@@ -475,9 +475,9 @@ Singleton {
         readonly property real normalDuration: 400
         readonly property real largeDuration: 600
         readonly property real extraLargeDuration: 1000
-        readonly property real expressiveFastEffectsDuration: 150
+        readonly property real expressiveFastEffectsDuration: 170
         readonly property real expressiveDefaultEffectsDuration: expressiveEffectsDuration
-        readonly property real expressiveSlowEffectsDuration: 300
+        readonly property real expressiveSlowEffectsDuration: 320
     }
 
     animation: QtObject {
@@ -510,7 +510,7 @@ Singleton {
         }
 
         property QtObject elementMoveEnter: QtObject {
-            property int duration: 400
+            property int duration: 460
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedDecel
             property int velocity: 650
@@ -525,7 +525,7 @@ Singleton {
         }
 
         property QtObject elementMoveExit: QtObject {
-            property int duration: 200
+            property int duration: 280
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasizedAccel
             property int velocity: 650
@@ -558,7 +558,7 @@ Singleton {
         }
 
         property QtObject elementResize: QtObject {
-            property int duration: 300
+            property int duration: 360
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.emphasized
             property int velocity: 650
@@ -597,7 +597,7 @@ Singleton {
         }
 
         property QtObject sidebarSlideEnter: QtObject {
-            property int duration: 300
+            property int duration: 380
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.standardDecel
             property int velocity: 650
@@ -612,7 +612,7 @@ Singleton {
         }
 
         property QtObject sidebarSlideExit: QtObject {
-            property int duration: 250
+            property int duration: 300
             property int type: Easing.BezierSpline
             property list<real> bezierCurve: animationCurves.standardAccel
             property int velocity: 650

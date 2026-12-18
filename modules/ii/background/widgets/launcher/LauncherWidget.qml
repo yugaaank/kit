@@ -8,8 +8,9 @@ import qs.modules.ii.background.widgets.supershell
 import qs.modules.ii.background.widgets.launcher
 
 // Supershell's search circle (MIT), with its second door beside it: the
-// launcher (Vicinae) and the clipboard history, two 48 glass circles in a
-// row.
+// supershell launcher (apps) and its clipboard mode, two 48 glass circles in
+// a row. Both open the one launcher window (modules/ii/superLauncher) on
+// their mode.
 AbstractBackgroundWidget {
     id: root
     configEntryName: "launcher"
@@ -25,12 +26,20 @@ AbstractBackgroundWidget {
         CircleButton {
             glyph: "search"
             tip: Translation.tr("Search apps")
-            onActivated: Vicinae.toggle()
+            onActivated: {
+                GlobalStates.searchKind = "launcher";
+                GlobalStates.searchQuery = "";
+                GlobalStates.searchOpen = true;
+            }
         }
         CircleButton {
             glyph: "clipboard"
             tip: Translation.tr("Clipboard history")
-            onActivated: Vicinae.launch("clipboard:history")
+            onActivated: {
+                GlobalStates.searchKind = "clipboard";
+                GlobalStates.searchQuery = "";
+                GlobalStates.searchOpen = true;
+            }
         }
     }
 }

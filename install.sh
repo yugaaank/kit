@@ -11,14 +11,14 @@
 #                [--no-deps] [--start] [--dry-run]
 #   ./install.sh --uninstall
 #
-# Default prefix: ${XDG_DATA_HOME:-~/.local/share}/kit
+# Default prefix: ${XDG_CONFIG_HOME:-~/.config}/kit
 # --start also execs eswm itself when run from a local TTY with no session
 # running (kit then autostarts from the eswm config). Inside a graphical
 # session the shell is started detached instead.
 set -euo pipefail
 
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PREFIX="${XDG_DATA_HOME:-$HOME/.local/share}/kit"
+SRC="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PREFIX="${XDG_CONFIG_HOME:-$HOME/.config}/kit"
 COMPOSITOR="eswm"
 MODE="copy"
 DRY_RUN=0
@@ -37,7 +37,7 @@ kit lines otherwise). Hyprland config is never touched.
                [--no-deps] [--start] [--dry-run]
   ./install.sh --uninstall
 
-Default prefix: ${XDG_DATA_HOME:-~/.local/share}/kit
+Default prefix: ${XDG_CONFIG_HOME:-~/.config}/kit
 EOF
 }
 
@@ -65,6 +65,10 @@ case "$COMPOSITOR" in
         exit 2 ;;
     *) echo "install.sh: unknown --compositor value: $COMPOSITOR (want eswm|none)" >&2; exit 2 ;;
 esac
+
+# ESwm and Quickshell compare shell paths textually, so keep the install
+# prefix canonical even when the caller reached the repo through a symlink.
+PREFIX="$(realpath -m -- "$PREFIX")"
 
 CFGHOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 TAG="-- kit-install"          # trailing marker on lines this script adds (lua)
@@ -217,20 +221,8 @@ install_deps() {
     else
         warn "pacman not found (non-Arch?): install these packages with your distro's tool: ${DEP_PKGS[*]}"
     fi
-    # Vicinae is the app launcher (Super+Space et al.) and is AUR-only.
-    if ! command -v vicinae >/dev/null 2>&1; then
-        local helper=""
-        for h in paru yay; do
-            command -v "$h" >/dev/null 2>&1 && { helper="$h"; break; }
-        done
-        if [[ -n "$helper" ]]; then
-            log "installing vicinae-bin (AUR, via $helper)"
-            run "$helper" -S --needed --noconfirm vicinae-bin \
-                || warn "vicinae-bin install failed — the app-launcher keys will have nothing to open"
-        else
-            warn "vicinae missing and no AUR helper (paru/yay) found — launcher keys inert until you install vicinae-bin"
-        fi
-    fi
+    # No launcher program to install: the Super launcher is built into the
+    # shell (Super+Space / Super+V / Super+Period go over its `search` IPC).
     report_missing
 }
 
@@ -348,7 +340,6 @@ local kit_shell = kit_dir .. "/shell.qml"
 -- Autostart
 es.dsp.exec_cmd(kit_dir .. "/run.sh")
 es.dsp.exec_cmd("systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service 2>/dev/null || true")
-es.dsp.exec_cmd("export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}; command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")
 
 -- Terminal: Super+Return spawns kitty, falling back to foot when absent
 es.dsp.set_terminal("kitty")
@@ -388,10 +379,10 @@ es.gesture("4-finger swipe-right", "focus_workspace_prev")
 local function ipc(target, fn)
 	return "qs -p " .. kit_shell .. " ipc call " .. target .. " " .. fn
 end
-es.bind_cmd("Super+Space", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh toggle")
-es.bind_cmd("Super+v", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch clipboard:history")
-es.bind_cmd("Super+Alt+Return", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch clipboard:history")
-es.bind_cmd("Super+Period", "bash " .. kit_dir .. "/scripts/vicinae-launch.sh cmd launch core:search-emojis")
+es.bind_cmd("Super+Space", ipc("search", "toggle"))
+es.bind_cmd("Super+v", ipc("search", "clipboardToggle"))
+es.bind_cmd("Super+Alt+Return", ipc("search", "clipboardToggle"))
+es.bind_cmd("Super+Period", ipc("search", "emojiToggle"))
 es.bind_cmd("Super+n", ipc("sidebarRight", "toggle"))
 es.bind_cmd("Super+comma", ipc("wallpaperSelector", "toggle"))
 es.bind_cmd("Ctrl+Alt+w", ipc("wallpaperSelector", "toggle"))
@@ -432,8 +423,8 @@ es.dsp.set_window_opacity_active(1)
 es.dsp.set_window_opacity_inactive(1)
 es.config({
 	animation = {
-		open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167,
-		popin_open = 0.80, popin_close = 0.80,
+		open_ms = 420, close_ms = 360, move_ms = 380, workspace_ms = 300,
+		popin_open = 0.94, popin_close = 0.94,
 	},
 })
 es.config({
@@ -449,7 +440,7 @@ es.config({
 		"quickshell:screenCorners", "quickshell:screenframe",
 		"quickshell:screenframe-corner", "quickshell:session",
 		"quickshell:settings", "quickshell:sidebarRight", "quickshell:wallpaper",
-		"quickshell:wallpaperSelector", "quickshell:windowMenu", "vicinae",
+		"quickshell:wallpaperSelector", "quickshell:windowMenu",
 	},
 })
 EOF
@@ -470,18 +461,58 @@ eswm() {
     else
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
     fi
-    # Vicinae server autostart (guarded, with session-bus fallback for
-    # TTY-launched eswm where DBUS_SESSION_BUS_ADDRESS is unset).
-    # --replace: the server binds the display it starts on, so a session
-    # switch must rebind it. Drop any older tagged autostart line first
-    # so the hardened one replaces it instead of duplicating it (an
-    # untagged line of the person's own is theirs to move).
-    if [[ $DRY_RUN -eq 0 ]] && grep -Fq 'vicinae server --replace' "$conf"; then
-        awk -v tag="$TAG" \
-            'index($0, "vicinae server --replace") && index($0, tag) { next } { print }' \
+    # Quickshell keys instances by the canonical QML path. A config created
+    # through a symlink (for example ~/Projects/kit -> ~/Projects/own/kit)
+    # otherwise launches the command but cannot find the running shell.
+    if [[ $DRY_RUN -eq 0 ]] && [[ -f "$conf" ]]; then
+        local shell_path="$PREFIX/shell.qml"
+        local shell_path_sed
+        local prefix_path_sed
+        local old_prefix
+        local old_prefix_sed
+        shell_path_sed="$(printf '%s' "$shell_path" | sed 's/[\\&|]/\\\\&/g')"
+        prefix_path_sed="$(printf '%s' "$PREFIX" | sed 's/[\\&|]/\\\\&/g')"
+        old_prefix="$(grep -m1 'es.dsp.exec_cmd("' "$conf" | sed -e 's#.*es\\.dsp\\.exec_cmd("##' -e 's#/run\\.sh".*##')"
+        if [[ -z "$old_prefix" ]]; then
+            old_prefix="$(grep -m1 '^local shell = ' "$conf" | sed -e 's#.*local shell = "##' -e 's#/shell\\.qml".*##')"
+        fi
+        old_prefix_sed="$(printf '%s' "$old_prefix" | sed 's/[\\&|]/\\\\&/g')"
+        if [[ -n "$old_prefix" ]]; then
+            sed \
+                -e "s|\"$old_prefix_sed/|\"$prefix_path_sed/|g" \
+                -e "s| $old_prefix_sed/| $prefix_path_sed/|g" \
+                "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+        fi
+        sed -E \
+            -e "s|qs -p [^\" ]+/shell\\.qml|qs -p $shell_path_sed|g" \
+            -e "s|local shell = \"[^\"]+/shell\\.qml\"|local shell = \"$shell_path_sed\"|g" \
+            -e "s|[^\" ]+/scripts/settings/open\\.sh|$prefix_path_sed/scripts/settings/open.sh|g" \
             "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
     fi
-    ensure_line "$conf" 'es.dsp.exec_cmd("export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}; command -v vicinae >/dev/null 2>&1 && vicinae server --replace || true")'
+    # Older installs bound the launcher keys to the external vicinae program
+    # through kit's old vicinae-launch.sh and autostarted its server. That
+    # program is gone — the launcher is built into the shell now and the
+    # script it called no longer exists — so drop those binds and the
+    # autostart (tagged or hand-written alike; dead keys help nobody) and
+    # bind the keys over the shell's `search` IPC below instead. The awk
+    # handles a bind_cmd( split over lines (opener buffered, closer
+    # swallowed) so no half-bind is left behind.
+    if [[ $DRY_RUN -eq 0 ]] && grep -Eq 'vicinae-launch\.sh|vicinae server' "$conf"; then
+        awk '
+            skip { if (/^[[:space:]]*\)/) skip = 0; next }
+            pending {
+                block = block $0 "\n"
+                if (/vicinae-launch\.sh|vicinae server/) { pending = 0; skip = 1; next }
+                if (/^[[:space:]]*\)/) { print buf; printf "%s", block; pending = 0; next }
+                next
+            }
+            /bind_cmd\([[:space:]]*$/ { buf = $0; block = ""; pending = 1; next }
+            /vicinae-launch\.sh|vicinae server/ { next }
+            { print }
+            END { if (pending) { print buf; printf "%s", block } }
+        ' "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+        log "removed vicinae launcher binds/autostart from $conf (the Super launcher is built in now)"
+    fi
     # An older kit install bound Super+Space to the shell's own palette over IPC;
     # drop that tagged line rather than bind the key twice (an untagged line of
     # the person's own is theirs to move).
@@ -491,12 +522,13 @@ eswm() {
             "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
         log "removed the old kit Super+Space palette bind from $conf"
     fi
-    # through vicinae-launch.sh, not vicinae directly: it rebinds the server to
-    # this display when it was started under the other compositor
-    ensure_bind "$conf" "Super+Space" "es.bind_cmd(\"Super+Space\", \"bash $PREFIX/scripts/vicinae-launch.sh toggle\")"
-    ensure_bind "$conf" "Super+v" "es.bind_cmd(\"Super+v\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
-    ensure_bind "$conf" "Super+Alt+Return" "es.bind_cmd(\"Super+Alt+Return\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch clipboard:history\")"
-    ensure_bind "$conf" "Super+Period" "es.bind_cmd(\"Super+Period\", \"bash $PREFIX/scripts/vicinae-launch.sh cmd launch core:search-emojis\")"
+    # The Super launcher is built into the shell: bind over its `search` IPC
+    # (toggle = apps, clipboardToggle, emojiToggle; symbolsToggle is the
+    # shell's overviewSymbolsToggle shortcut on Hyprland).
+    ensure_bind "$conf" "Super+Space" "es.bind_cmd(\"Super+Space\", \"qs -p $PREFIX/shell.qml ipc call search toggle\")"
+    ensure_bind "$conf" "Super+v" "es.bind_cmd(\"Super+v\", \"qs -p $PREFIX/shell.qml ipc call search clipboardToggle\")"
+    ensure_bind "$conf" "Super+Alt+Return" "es.bind_cmd(\"Super+Alt+Return\", \"qs -p $PREFIX/shell.qml ipc call search clipboardToggle\")"
+    ensure_bind "$conf" "Super+Period" "es.bind_cmd(\"Super+Period\", \"qs -p $PREFIX/shell.qml ipc call search emojiToggle\")"
     ensure_bind "$conf" "Super+n" "es.bind_cmd(\"Super+n\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
     ensure_bind "$conf" "Super+comma" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_bind "$conf" "Ctrl+Alt+w" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
@@ -511,12 +543,21 @@ eswm() {
     ensure_bind "$conf" "Super+i" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
     ensure_bind "$conf" "Super+Escape" "es.bind_cmd(\"Super+Escape\", \"qs -p $PREFIX/shell.qml ipc call session toggle\")"
     ensure_bind "$conf" "Super+l" "es.bind_cmd(\"Super+l\", \"qs -p $PREFIX/shell.qml ipc call lock activate\")"
-    # window animations: emphasized timing (open 333ms pop-in 80%, move
-    # 294ms, workspace 167ms), closing mirrors it (320ms to 80%)
+    # A few older binds use the script path directly instead of the shell
+    # variable; normalize those after all legacy-bind upgrades have run.
+    if [[ $DRY_RUN -eq 0 ]] && [[ -n "${old_prefix:-}" ]]; then
+        sed \
+            -e "s|\"$old_prefix_sed/|\"$prefix_path_sed/|g" \
+            -e "s| $old_prefix_sed/| $prefix_path_sed/|g" \
+            -e "s|^$prefix_path_sed$|es.dsp.exec_cmd(\"$prefix_path_sed/run.sh\")|" \
+            "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+    fi
+    # window animations: calm timing (open 420ms, close 360ms, move 380ms,
+    # workspace 300ms) with a restrained 94% pop-in instead of a bounce.
     if grep -q "animation" "$conf"; then
         log "an animation config already exists in $conf — left alone"
     else
-        ensure_line "$conf" "es.config({ animation = { open_ms = 333, close_ms = 320, move_ms = 294, workspace_ms = 167, popin_open = 0.80, popin_close = 0.80 } })"
+        ensure_line "$conf" "es.config({ animation = { open_ms = 420, close_ms = 360, move_ms = 380, workspace_ms = 300, popin_open = 0.94, popin_close = 0.94 } })"
     fi
 }
 
@@ -530,34 +571,18 @@ uninstall_compositors() {
 }
 
 # ---------------------------------------------------------------- start
-# Vicinae's server is normally started by the eswm config autostart at
-# login. When the installer runs inside an already-started session
-# (config not re-read), start it here so the launcher keys work now.
-start_vicinae() {
-    command -v vicinae >/dev/null 2>&1 || return 0
-    if pgrep -x vicinae-server >/dev/null 2>&1; then
-        log "vicinae server already running"
-        return 0
-    fi
-    log "starting vicinae server"
-    if [[ $DRY_RUN -eq 1 ]]; then
-        printf 'install: [dry-run] %s\n' "DBUS_SESSION_BUS_ADDRESS=unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus setsid vicinae server --replace"
-        return 0
-    fi
-    DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}" \
-        setsid vicinae server --replace >/dev/null 2>&1 &
-}
-
 maybe_start() {
+    if [[ "$PREFIX" != "$SRC" ]] && pgrep -f "qs -p $SRC/shell.qml" >/dev/null 2>&1; then
+        log "stopping the source-tree Kit shell so ESwm uses $PREFIX"
+        run qs kill -p "$SRC/shell.qml" || warn "could not stop the source-tree Kit shell"
+    fi
     if pgrep -f "qs -p $PREFIX/shell.qml" >/dev/null 2>&1; then
         log "kit is already running from $PREFIX"
-        start_vicinae
         return 0
     fi
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
         log "starting kit from $PREFIX"
         run "$PREFIX/run.sh" -d
-        start_vicinae
         return 0
     fi
     if [[ $START -eq 1 ]] && command -v eswm >/dev/null 2>&1; then
@@ -565,7 +590,7 @@ maybe_start() {
             /dev/tty[0-9]*)
                 log "starting eswm (kit autostarts from its config)"
                 # A bare TTY login has no session-bus address; export the
-                # standard path so eswm's children (vicinae) can reach it.
+                # standard path so eswm's children (the shell, portals) can reach it.
                 if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]]; then
                     export DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus"
                 fi
@@ -608,6 +633,14 @@ esac
 
 maybe_start
 
+if [[ $want_eswm -eq 1 ]] && command -v esctl >/dev/null 2>&1; then
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] esctl reload"
+    else
+        esctl reload >/dev/null 2>&1 || warn "could not reload ESwm config; restart ESwm to apply the new binds"
+    fi
+fi
+
 esw_word="skipped"
 [[ $want_eswm -eq 1 ]] && esw_word="configured"
 cat <<EOF
@@ -617,7 +650,7 @@ Dependencies: see the log above (kit draws its own wallpaper; no awww needed)
 
 Compositor: eswm $esw_word (Hyprland config untouched)
 Picker: Super+, (eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
-Launcher: Vicinae - eswm Super+Space / Super+V (clipboard) / Super+. (emoji)
+Launcher: Super (built in) - eswm Super+Space / Super+V (clipboard) / Super+. (emoji)
 
 Start / restart it with:  $PREFIX/run.sh -d
 Stop it with:             qs kill -p $PREFIX/shell.qml
