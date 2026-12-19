@@ -327,6 +327,34 @@ uninstall_files() {
 # A new system gets the complete config (every bind kit needs, kit
 # autostart, decorations with eswm's own dock off). An existing config
 # keeps the person's binds and only gains the missing kit lines.
+rewrite_kit_paths() {
+    local file="$1" line old_prefix old_prefix_sed prefix_path_sed
+    [[ -f "$file" ]] || return 0
+
+    # Prefer the literal autostart path. Older configs may instead keep the
+    # install root in `kit_dir` or `shell`; both must follow the new prefix or
+    # the next eswm login will resurrect the old shell.
+    line="$(grep -m1 -E 'es\.dsp\.exec_cmd\("[^"]+/run\.sh"' "$file" || true)"
+    if [[ -n "$line" ]]; then
+        old_prefix="${line#*es.dsp.exec_cmd(\"}"
+        old_prefix="${old_prefix%/run.sh\"*}"
+    else
+        line="$(grep -m1 -E '^local (kit_dir|shell) = "[^"]+"' "$file" || true)"
+        old_prefix="${line#*= \"}"
+        old_prefix="${old_prefix%\"*}"
+    fi
+    [[ -n "$old_prefix" && "$old_prefix" != "$PREFIX" ]] || return 0
+
+    old_prefix_sed="$(printf '%s' "$old_prefix" | sed 's/[\\&|]/\\\\&/g')"
+    prefix_path_sed="$(printf '%s' "$PREFIX" | sed 's/[\\&|]/\\\\&/g')"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would replace Kit path $old_prefix with $PREFIX in $file"
+    else
+        sed "s|$old_prefix_sed|$prefix_path_sed|g" "$file" > "$file.kit-tmp" && mv "$file.kit-tmp" "$file"
+        log "updated Kit path in $file: $old_prefix -> $PREFIX"
+    fi
+}
+
 write_fresh_eswm_config() {
     local conf="$1"
     run mkdir -p "$(dirname "$conf")"
@@ -462,6 +490,7 @@ eswm() {
         return 0
     fi
     log "existing eswm config kept — adding any missing kit lines"
+    rewrite_kit_paths "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -q 'kit/run\.sh\|/run\.sh' "$conf" 2>/dev/null; then
@@ -480,7 +509,10 @@ eswm() {
         local old_prefix_sed
         shell_path_sed="$(printf '%s' "$shell_path" | sed 's/[\\&|]/\\\\&/g')"
         prefix_path_sed="$(printf '%s' "$PREFIX" | sed 's/[\\&|]/\\\\&/g')"
-        old_prefix="$(grep -m1 'es.dsp.exec_cmd("' "$conf" | sed -e 's#.*es\\.dsp\\.exec_cmd("##' -e 's#/run\\.sh".*##')"
+        old_prefix="$(grep -m1 -E 'es\\.dsp\\.exec_cmd\\("[^\"]+/run\\.sh"' "$conf" | sed -e 's#.*es\\.dsp\\.exec_cmd("##' -e 's#/run\\.sh".*##')"
+        if [[ -z "$old_prefix" ]]; then
+            old_prefix="$(grep -m1 '^local kit_dir = ' "$conf" | sed -e 's#.*local kit_dir = "##' -e 's#".*##')"
+        fi
         if [[ -z "$old_prefix" ]]; then
             old_prefix="$(grep -m1 '^local shell = ' "$conf" | sed -e 's#.*local shell = "##' -e 's#/shell\\.qml".*##')"
         fi
