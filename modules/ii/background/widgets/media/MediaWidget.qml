@@ -158,7 +158,7 @@ AbstractBackgroundWidget {
             ? root.doubleCardHeight
             : (root.cardHeight + (root.sizeMode === "1x3" && root.showLyrics ? 264 : 0))
         radius: root.cornerRadius
-        color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
+        color: Appearance.colors.colPanelFrost
         clip: true
 
         Behavior on implicitHeight {

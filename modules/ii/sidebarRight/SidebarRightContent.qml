@@ -452,7 +452,6 @@ Item {
                 id: dockedBg
                 edge: (root.barShown && Config.options.bar.bottom) ? "bottom" : (root.barShown ? "top" : "bottom-right")
                 cornerRadius: sidebarRightBackground.radius
-                backgroundColor: root.barShown ? Appearance.colors.colBarSurface : Appearance.colors.colPanelFrost
                 floatingOverride: (root.barShown
                     && (!Config.options.bar.showBackground || Config.options.bar.style === "pilled" || Config.options.bar.drawerStyle !== "attached")) ? 1 : 0
             }

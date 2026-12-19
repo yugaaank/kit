@@ -26,7 +26,7 @@ import Quickshell.Hyprland
  * Dismissal, as every surface here: enrolled in GlobalFocusGrab while open
  * (click away closes, onDismissed closes), Esc steps search → results →
  * closed then closes (IslandController.collapseExpansion, the compositor's
- * Esc, closes too), and a click on the dim ground closes where there is no
+ * Esc, closes too), and a click outside the launcher closes where there is no
  * grab (eswm). The window is full-screen and keeps one size; only the tile
  * inside morphs. The keyboard is held exclusively only while open.
  */
@@ -119,21 +119,12 @@ Scope {
 
         // The whole screen takes the pointer while open (supershell's
         // overlay does the same): nothing leaks to the windows behind, and a
-        // click on the dim ground closes — the click-away for compositors
+        // click outside the launcher closes — the click-away for compositors
         // without a focus grab, where GlobalFocusGrab above is inert.
         mask: Region {
             item: GlobalStates.searchOpen ? fullArea : null
         }
 
-        // Dim ground (supershell's backdrop, without the vignette shape).
-        Rectangle {
-            anchors.fill: parent
-            color: SuperTheme.withAlpha(SuperTheme.ground, 0.26)
-            opacity: GlobalStates.searchOpen ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic }
-            }
-        }
 
         Item {
             id: fullArea

@@ -16,9 +16,6 @@ pragma ComponentBehavior: Bound
 // focused on this screen, revealed the same way). Hidden, the pill
 // slides down out of the window; in the hide modes nothing is reserved,
 // so it overlays windows on reveal, as the bar's own hide modes do.
-// The pill wears the bar's ground (colBarFrost, the 6 % wash) while the
-// bar background is shown, and the dock's solid ground otherwise, so the
-// entries stay readable on the wallpaper either way.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -108,7 +105,7 @@ Scope {
                     height: Appearance.sizes.baseBarHeight
                     radius: Config.options.bar.pillRadius
                     visible: taskRow.shownApps.length > 0
-                    color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : Appearance.colors.colDockSurface
+                    color: Appearance.colors.colBarSurface
                     border.width: 1
                     border.color: Appearance.colors.colLayer0Border
 
@@ -119,20 +116,6 @@ Scope {
                             easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
                         }
                     }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Config.options.bar.pillRadius
-                        visible: Config.options.bar.showBackground
-                        color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: Config.options.bar.pillRadius
-                        visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
-                        color: Appearance.colors.colBarVeil
-                    }
-
                     // Pinned apps, then the running ones, each pair split by
                     // one hairline. The row's implicit width is the pill's
                     // content width, so the pill is exactly as wide as its

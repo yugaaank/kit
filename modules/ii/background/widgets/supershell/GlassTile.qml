@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
+import qs.modules.common
+import qs.modules.common.widgets as Widgets
 import qs.modules.ii.background.widgets.supershell
 
 // Glass tile base (supershell, MIT): `tile` fill, 1px hairline, 1px inner
@@ -18,6 +20,21 @@ Item {
     default property alias content: body.data
 
     readonly property real _r: Math.max(0, Math.min(radius, width / 2, height / 2))
+
+    // Desktop tiles share the wallpaper window. Other tiles get compositor blur.
+    property Item desktopWidget: null
+    Loader {
+        anchors.fill: parent
+        active: root.desktopWidget !== null && !!root.desktopWidget.wallpaperItem
+            && Config.options.background.widgets.blurWidgets
+        sourceComponent: Widgets.FastBlurred {
+            blurSource: root.desktopWidget?.wallpaperItem ?? null
+            trackX: root.desktopWidget?.x ?? 0
+            trackY: root.desktopWidget?.y ?? 0
+            cardRadius: root._r
+            tintOpacity: 0
+        }
+    }
 
     Rectangle {
         id: bg

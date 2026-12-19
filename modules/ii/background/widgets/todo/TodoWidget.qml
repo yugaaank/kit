@@ -72,7 +72,7 @@ AbstractBackgroundWidget {
         Rectangle {
             id: contentRect
             anchors.fill: parent
-            color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
+            color: Appearance.colors.colPanelFrost
             radius: root.cornerRadius
 
             FastBlurred {

@@ -27,6 +27,7 @@ AbstractBackgroundWidget {
         : 48
 
     BatteryPill {
+        desktopWidget: root
         anchors.centerIn: parent
         width: root.pillSize
         height: root.pillSize
@@ -34,6 +35,7 @@ AbstractBackgroundWidget {
     }
 
     GlassTile {
+        desktopWidget: root
         visible: !Battery.available
         anchors.centerIn: parent
         width: root.pillSize

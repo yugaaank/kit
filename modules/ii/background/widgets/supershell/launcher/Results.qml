@@ -7,6 +7,7 @@ import qs.modules.ii.background.widgets.supershell
 // `replay()` restaggers the rows (20ms).
 GlassTile {
     id: panel
+    shadow: false
 
     property var rows: []
     // thumb key (row.thumb) -> image url, so late thumbnails don't reset the model

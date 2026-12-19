@@ -28,6 +28,7 @@ AbstractBackgroundWidget {
     readonly property var newest: Notifications.list.slice().reverse()
 
     GlassTile {
+        desktopWidget: root
         anchors.fill: parent
         clipContent: true
 

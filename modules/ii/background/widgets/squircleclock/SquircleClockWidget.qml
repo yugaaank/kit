@@ -63,6 +63,7 @@ AbstractBackgroundWidget {
     }
 
     GlassTile {
+        desktopWidget: root
         anchors.fill: parent
 
         Item {

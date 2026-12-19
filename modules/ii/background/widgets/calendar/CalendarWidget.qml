@@ -168,7 +168,7 @@ AbstractBackgroundWidget {
                       : root.sizeMode === "1x2" ? root.cardHeight
                       : root.cardHeight * 2 + root.cardSpacing
         radius: root.cornerRadius
-        color: ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, Appearance.panelTransparency)
+        color: Appearance.colors.colPanelFrost
 
         FastBlurred {
             anchors.fill: parent

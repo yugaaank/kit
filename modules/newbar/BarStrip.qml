@@ -4,7 +4,7 @@ import QtQuick.Effects
 
 // The top bar: a full-width strip docked to the top edge, standing in for the notch.
 // It follows Tacit Design (design.tacitos.co):
-//   Materials - frost (colPanelFrost) lifted by a 6 % wash of the main ink, never a solid grey patch.
+//   Materials - the same frost as the widget drawers, never a solid grey patch.
 //               The frost's amount is Settings > Appearance's see-through (Solid, Frosted, Clear), so
 //               the bar, the notch and the panels change look together.
 //   Shape     - the panel's corner is Tacit.radius.panel (14); a strip flush to both edges has no free corner
@@ -113,25 +113,10 @@ Item {
                         }
                     }
 
-                // The ground: the frost wearing the colour scheme (colBarFrost), then the main ink
-                // at the wash's 6 % over it. The wash is drawn rather than mixed so the picture's
-                // hue still comes through.
                 Rectangle {
                     id: strip
                     anchors.fill: parent
-                    color: root.barGround ? Appearance.colors.colBarFrost : "transparent"
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    visible: root.barGround
-                    color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
-                }
-                // Clear's blur arrives at full strength and so do the picture's colours. The veil
-                // takes the colour out of them and leaves the picture in place (Clear only).
-                Rectangle {
-                    anchors.fill: parent
-                    visible: root.barGround && Appearance.colors.colBarVeil.a > 0
-                    color: Appearance.colors.colBarVeil
+                    color: root.barGround ? Appearance.colors.colBarSurface : "transparent"
                 }
                 // The docked bar's depth cue (Apple's material separator):
                 // one hairline on its free edge. No shadow or sheen - those
@@ -203,7 +188,7 @@ Item {
                             width: leftRow.implicitWidth > 0 ? leftRow.implicitWidth + Tacit.space.m * 2 : 0
                             height: root.pillHeight
                             radius: Config.options.bar.pillRadius
-                            color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : Appearance.colors.colDockSurface
+                            color: Appearance.colors.colBarSurface
                             border.width: 1
                             border.color: Appearance.colors.colLayer0Border
 
@@ -213,19 +198,6 @@ Item {
                                     easing.type: Easing.BezierSpline
                                     easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
                                 }
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Config.options.bar.pillRadius
-                                visible: Config.options.bar.showBackground
-                                color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Config.options.bar.pillRadius
-                                visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
-                                color: Appearance.colors.colBarVeil
                             }
                         }
 
@@ -425,7 +397,7 @@ Item {
                             width: rightRow.implicitWidth > 0 ? rightRow.implicitWidth + Tacit.space.m * 2 : 0
                             height: root.pillHeight
                             radius: Config.options.bar.pillRadius
-                            color: Config.options.bar.showBackground ? Appearance.colors.colBarFrost : Appearance.colors.colDockSurface
+                            color: Appearance.colors.colBarSurface
                             border.width: 1
                             border.color: Appearance.colors.colLayer0Border
 
@@ -435,19 +407,6 @@ Item {
                                     easing.type: Easing.BezierSpline
                                     easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
                                 }
-                            }
-
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Config.options.bar.pillRadius
-                                visible: Config.options.bar.showBackground
-                                color: ColorUtils.applyAlpha(Tacit.inkMain, Tacit.wash.action)
-                            }
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: Config.options.bar.pillRadius
-                                visible: Config.options.bar.showBackground && Appearance.colors.colBarVeil.a > 0
-                                color: Appearance.colors.colBarVeil
                             }
                         }
 

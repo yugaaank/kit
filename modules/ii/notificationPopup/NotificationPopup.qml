@@ -230,7 +230,6 @@ Scope {
                 BarDrawerBackground {
                     edge: dock.dockEdge
                     fillet: root.barShown ? 0 : 12
-                    backgroundColor: root.barShown ? Appearance.colors.colBarSurface : Appearance.colors.colPanelFrost
                     floatingOverride: root.barShown ? (root.barFloating ? 1 : 0) : 1
                 }
 

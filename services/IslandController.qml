@@ -418,8 +418,7 @@ Singleton {
     // "Follow the bar" only applies while the top bar is shown; without it the notch stands alone.
     readonly property bool barShown: Config.options.bar.show
     readonly property bool barBody: barShown && Config.options.bar.showBackground
-    readonly property color bodyColor: root.barBody ? Appearance.colors.colBarSurface
-        : Appearance.colors.colDockSurface
+    readonly property color bodyColor: Appearance.colors.colPanelFrost
     readonly property color contentColor: Tacit.inkMain
     readonly property color subtextColor: Tacit.inkMeta
 

@@ -30,6 +30,7 @@ AbstractBackgroundWidget {
     readonly property int activeId: WM.activeWorkspaceForMonitor(root.screenName)?.id ?? -1
 
     GlassTile {
+        desktopWidget: root
         id: pill
         anchors.centerIn: parent
         radius: height / 2

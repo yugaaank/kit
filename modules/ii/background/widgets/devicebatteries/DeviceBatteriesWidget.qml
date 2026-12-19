@@ -62,6 +62,7 @@ AbstractBackgroundWidget {
             model: root.devices
 
             BatteryPill {
+                desktopWidget: root
                 required property var modelData
                 device: modelData
                 icon: root.iconFor(modelData.type)
@@ -72,6 +73,7 @@ AbstractBackgroundWidget {
     }
 
     GlassTile {
+        desktopWidget: root
         visible: root.devices.length === 0
         anchors.centerIn: parent
         width: 48

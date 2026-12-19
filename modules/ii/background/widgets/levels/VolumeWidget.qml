@@ -21,6 +21,7 @@ AbstractBackgroundWidget {
     readonly property real level: root.muted ? 0 : Audio.value
 
     GlassLevel {
+        desktopWidget: root
         anchors.centerIn: parent
         width: root.explicitWidth > 0 ? Math.min(90, root.explicitWidth) : 90
         height: root.explicitHeight > 0 ? root.explicitHeight : 192

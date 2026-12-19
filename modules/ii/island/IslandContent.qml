@@ -450,7 +450,7 @@ Item {
         // The frost over the compositor blur is the separation.
         borderWidth: 1
         borderColor: Appearance.colors.colLayer0Border
-        sheen: true
+        sheen: false
 
     }
     // The fold's first step: the body's colour fades in over the page through the hole, so the page leaves without a

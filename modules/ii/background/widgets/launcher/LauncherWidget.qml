@@ -24,6 +24,7 @@ AbstractBackgroundWidget {
         spacing: 12
 
         CircleButton {
+            desktopWidget: root
             glyph: "search"
             tip: Translation.tr("Search apps")
             onActivated: {
@@ -33,6 +34,7 @@ AbstractBackgroundWidget {
             }
         }
         CircleButton {
+            desktopWidget: root
             glyph: "clipboard"
             tip: Translation.tr("Clipboard history")
             onActivated: {

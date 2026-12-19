@@ -14,8 +14,8 @@ import qs.modules.common.functions
  * the BODY box; the shape extends `fillet` px past the free flanks for the coves. There is
  * never a border along a docked edge - the panel is part of it.
  *
- * The border is NOT a stroke. Two fills: the silhouette in borderColor, and the same
- * silhouette inset by borderWidth on the free sides in color on top. A stroked ShapePath on
+ * The border is NOT a stroke. Cut the body out of the border so its colour never
+ * shows through a translucent fill. A stroked ShapePath on
  * the CurveRenderer rendered one wall two pixels wide and brighter at some widths.
  *
  * caelestia gets the same silhouette from its SDF blob; boring.notch from NotchShape.swift.
@@ -114,6 +114,7 @@ Item {
         property string d: ""
         property color fill: "black"
         property bool sheenLayer: false
+        property bool outline: false
         // sheen gradient: from the docked edge (or corner) into the body
         readonly property real gradX1: root.corner ? (root.cornerRight ? shape.width : 0) : root.edge === "right" ? shape.width : 0
         readonly property real gradY1: root.corner ? (root.cornerTop ? 0 : shape.height) : root.edge === "bottom" ? shape.height : 0
@@ -139,19 +140,21 @@ Item {
             fillColor: shape.sheenLayer ? "transparent" : shape.fill
             fillGradient: shape.sheenLayer ? shape.sheenGradient : null
             strokeWidth: -1
-            fillRule: root.holed ? ShapePath.OddEvenFill : ShapePath.WindingFill
-            pathHints: root.holed ? ShapePath.PathNonIntersecting : ShapePath.PathSolid | ShapePath.PathNonIntersecting
+            fillRule: shape.outline || root.holed ? ShapePath.OddEvenFill : ShapePath.WindingFill
+            pathHints: shape.outline ? 0 : root.holed ? ShapePath.PathNonIntersecting : ShapePath.PathSolid | ShapePath.PathNonIntersecting
             PathSvg {
-                path: shape.d + (root.holed ? root.holePath(shape.x, shape.y) : "")
+                path: shape.d + (shape.outline ? " " + body.d : root.holed ? root.holePath(shape.x, shape.y) : "")
             }
         }
     }
 
     readonly property real br: Math.min(root.cornerRadius, root.depth / 2, root.edgeLength / 2)
 
-    // Outer: the border colour.
+    // The two contours share the docked edge.
     Silhouette {
-        fill: root.borderWidth > 0 ? root.borderColor : "transparent"
+        visible: root.borderWidth > 0
+        outline: true
+        fill: root.borderColor
         d: root.corner
             ? root.cornerPathFor(root.width, root.height, root.fillet, root.br, 0)
             : root.pathFor(root.edgeLength, root.depth, root.fillet, root.br, 0)
@@ -159,6 +162,7 @@ Item {
 
     // Inner: the body, inset by the border on the free sides (never a docked edge).
     Silhouette {
+        id: body
         readonly property real b: root.borderWidth
         fill: root.color
         d: root.corner

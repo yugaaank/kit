@@ -46,6 +46,7 @@ AbstractBackgroundWidget {
                 implicitHeight: 48
 
                 DropZone {
+                    desktopWidget: root
                     id: zone
                     anchors.fill: parent
                     icon: zoneItem.modelData.icon ?? "laptop"
@@ -97,6 +98,7 @@ AbstractBackgroundWidget {
     }
 
     DropZone {
+        desktopWidget: root
         visible: Taildrop.peers.length === 0
         anchors.centerIn: parent
         width: 48

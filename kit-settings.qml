@@ -129,11 +129,10 @@ ApplicationWindow {
     // Praxis's frosted window (15 % through), whatever See-through is set to: the apps keep one look
     readonly property real seeThrough: Tacit.windowSeeThrough
     // what See-through is set to, for the notch and panels (the Appearance preview shows it)
-    readonly property real seeThroughSetting: !Config.options.appearance.transparency.enable ? 0
-        : Config.options.appearance.transparency.automatic ? 0.15 : Config.options.appearance.transparency.backgroundTransparency
+    readonly property real seeThroughSetting: Tacit.windowSeeThrough
     Rectangle {
         anchors.fill: parent
-        color: ColorUtils.transparentize(root.termBase, root.seeThrough)
+        color: Appearance.colors.colPanelFrost
     }
 
     readonly property var clusterNames: ["Look and feel", "Connections", "This computer", "Apps and accounts"]
@@ -1201,20 +1200,17 @@ ApplicationWindow {
             readonly property var tiles: [...(look.showAll ? look.pictures : look.pictures.slice(0, look.shownPictures)), ""]
 
             // see-through as three looks: Solid is off, Frosted decides itself per wallpaper,
-            // Clear is a hand-set amount (raised to 40 % when it was lower, so it reads clearer than Frosted)
+            // Clear remembers the hand-set amount across mode changes.
             readonly property string glass: !Config.options.appearance.transparency.enable ? "solid"
                 : Config.options.appearance.transparency.automatic ? "frosted" : "clear"
-            readonly property real clearAmount: look.glass === "clear" ? Config.options.appearance.transparency.backgroundTransparency : 0.4
+            readonly property real clearAmount: Config.options.appearance.transparency.backgroundTransparency
             function setGlass(kind) {
                 const t = Config.options.appearance.transparency;
                 t.enable = kind !== "solid";
                 if (kind === "frosted")
                     t.automatic = true;
-                if (kind === "clear") {
+                if (kind === "clear")
                     t.automatic = false;
-                    if (t.backgroundTransparency < 0.4)
-                        t.backgroundTransparency = 0.4;
-                }
             }
 
             Group {
@@ -1443,15 +1439,15 @@ ApplicationWindow {
                         spacing: 14
                         Repeater {
                             model: [
-                                { kind: "clear", word: "Clear", see: look.clearAmount, blur: false },
-                                { kind: "frosted", word: "Frosted", see: 0.15, blur: true },
+                                { kind: "clear", word: "Clear", see: look.clearAmount * Appearance.seeThroughScale, blur: false },
+                                { kind: "frosted", word: "Frosted", see: 0.15 * Appearance.seeThroughScale, blur: true },
                                 { kind: "solid", word: "Solid", see: 0, blur: true }
                             ]
                             GlassChoice {
                                 required property var modelData
                                 word: modelData.word
                                 wallpaper: look.stillPath
-                                ground: root.termBase
+                                ground: Appearance.m3colors.m3surfaceContainerLow
                                 seeThrough: modelData.see
                                 blurred: modelData.blur
                                 chosen: look.glass === modelData.kind

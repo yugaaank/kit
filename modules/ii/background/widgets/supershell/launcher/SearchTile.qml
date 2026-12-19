@@ -258,7 +258,7 @@ Item {
         width: tile.barW
         height: 48
         radius: height / 2
-        small: true
+        shadow: false
         fill: !tile.latched && hover.containsMouse ? SuperTheme.mix(SuperTheme.tile, SuperTheme.withAlpha(SuperTheme.ink, SuperTheme.tile.a), SuperTheme.glassRaised.a) : SuperTheme.tile
         Behavior on fill { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
 

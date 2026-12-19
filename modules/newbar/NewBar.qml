@@ -4,7 +4,7 @@ import QtQuick.Effects
 
 // The top bar: a full-width strip docked to the top edge, standing in for the notch.
 // It follows Tacit Design (design.tacitos.co):
-//   Materials - frost (colPanelFrost) lifted by a 6 % wash of the main ink, never a solid grey patch.
+//   Materials - the same frost as the widget drawers, never a solid grey patch.
 //               The frost's amount is Settings > Appearance's see-through (Solid, Frosted, Clear), so
 //               the bar, the notch and the panels change look together.
 //   Shape     - the panel's corner is Tacit.radius.panel (14); a strip flush to both edges has no free corner

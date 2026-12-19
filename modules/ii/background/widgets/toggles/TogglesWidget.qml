@@ -18,6 +18,7 @@ AbstractBackgroundWidget {
     implicitHeight: 192
 
     GlassTile {
+        desktopWidget: root
         anchors.fill: parent
 
         Grid {
