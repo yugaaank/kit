@@ -22,6 +22,7 @@ parser.add_argument('--scheme', type=str, default='vibrant', help='material sche
 parser.add_argument('--smart', action='store_true', default=False, help='decide scheme type based on image color')
 parser.add_argument('--transparency', type=str, choices=['opaque', 'transparent'], default='opaque', help='enable transparency')
 parser.add_argument('--termscheme', type=str, default=None, help='JSON file containg the terminal scheme for generating term colors')
+parser.add_argument('--term_force_dark', action='store_true', default=False, help='Make terminal colors dark even when the rest of the scheme is light')
 parser.add_argument('--harmony', type=float , default=0.8, help='(0-1) Color hue shift towards accent')
 parser.add_argument('--harmonize_threshold', type=float , default=100, help='(0-180) Max threshold angle to limit color hue shift')
 parser.add_argument('--term_fg_boost', type=float , default=0.35, help='Make terminal foreground more different from the background')
@@ -167,17 +168,27 @@ else:
 if args.termscheme is not None:
     with open(args.termscheme, 'r') as f:
         json_termscheme = f.read()
-    term_source_colors = json.loads(json_termscheme)['dark' if darkmode else 'light']
+    # Settings can force the terminal dark while the desktop follows a light
+    # wallpaper: the base scheme and the direction of the foreground boost
+    # then follow the terminal's mode, not the desktop's.
+    term_darkmode = darkmode or args.term_force_dark
+    term_source_colors = json.loads(json_termscheme)['dark' if term_darkmode else 'light']
+    # the roles the blended ground and foreground come from follow it too.
+    # snake_case names: the installed materialyoucolor exposes the roles under
+    # those aliases (the older camelCase spelling is not there for every one).
+    term_scheme = scheme if term_darkmode == darkmode else Scheme(hct, term_darkmode, 0.0)
+    term_role = lambda name: rgba_to_hex(getattr(MaterialDynamicColors, name).get_hct(term_scheme).to_rgba())
 
-    primary_color_argb = hex_to_argb(material_colors['primary_paletteKeyColor'])
+    # the source color the palette was built from is its key color
+    primary_color_argb = argb
     for color, val in term_source_colors.items():
         if args.blend_bg_fg and color == "term0":
-            harmonized = boost_chroma_tone(hex_to_argb(material_colors['surfaceContainerLow']), 1.2, 0.95)
+            harmonized = boost_chroma_tone(hex_to_argb(term_role('surface_container_low')), 1.2, 0.95)
         elif args.blend_bg_fg and color == "term15":
-            harmonized = boost_chroma_tone(hex_to_argb(material_colors['onSurface']), 3, 1)
+            harmonized = boost_chroma_tone(hex_to_argb(term_role('on_surface')), 3, 1)
         else:
             harmonized = harmonize(hex_to_argb(val), primary_color_argb, args.harmonize_threshold, args.harmony)
-            harmonized = boost_chroma_tone(harmonized, 1, 1 + (args.term_fg_boost * (1 if darkmode else -1)))
+            harmonized = boost_chroma_tone(harmonized, 1, 1 + (args.term_fg_boost * (1 if term_darkmode else -1)))
         if args.scheme == 'scheme-monochrome':
             # grey, at the tone worked out above: copied from the base scheme as they were, the terminal got Gruvbox's
             # warm ground and saturated red and green, and tripling the grey text's near-zero chroma tints it blue

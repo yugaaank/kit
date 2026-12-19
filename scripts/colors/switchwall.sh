@@ -56,9 +56,30 @@ fi
 OUT="$GENERATED/colors.json"
 [[ "$LOCK" == 1 ]] && OUT="$GENERATED/colors-lock.json"
 
+# Settings > Color generation > Terminal: the 16 terminal colours are
+# harmonised towards the wallpaper accent, and these props tune how far.
+# They land in colors.json as term0..term15 - keys the shell ignores, since
+# they are no m3 role - and export_app_themes.sh writes them into kitty.
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/kit/config.json"
+config_prop() {
+  [[ -f "$CONFIG_FILE" ]] || return 0
+  jq -r ".appearance.wallpaperTheming.terminalGenerationProps.${1} // empty" "$CONFIG_FILE" 2>/dev/null
+}
+
 SCSS_TMP="$(mktemp)"
 trap 'rm -f "$SCSS_TMP"' EXIT
-if ! "$PY" "$SCRIPT_DIR/generate_colors_material.py" --path "$IMAGE" --mode "$MODE" --scheme "$SCHEME" > "$SCSS_TMP" 2>/dev/null || [[ ! -s "$SCSS_TMP" ]]; then
+GEN_ARGS=(--path "$IMAGE" --mode "$MODE" --scheme "$SCHEME")
+if [[ "$LOCK" != 1 ]]; then
+  GEN_ARGS+=(--termscheme "$SCRIPT_DIR/terminal/scheme-base.json" --blend_bg_fg)
+  harmony="$(config_prop harmony)"
+  harmonize_threshold="$(config_prop harmonizeThreshold)"
+  term_fg_boost="$(config_prop termFgBoost)"
+  [[ -n "$harmony" ]] && GEN_ARGS+=(--harmony "$harmony")
+  [[ -n "$harmonize_threshold" ]] && GEN_ARGS+=(--harmonize_threshold "$harmonize_threshold")
+  [[ -n "$term_fg_boost" ]] && GEN_ARGS+=(--term_fg_boost "$term_fg_boost")
+  [[ "$(config_prop forceDarkMode)" == "true" ]] && GEN_ARGS+=(--term_force_dark)
+fi
+if ! "$PY" "$SCRIPT_DIR/generate_colors_material.py" "${GEN_ARGS[@]}" > "$SCSS_TMP" 2>/dev/null || [[ ! -s "$SCSS_TMP" ]]; then
   echo "switchwall.sh: colour generation failed for $IMAGE" >&2
   exit 1
 fi
