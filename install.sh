@@ -493,7 +493,7 @@ eswm() {
     rewrite_kit_paths "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
-    if grep -q 'kit/run\.sh\|/run\.sh' "$conf" 2>/dev/null; then
+    if grep -qE 'kit/run\.sh|/run\.sh' "$conf" 2>/dev/null; then
         log "an autostart exec already exists in $conf — not adding another"
     else
         ensure_line "$conf" "es.dsp.exec_cmd(\"$PREFIX/run.sh\")"
@@ -509,7 +509,7 @@ eswm() {
         local old_prefix_sed
         shell_path_sed="$(printf '%s' "$shell_path" | sed 's/[\\&|]/\\\\&/g')"
         prefix_path_sed="$(printf '%s' "$PREFIX" | sed 's/[\\&|]/\\\\&/g')"
-        old_prefix="$(grep -m1 -E 'es\\.dsp\\.exec_cmd\\("[^\"]+/run\\.sh"' "$conf" | sed -e 's#.*es\\.dsp\\.exec_cmd("##' -e 's#/run\\.sh".*##')"
+        old_prefix="$(grep -m1 -E 'es\.dsp\.exec_cmd\("[^"]+/run\.sh"' "$conf" | sed -e 's#.*es\.dsp\.exec_cmd("##' -e 's#/run\.sh".*##')"
         if [[ -z "$old_prefix" ]]; then
             old_prefix="$(grep -m1 '^local kit_dir = ' "$conf" | sed -e 's#.*local kit_dir = "##' -e 's#".*##')"
         fi
