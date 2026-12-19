@@ -348,7 +348,8 @@ install_files() {
             -exec rm -rf -- {} +
         # --exclude=.git keeps the clone's history out of the install; the
         # qmldir files and vendor/ are committed, so no codegen step is needed.
-        tar -C "$SRC" --exclude=.git --exclude=__pycache__ -cf - . | tar -C "$PREFIX" -xf -
+        tar -C "$SRC" --exclude=.git --exclude=__pycache__ --exclude='./config.json*' \
+            --exclude='./workspace-*.png' -cf - . | tar -C "$PREFIX" -xf -
     else
         log "[dry-run] would replace shipped files while keeping $PREFIX/config.json*"
     fi
@@ -529,10 +530,43 @@ EOF
     log "wrote a complete eswm config to $conf"
 }
 
+# ESWM replaces the entire layer map on each assignment. Keep custom maps
+# and blur settings intact, including an explicit choice to turn blur off.
+install_eswm_blur() {
+    local conf="$1"
+    if [[ -f "$conf" ]] && awk '{ sub(/--.*/, "") } /glass_layers|kit_frost|backdrop_blur/ { found=1 } END { exit !found }' "$conf"; then
+        log "existing ESWM blur configuration kept"
+        return 0
+    fi
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would enable 24 px backdrop blur for Kit layers in $conf"
+        return 0
+    fi
+    # Tag every line so uninstall removes the whole Lua block.
+    sed "s/$/ $TAG/" >> "$conf" <<'EOF'
+es.dsp.set_backdrop_blur(24)
+es.config({
+    glass_presets = {
+        kit_frost = { corner_radius = 30, refraction = 0, fresnel = 0, bevel = 0 },
+    },
+    glass_layers = {
+        ["quickshell:superlauncher"] = "kit_frost",
+        ["quickshell:newbar"] = "kit_frost",
+        ["quickshell:dock"] = "kit_frost",
+        ["quickshell:island"] = "kit_frost",
+        ["quickshell:sidebarRight"] = "kit_frost",
+        ["quickshell:notificationPopup"] = "kit_frost",
+    },
+})
+EOF
+    log "enabled 24 px backdrop blur for Kit layers in $conf"
+}
+
 eswm() {
     local conf="$CFGHOME/eswm/config.lua"
     if [[ ! -f "$conf" ]]; then
         write_fresh_eswm_config "$conf"
+        install_eswm_blur "$conf"
         return 0
     fi
     log "existing eswm config kept — adding any missing kit lines"
@@ -555,12 +589,12 @@ eswm() {
         local old_prefix_sed
         shell_path_sed="$(printf '%s' "$shell_path" | sed 's/[\\&|]/\\\\&/g')"
         prefix_path_sed="$(printf '%s' "$PREFIX" | sed 's/[\\&|]/\\\\&/g')"
-        old_prefix="$(grep -m1 -E 'es\.dsp\.exec_cmd\("[^"]+/run\.sh"' "$conf" | sed -e 's#.*es\.dsp\.exec_cmd("##' -e 's#/run\.sh".*##')"
+        old_prefix="$(grep -m1 -E 'es\.dsp\.exec_cmd\("[^"]+/run\.sh"' "$conf" | sed -e 's#.*es\.dsp\.exec_cmd("##' -e 's#/run\.sh".*##' || true)"
         if [[ -z "$old_prefix" ]]; then
-            old_prefix="$(grep -m1 '^local kit_dir = ' "$conf" | sed -e 's#.*local kit_dir = "##' -e 's#".*##')"
+            old_prefix="$(grep -m1 '^local kit_dir = ' "$conf" | sed -e 's#.*local kit_dir = "##' -e 's#".*##' || true)"
         fi
         if [[ -z "$old_prefix" ]]; then
-            old_prefix="$(grep -m1 '^local shell = ' "$conf" | sed -e 's#.*local shell = "##' -e 's#/shell\\.qml".*##')"
+            old_prefix="$(grep -m1 '^local shell = ' "$conf" | sed -e 's#.*local shell = "##' -e 's#/shell\\.qml".*##' || true)"
         fi
         old_prefix_sed="$(printf '%s' "$old_prefix" | sed 's/[\\&|]/\\\\&/g')"
         if [[ -n "$old_prefix" ]]; then
@@ -649,6 +683,7 @@ eswm() {
             -e "s|^$prefix_path_sed$|es.dsp.exec_cmd(\"$prefix_path_sed/run.sh\")|" \
             "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
     fi
+    install_eswm_blur "$conf"
     # window animations: calm timing (open 420ms, close 360ms, move 380ms,
     # workspace 300ms) with a restrained 94% pop-in instead of a bounce.
     if grep -q "animation" "$conf"; then

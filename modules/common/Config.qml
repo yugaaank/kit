@@ -309,9 +309,8 @@ Singleton {
                     property string expressive: "Tacit Sans"
                 }
                 property JsonObject transparency: JsonObject {
-                    // Frosted (Tacit.windowSeeThrough): the apps' glass as designed
                     property bool enable: true
-                    property bool automatic: true
+                    property bool automatic: false
                     property real backgroundTransparency: 0.4
                     property real contentTransparency: 0.55
                 }
@@ -432,8 +431,8 @@ Singleton {
                 property string splitSide: "left"
                 property bool showSnapLines: true
                 property JsonObject widgets: JsonObject {
-                    property bool blurWidgets: false
-                    property real blurRadius: 32
+                    property bool blurWidgets: true
+                    property real blurRadius: 24
                     property JsonObject clock: JsonObject {
                         // off, as on the owner's desktop (2026-10-16): a new account came up with a clock card on it
                         property bool enable: false
