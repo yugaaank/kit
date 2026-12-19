@@ -289,14 +289,22 @@ install_files() {
         run ln -sfn "$SRC" "$PREFIX"
         return 0
     fi
-    log "copying kit to $PREFIX"
+    log "refreshing kit at $PREFIX"
     run mkdir -p "$PREFIX"
-    # --exclude=.git keeps the clone's history out of the install; the qmldir
-    # files and vendor/ are committed, so no codegen step is needed.
+    # The prefix is Kit's managed application tree. Remove old shipped files
+    # before extracting the new tree so deleted widgets and stale qmldirs do
+    # not survive an update. Keep only the user's Kit settings and their
+    # adjacent backups; runtime state lives under XDG_STATE_HOME.
     if [[ $DRY_RUN -eq 0 ]]; then
+        find "$PREFIX" -mindepth 1 -maxdepth 1 \
+            ! -name 'config.json' \
+            ! -name 'config.json.bak*' \
+            -exec rm -rf -- {} +
+        # --exclude=.git keeps the clone's history out of the install; the
+        # qmldir files and vendor/ are committed, so no codegen step is needed.
         tar -C "$SRC" --exclude=.git --exclude=__pycache__ -cf - . | tar -C "$PREFIX" -xf -
     else
-        log "[dry-run] would copy the repo tree (minus .git) into $PREFIX"
+        log "[dry-run] would replace shipped files while keeping $PREFIX/config.json*"
     fi
 }
 
@@ -577,8 +585,8 @@ maybe_start() {
         run qs kill -p "$SRC/shell.qml" || warn "could not stop the source-tree Kit shell"
     fi
     if pgrep -f "qs -p $PREFIX/shell.qml" >/dev/null 2>&1; then
-        log "kit is already running from $PREFIX"
-        return 0
+        log "restarting kit from $PREFIX so the refreshed files are loaded"
+        run qs kill -p "$PREFIX/shell.qml" || warn "could not stop the old Kit shell"
     fi
     if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
         log "starting kit from $PREFIX"
