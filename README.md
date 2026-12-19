@@ -26,6 +26,8 @@ shell state are never touched.
 Requirements: Hyprland or eswm, Quickshell (`qs` — `sudo pacman -S quickshell`
 on Arch), and `grim`, `slurp`, `wl-clipboard`, `cliphist`, `imagemagick`,
 `wtype` (on-screen keyboard typing), `xdg-user-dirs` and `python3`, plus
+`xdg-desktop-portal` with the gtk and wlr backends (and `zenity`) for screen
+sharing under eswm,
 `skwd-wall-v2` for wallpaper picking/display. The installer warns about
 anything missing instead of failing.
 

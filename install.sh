@@ -167,6 +167,7 @@ DEP_PKGS=(
     brightnessctl matugen libqalculate tesseract wf-recorder hyprpicker
     upower networkmanager libsecret gnome-keyring glib2 udisks2 libnotify
     xdg-utils gtk3 hyprsunset pacman-contrib ydotool fprintd ddcutil
+    xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr zenity
     ttf-jetbrains-mono-nerd adw-gtk-theme gsettings-desktop-schemas kconfig
 )
 # command:package pairs for the still-missing report after an install attempt
@@ -182,6 +183,7 @@ DEP_CMDS=(
     "xdg-open:xdg-utils" "gtk-launch:gtk3" "hyprsunset:hyprsunset"
     "gsettings:glib2" "kwriteconfig6:kconfig"
     "checkupdates:pacman-contrib" "ydotool:ydotool" "ddcutil:ddcutil"
+    "zenity:zenity"
 )
 
 report_missing() {
@@ -189,6 +191,11 @@ report_missing() {
     for pair in "${DEP_CMDS[@]}"; do
         name="${pair%%:*}"; pkg="${pair##*:}"
         command -v "$name" >/dev/null 2>&1 || missing+=("$name ($pkg)")
+    done
+    # Portal backends live in /usr/lib, invisible to command -v: probe directly.
+    local bin
+    for bin in xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr; do
+        [[ -x "/usr/lib/$bin" ]] || missing+=("$bin ($bin)")
     done
     if [[ ${#missing[@]} -gt 0 ]]; then
         warn "still missing (affected features degrade on their own): ${missing[*]}"
@@ -272,6 +279,45 @@ install_app_themes() {
     log "applying Kit wallpaper theme settings for GTK and KDE"
     run bash "$PREFIX/scripts/colors/export_app_themes.sh" "$palette" \
         || warn "app theme export failed; check GTK and KDE configuration"
+}
+
+# Screen sharing on eswm goes through xdg-desktop-portal-wlr, which needs a
+# chooser config naming a chooser script: eswm's staged
+# /usr/lib/eswm/portal-chooser.sh when present, else kit's bundled copy.
+# Wire the user config (both the generic and desktop-named files portal-wlr
+# reads) without clobbering a chooser the person already chose. A stale
+# ~/.config/xdg-desktop-portal/eswm-portals.conf outranks the system routing
+# and can silently drop ScreenCast — warn about that shape (always, not only
+# when a chooser exists) instead of deleting a user's file.
+install_portal_wlr_config() {
+    local shadow="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal/eswm-portals.conf"
+    if [[ -f "$shadow" ]] && ! grep -qE 'ScreenCast=wlr' "$shadow"; then
+        warn "$shadow does not route ScreenCast to wlr and shadows the system eswm portal routing — screen sharing will find no sources until it is fixed or removed"
+    fi
+    local chooser="/usr/lib/eswm/portal-chooser.sh"
+    [[ -x "$chooser" ]] || chooser="$PREFIX/scripts/portal-wlr-chooser.sh"
+    if [[ ! -x "$chooser" && ! -x "$SRC/scripts/portal-wlr-chooser.sh" ]]; then
+        warn "no portal chooser found ($chooser missing) — skipping portal-wlr chooser config; screen sharing will have no source picker"
+        return 0
+    fi
+    local dir="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal-wlr"
+    local conf target
+    for conf in config eswm; do
+        target="$dir/$conf"
+        # A chooser_cmd already naming something else is the person's choice.
+        if [[ -f "$target" ]] && grep -qE '^[[:space:]]*chooser_cmd=' "$target" \
+            && ! grep -qF "chooser_cmd=$chooser" "$target"; then
+            log "portal-wlr config $target already names a chooser — left alone"
+            continue
+        fi
+        if [[ $DRY_RUN -eq 1 ]]; then
+            log "[dry-run] would write $target (chooser $chooser)"
+        else
+            run mkdir -p "$dir"
+            printf '[screencast]\nchooser_type=simple\nchooser_cmd=%s\n' "$chooser" > "$target"
+            log "portal-wlr chooser config: $target"
+        fi
+    done
 }
 
 # ---------------------------------------------------------------- install/copy
@@ -375,7 +421,7 @@ local kit_shell = kit_dir .. "/shell.qml"
 
 -- Autostart
 es.dsp.exec_cmd(kit_dir .. "/run.sh")
-es.dsp.exec_cmd("systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service 2>/dev/null || true")
+es.dsp.exec_cmd("systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service 2>/dev/null || true")
 
 -- Terminal: Super+Return spawns kitty, falling back to foot when absent
 es.dsp.set_terminal("kitty")
@@ -580,6 +626,17 @@ eswm() {
         "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot-frozen.sh\")" \
         "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot.sh\")"
     ensure_bind "$conf" "Super+Shift+s" "es.bind_cmd(\"Super+Shift+s\", \"bash $PREFIX/scripts/screenshot.sh\")"
+    # Older generated configs restarted only the broker + gtk portal at
+    # autostart, leaving a stale wlr capture backend after a compositor
+    # switch. Add wlr to that line when it is still the old spelling.
+    upgrade_screenshot_bind "$conf" \
+        "xdg-desktop-portal.service xdg-desktop-portal-gtk.service 2>/dev/null" \
+        "xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service 2>/dev/null"
+    # No wlr restart line at all (hand-written or older config): add the
+    # autostart outright, so a stale capture backend cannot survive login.
+    if ! grep -qF "xdg-desktop-portal-wlr.service" "$conf"; then
+        ensure_line "$conf" "es.dsp.exec_cmd(\"systemctl --user restart xdg-desktop-portal.service xdg-desktop-portal-gtk.service xdg-desktop-portal-wlr.service 2>/dev/null || true\")"
+    fi
     ensure_bind "$conf" "Super+i" "es.bind_cmd(\"Super+i\", \"$PREFIX/scripts/settings/open.sh\")"
     ensure_bind "$conf" "Super+Escape" "es.bind_cmd(\"Super+Escape\", \"qs -p $PREFIX/shell.qml ipc call session toggle\")"
     ensure_bind "$conf" "Super+l" "es.bind_cmd(\"Super+l\", \"qs -p $PREFIX/shell.qml ipc call lock activate\")"
@@ -607,6 +664,18 @@ uninstall_compositors() {
     if [[ -f "$conf" ]] && head -1 "$conf" | grep -q 'created by kit install.sh'; then
         log "note: $conf was created by this installer and left in place (remove it by hand if unwanted)"
     fi
+    # Portal-wlr chooser configs kit wrote (exactly the shipped shape, nothing
+    # the person edited afterwards) go with the install; anything else stays.
+    local dir="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-desktop-portal-wlr" f
+    for f in config eswm; do
+        f="$dir/$f"
+        [[ -f "$f" ]] || continue
+        if [[ $(grep -cvE '^[[:space:]]*(\[screencast\]|chooser_type=simple|chooser_cmd=(/usr/lib/eswm/portal-chooser\.sh|.*/scripts/portal-wlr-chooser\.sh)|$)' "$f") -eq 0 ]]; then
+            run rm -f "$f" && log "removed kit-written portal config $f"
+        else
+            log "note: $f was edited after kit wrote it — left in place"
+        fi
+    done
     log "user config (~/.config/kit) and state were left alone"
 }
 
@@ -662,6 +731,7 @@ install_files
 install_fonts
 install_venv
 install_app_themes
+install_portal_wlr_config
 
 want_eswm=0
 case "$COMPOSITOR" in
@@ -691,6 +761,7 @@ Dependencies: see the log above (kit draws its own wallpaper; no awww needed)
 Compositor: eswm $esw_word (Hyprland config untouched)
 Picker: Super+, (eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
 Launcher: Super (built in) - eswm Super+Space / Super+V (clipboard) / Super+. (emoji)
+Screen sharing: portal-wlr chooser config checked (see log); a stale ~/.config/xdg-desktop-portal/eswm-portals.conf without ScreenCast=wlr empties the share picker
 
 Start / restart it with:  $PREFIX/run.sh -d
 Stop it with:             qs kill -p $PREFIX/shell.qml
