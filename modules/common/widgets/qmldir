@@ -7,6 +7,7 @@ AnimLoader 1.0 AnimLoader.qml
 AppIcon 1.0 AppIcon.qml
 AutostartApps 1.0 AutostartApps.qml
 BarDrawerBackground 1.0 BarDrawerBackground.qml
+DrawerDrop 1.0 DrawerDrop.qml
 BarHold 1.0 BarHold.qml
 BarWidgetSwitcher 1.0 BarWidgetSwitcher.qml
 BarWidgetSwitcherArea 1.0 BarWidgetSwitcherArea.qml

@@ -62,21 +62,18 @@ Scope {
                     // since moving a mapped layer surface would carry it out from under the pointer.
                     if (!panelWindow.reallyVisible)
                         panelWindow.openScreen = Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null;
-                    closeAnimTimer.stop();
                     panelWindow.reallyVisible = true;
                     // Opened again during the exit slide, `visible` never changes, and a click-away
                     // has emptied the grab.
                     GlobalFocusGrab.addDismissable(panelWindow);
-                } else {
-                    closeAnimTimer.restart();
                 }
             }
         }
 
         Timer {
-            id: closeAnimTimer
-            // Matches the entrance's close duration (450, above).
-            interval: 450
+            // Unmap only after the circle has returned to the bar.
+            running: panelWindow.reallyVisible && !drop.opened && drop.elapsed === 0
+            interval: 0
             onTriggered: panelWindow.reallyVisible = false
         }
 
@@ -162,7 +159,7 @@ Scope {
                 height: awayCatcher.height
                 Region {
                     x: panelWindow.margins.left
-                    y: panelWindow.atBottom ? awayCatcher.height - maskBox.height : panelWindow.margins.top
+                    y: panelWindow.atBottom ? awayCatcher.height - panelWindow.barOffset - maskBox.height : panelWindow.margins.top
                     width: maskBox.width
                     height: maskBox.height
                     intersection: Intersection.Subtract
@@ -210,35 +207,38 @@ Scope {
                 anchors.right: parent.right
                 anchors.top: panelWindow.atBottom ? undefined : parent.top
                 anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
-                height: Math.max(0, Math.min(entranceWrapper.contentHeight * (1 - entranceWrapper.offsetScale), parent.height))
+                anchors.bottomMargin: panelWindow.barOffset
+                height: Math.min(entranceWrapper.height, parent.height - panelWindow.barOffset)
+            }
+
+            DrawerDrop {
+                id: drop
+                panel: entranceWrapper
+                opened: drawer.open
+                buttonX: Math.max(0, Math.min(panel.width,
+                    panelWindow.anchorX - (panelWindow.screen?.x ?? 0) - panelWindow.margins.left))
+                fromBottom: panelWindow.atBottom
+                gap: panelWindow.topGap
+                cove: panelWindow.cove
             }
 
             Item {
                 id: entranceWrapper
+                opacity: drop.panelOpacity
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: panelWindow.atBottom ? undefined : parent.top
                 anchors.bottom: panelWindow.atBottom ? parent.bottom : undefined
-                anchors.topMargin: panelWindow.atBottom ? 0 : -entranceWrapper.contentHeight * entranceWrapper.offsetScale
-                anchors.bottomMargin: panelWindow.atBottom ? panelWindow.barOffset - entranceWrapper.contentHeight * entranceWrapper.offsetScale : 0
                 clip: true
 
-                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap + panelWindow.barOffset
-                property real offsetScale: drawer.open ? 0 : 1
-                height: contentHeight
-                // The notch's asymmetric motion (IslandContent's geometry):
-                // a spatial spring opening from the bar edge, a decelerated
-                // close - and a slight swell from that edge as it lands,
-                // the popover-from-its-trigger shape at drawer scale.
-                transformOrigin: panelWindow.atBottom ? Item.Bottom : Item.Top
-                scale: 1 - offsetScale * 0.04
-
-                Behavior on offsetScale {
-                    NumberAnimation {
-                        duration: drawer.open ? Appearance.animationCurves.expressiveFastSpatialDuration : 450
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: drawer.open ? Appearance.animationCurves.expressiveFastSpatial : Appearance.animationCurves.emphasizedDecel
-                    }
+                readonly property real contentHeight: (bodyLoader.item?.implicitHeight ?? 0) + panelWindow.cove + panelWindow.topGap
+                height: contentHeight * drop.progress
+                anchors.bottomMargin: panelWindow.barOffset
+                transform: Scale {
+                    origin.x: drop.buttonX
+                    origin.y: panelWindow.atBottom ? entranceWrapper.height : 0
+                    xScale: drop.zoom
+                    yScale: xScale
                 }
 
                 MouseArea {

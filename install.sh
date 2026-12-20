@@ -120,6 +120,29 @@ ensure_bind() {
     ensure_line "$file" "$line"
 }
 
+# Move Kit's previous notification/control-panel shortcut pair while leaving
+# unrelated user bindings untouched.
+upgrade_drawer_binds() {
+    local file="$1"
+    [[ -f "$file" ]] || return 0
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would update Kit notification and control-panel binds in $file"
+        return 0
+    fi
+    awk '
+        /es\.bind_cmd\("Super\+n",/ && /sidebarRight/ {
+            print "es.bind_cmd(\"Super+n\", \"qs -p " shell " ipc call notifications toggle\")"
+            print "es.bind_cmd(\"Super+a\", \"qs -p " shell " ipc call sidebarRight toggle\")"
+            next
+        }
+        { print }
+    ' shell="$PREFIX/shell.qml" "$file" > "$file.kit-tmp" && mv "$file.kit-tmp" "$file"
+    if ! grep -qF 'es.bind_cmd("Super+n", "qs -p '"$PREFIX"'/shell.qml ipc call notifications toggle")' "$file"; then
+        ensure_bind "$file" "Super+n" "es.bind_cmd(\"Super+n\", \"qs -p $PREFIX/shell.qml ipc call notifications toggle\")"
+    fi
+    ensure_bind "$file" "Super+a" "es.bind_cmd(\"Super+a\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
+}
+
 # Update the screenshot bind written by older installers. The script opens
 # slurp's area selector, then captures the selection with grim.
 upgrade_screenshot_bind() {
@@ -466,7 +489,8 @@ es.bind_cmd("Super+Space", ipc("search", "toggle"))
 es.bind_cmd("Super+v", ipc("search", "clipboardToggle"))
 es.bind_cmd("Super+Alt+Return", ipc("search", "clipboardToggle"))
 es.bind_cmd("Super+Period", ipc("search", "emojiToggle"))
-es.bind_cmd("Super+n", ipc("sidebarRight", "toggle"))
+es.bind_cmd("Super+n", ipc("notifications", "toggle"))
+es.bind_cmd("Super+a", ipc("sidebarRight", "toggle"))
 es.bind_cmd("Super+comma", ipc("wallpaperSelector", "toggle"))
 es.bind_cmd("Ctrl+Alt+w", ipc("wallpaperSelector", "toggle"))
 es.bind_cmd("Super+r", "qs -p " .. kit_shell .. " reload")
@@ -571,6 +595,7 @@ eswm() {
     fi
     log "existing eswm config kept — adding any missing kit lines"
     rewrite_kit_paths "$conf"
+    upgrade_drawer_binds "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -qE 'kit/run\.sh|/run\.sh' "$conf" 2>/dev/null; then
@@ -649,7 +674,8 @@ eswm() {
     ensure_bind "$conf" "Super+v" "es.bind_cmd(\"Super+v\", \"qs -p $PREFIX/shell.qml ipc call search clipboardToggle\")"
     ensure_bind "$conf" "Super+Alt+Return" "es.bind_cmd(\"Super+Alt+Return\", \"qs -p $PREFIX/shell.qml ipc call search clipboardToggle\")"
     ensure_bind "$conf" "Super+Period" "es.bind_cmd(\"Super+Period\", \"qs -p $PREFIX/shell.qml ipc call search emojiToggle\")"
-    ensure_bind "$conf" "Super+n" "es.bind_cmd(\"Super+n\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
+    ensure_bind "$conf" "Super+n" "es.bind_cmd(\"Super+n\", \"qs -p $PREFIX/shell.qml ipc call notifications toggle\")"
+    ensure_bind "$conf" "Super+a" "es.bind_cmd(\"Super+a\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
     ensure_bind "$conf" "Super+comma" "es.bind_cmd(\"Super+comma\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_bind "$conf" "Ctrl+Alt+w" "es.bind_cmd(\"Ctrl+Alt+w\", \"qs -p $PREFIX/shell.qml ipc call wallpaperSelector toggle\")"
     ensure_bind "$conf" "Super+r" "es.bind_cmd(\"Super+r\", \"qs -p $PREFIX/shell.qml reload\")"
@@ -796,6 +822,7 @@ Dependencies: see the log above (kit draws its own wallpaper; no awww needed)
 Compositor: eswm $esw_word (Hyprland config untouched)
 Picker: Super+, (eswm also Ctrl+Alt+W) opens Kit's wallpaper selector
 Launcher: Super (built in) - eswm Super+Space / Super+V (clipboard) / Super+. (emoji)
+Panels: Super+N notifications / Super+A control panel
 Screen sharing: portal-wlr chooser config checked (see log); a stale ~/.config/xdg-desktop-portal/eswm-portals.conf without ScreenCast=wlr empties the share picker
 
 Start / restart it with:  $PREFIX/run.sh -d

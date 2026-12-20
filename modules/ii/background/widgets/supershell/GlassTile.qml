@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
@@ -21,10 +22,13 @@ Item {
 
     readonly property real _r: Math.max(0, Math.min(radius, width / 2, height / 2))
 
-    // Desktop tiles share the wallpaper window. Other tiles get compositor blur.
+    // Desktop tiles refract the wallpaper here. ESWM handles separate shell layers.
     property Item desktopWidget: null
     Loader {
+        id: glass
+        readonly property bool ready: visible && status === Loader.Ready && (item as Widgets.FastBlurred).ready
         anchors.fill: parent
+        visible: root.fill.a < 1
         active: root.desktopWidget !== null && !!root.desktopWidget.wallpaperItem
             && Config.options.background.widgets.blurWidgets
         sourceComponent: Widgets.FastBlurred {
@@ -32,12 +36,15 @@ Item {
             trackX: root.desktopWidget?.x ?? 0
             trackY: root.desktopWidget?.y ?? 0
             cardRadius: root._r
+            // The shader replaces the tile fill, so it must follow its opacity.
+            glassTint: root.fill.a
             tintOpacity: 0
         }
     }
 
     Rectangle {
         id: bg
+        visible: !glass.ready
         anchors.fill: parent
         radius: root._r
         color: root.fill
@@ -61,7 +68,7 @@ Item {
         y: 1
         width: root.width - 2
         height: root.height - 2
-        visible: width > 0 && height > 0
+        visible: !glass.ready && width > 0 && height > 0
         preferredRendererType: Shape.CurveRenderer
         readonly property real r: Math.max(0, root._r - 1)
 

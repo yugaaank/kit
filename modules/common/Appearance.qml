@@ -58,10 +58,11 @@ Singleton {
     property real contentTransparency: !Config?.options.appearance.transparency.enable ? 0 : Config?.options.appearance.transparency.automatic ? autoContentTransparency : Config?.options.appearance.transparency.contentTransparency
     readonly property string glassLook: !Config?.options.appearance.transparency.enable ? "solid"
         : Config?.options.appearance.transparency.automatic ? "frosted" : "clear"
-    // Shell panels use the same see-through amount as app windows: 15 % while Frosted and the
-    // configured amount while Clear. The bar and the notch draw it, so every surface follows Settings.
+    // Clear panels are tinted again by ESWM. At the default 0.4 setting,
+    // sqrt gives a combined tint near 42%. Keep enough alpha for its mask.
     readonly property real panelTransparency: root.glassLook === "solid" ? 0
-        : (root.glassLook === "frosted" ? 0.15 : Config.options.appearance.transparency.backgroundTransparency)
+        : (root.glassLook === "frosted" ? 0.15
+            : Math.min(0.75, Math.sqrt(Math.max(0, Config.options.appearance.transparency.backgroundTransparency))))
           * root.seeThroughScale
     // How much of this wallpaper the glass lets through (scripts/colors/seethrough.py, at every wallpaper change): one
     // scale on every designed see-through amount, 1 on dark wallpapers and less on bright ones, so the grounds under the
@@ -411,6 +412,7 @@ Singleton {
         readonly property list<real> emphasizedLastHalf: [5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedAccel: [0.3, 0, 0.8, 0.15, 1, 1]
         readonly property list<real> emphasizedDecel: [0.05, 0.7, 0.1, 1, 1, 1]
+        readonly property list<real> drawerOpen: [0.35, 0, 0.35, 1, 1, 1]
         readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardAccel: [0.3, 0, 1, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]

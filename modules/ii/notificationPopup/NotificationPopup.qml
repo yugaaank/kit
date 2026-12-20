@@ -184,8 +184,19 @@ Scope {
                 }
             }
 
+            DrawerDrop {
+                id: drop
+                panel: dock
+                opened: root.centerOpen && dock.made
+                useDrop: root.barShown
+                buttonX: dock.width
+                fromBottom: root.isBottom
+            }
+
             Item {
                 id: dock
+                readonly property bool centerShown: root.centerOpen || drop.elapsed > 0
+                opacity: centerShown ? drop.panelOpacity : 1
                 readonly property int pad: 8
                 readonly property int sideMargin: 0
                 readonly property string dockEdge: root.barShown
@@ -196,26 +207,26 @@ Scope {
                 readonly property real cap: root.screen ? root.screen.height * 0.55 : 600
                 // Popups too: a burst does not take the screen; the newest rows show, the rest
                 // wait in the centre (the dock clips).
-                readonly property real listHeight: root.centerOpen
-                    ? Math.min(centerList.contentHeight, dock.cap - 34 - pad * 2)
-                    : popupList.rowsHeight
 
                 width: Appearance.sizes.notificationPopupWidth
                 // starts folded and unfolds once made, as it did in the window that was always there; the window goes when
                 // the panel has folded back to nothing
                 property bool made: false
                 Component.onCompleted: Qt.callLater(() => dock.made = true)
-                onHeightChanged: notificationPopup.folding = dock.height > 0
+                readonly property bool unfolding: height > 0 || drop.elapsed > 0
+                onUnfoldingChanged: notificationPopup.folding = unfolding
                 Component.onDestruction: notificationPopup.folding = false
-                height: root.showing && dock.made ? (root.centerOpen ? 34 : 0) + dock.listHeight + pad * 2 : 0
-                visible: root.showing || height > 0
-                clip: true
-                Behavior on height {
-                    // Arrivals and stacks unfolding animate here; a single row expanding animates
-                    // in the row, and the panel follows it exactly (Notifications.expanding).
+                readonly property real centerHeight: Math.min(cap, centerList.contentHeight + 34 + pad * 2)
+                property real popupHeight: made && root.hasPopups ? popupList.rowsHeight + pad * 2 : 0
+                Behavior on popupHeight {
                     enabled: !Notifications.expanding
                     Anim {}
                 }
+                height: centerShown ? centerHeight * drop.progress : popupHeight
+                visible: height > 0
+                clip: true
+                transformOrigin: root.isBottom ? Item.BottomRight : Item.TopRight
+                scale: centerShown ? drop.zoom : 1
 
                 anchors.top: root.isTop ? parent.top : undefined
                 anchors.bottom: root.isBottom ? parent.bottom : undefined
@@ -269,8 +280,8 @@ Scope {
                     anchors.margins: dock.pad
                     anchors.leftMargin: dock.pad + 10
                     anchors.rightMargin: dock.pad + 4
-                    height: root.centerOpen ? 34 : 0
-                    opacity: root.centerOpen ? 1 : 0
+                    height: dock.centerShown ? 34 : 0
+                    opacity: dock.centerShown ? 1 : 0
                     visible: opacity > 0
                     clip: true
                     Behavior on opacity {
@@ -316,7 +327,7 @@ Scope {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.margins: dock.pad
-                    visible: !root.centerOpen
+                    visible: !dock.centerShown
                     reverse: root.isBottom
                     maxHeight: dock.cap - dock.pad * 2
                 }
@@ -330,8 +341,8 @@ Scope {
                     anchors.bottom: parent.bottom
                     anchors.margins: dock.pad
                     anchors.topMargin: 0
-                    visible: root.centerOpen
-                    opacity: root.centerOpen ? 1 : 0
+                    visible: dock.centerShown
+                    opacity: dock.centerShown ? 1 : 0
                     Behavior on opacity {
                         Anim {
                             type: Anim.DefaultEffects
