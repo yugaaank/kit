@@ -1,7 +1,7 @@
 import QtQuick
 import qs.modules.ii.background.widgets.supershell
 
-// 90×192 level pill (volume/brightness) (supershell, MIT): white fill rises
+// 64×192 level pill (volume/brightness) (supershell, MIT): white fill rises
 // from the bottom; icon turns dark once the fill covers it. Click / drag
 // sets the level from the pointer's height, scroll steps it 5%; both emit
 // `moved(v)` (0..1).
@@ -13,7 +13,7 @@ GlassTile {
     property real step: 0.05
     signal moved(real v)
 
-    implicitWidth: 90
+    implicitWidth: 64
     implicitHeight: 192
     radius: width / 2
 

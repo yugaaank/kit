@@ -13,7 +13,7 @@ AbstractBackgroundWidget {
     configEntryName: "brightness"
     hoverEnabled: true
 
-    implicitWidth: 90
+    implicitWidth: 64
     implicitHeight: 192
 
     readonly property var monitor: Brightness.panel ?? Brightness.monitors?.[0] ?? null
@@ -22,7 +22,7 @@ AbstractBackgroundWidget {
     GlassLevel {
         desktopWidget: root
         anchors.centerIn: parent
-        width: root.explicitWidth > 0 ? Math.min(90, root.explicitWidth) : 90
+        width: root.explicitWidth > 0 ? Math.min(64, root.explicitWidth) : 64
         height: root.explicitHeight > 0 ? root.explicitHeight : 192
         level: root.monitor?.brightness ?? 0
         icon: "sun"

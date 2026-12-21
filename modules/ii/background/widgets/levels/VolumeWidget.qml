@@ -14,7 +14,7 @@ AbstractBackgroundWidget {
     configEntryName: "volume"
     hoverEnabled: true
 
-    implicitWidth: 90
+    implicitWidth: 64
     implicitHeight: 192
 
     readonly property bool muted: Audio.sink?.audio?.muted ?? false
@@ -23,7 +23,7 @@ AbstractBackgroundWidget {
     GlassLevel {
         desktopWidget: root
         anchors.centerIn: parent
-        width: root.explicitWidth > 0 ? Math.min(90, root.explicitWidth) : 90
+        width: root.explicitWidth > 0 ? Math.min(64, root.explicitWidth) : 64
         height: root.explicitHeight > 0 ? root.explicitHeight : 192
         level: root.level
         icon: root.muted ? "volume-x" : root.level < 0.05 ? "volume-1" : "volume-2"
