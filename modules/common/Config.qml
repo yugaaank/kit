@@ -450,6 +450,63 @@ Singleton {
                     // in this shell's card and settings.
 
 
+                    property JsonObject customImage: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 160
+                        property real height: 160
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+                    property JsonObject customImage2: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+                    property JsonObject customImage3: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+                    property JsonObject customImage4: JsonObject {
+                        property bool enable: false
+                        property string placementStrategy: "free"
+                        property real x: 400
+                        property real y: 100
+                        property real cornerRadius: 24
+                        property real width: 0
+                        property real height: 0
+                        property string path: ""
+                        property var paths: []
+                        property string shape: "Cookie4Sided"
+                        property real size: 200
+                    }
+                    property JsonObject customImages: JsonObject {
+                        property var items: []
+                        property int revision: 0
+                    }
+
                     property JsonObject volume: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
