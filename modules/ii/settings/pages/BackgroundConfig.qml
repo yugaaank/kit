@@ -463,8 +463,7 @@ ContentPage {
                 columnSpacing: 8
                 Repeater {
                     model: [
-                        { icon: "volume_up",      name: Translation.tr("Volume level"),    key: "volume" },
-                        { icon: "brightness_6",   name: Translation.tr("Brightness level"), key: "brightness" },
+                        { icon: "volume_up",      name: Translation.tr("Volume & brightness"), key: "volume" },
                         { icon: "tune",           name: Translation.tr("Quick toggles"),   key: "toggles" },
                         { icon: "schedule",       name: Translation.tr("Squircle clock"),  key: "squircleClock" },
                         { icon: "search",         name: Translation.tr("Search and clipboard"), key: "launcher" },

@@ -776,7 +776,7 @@ Variants {
                     function onItemsChanged() { widgetCanvas.syncPictureModel() }
                 }
                 Instantiator {
-                    model: ["customImage", "volume", "brightness", "toggles", "squircleClock", "launcher"]
+                    model: ["customImage", "volume", "toggles", "squircleClock", "launcher"]
                     delegate: Connections {
                         required property string modelData
                         target: Config.options.background.widgets[modelData]
@@ -851,19 +851,6 @@ Variants {
                         && (Config.options.background.screenList.length === 0
                             || Config.options.background.screenList.includes(bgRoot.screen.name))
                     sourceComponent: VolumeWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.brightness.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: BrightnessWidget {
                         screenWidth:        bgRoot.screen.width
                         screenHeight:       bgRoot.screen.height
                         scaledScreenWidth:  bgRoot.screen.width

@@ -1,3 +1,2 @@
 module qs.modules.ii.background.widgets.levels
 VolumeWidget 1.0 VolumeWidget.qml
-BrightnessWidget 1.0 BrightnessWidget.qml

@@ -14,8 +14,7 @@ Item {
     readonly property var widgetList: {
         Config.options.background.widgets.customImages.revision
         const base = [
-            { "key": "volume", "name": "Volume level", "icon": "volume_up" },
-            { "key": "brightness", "name": "Brightness level", "icon": "brightness_6" },
+            { "key": "volume", "name": "Volume & brightness", "icon": "volume_up" },
             { "key": "toggles", "name": "Quick toggles", "icon": "tune" },
             { "key": "squircleClock", "name": "Squircle clock", "icon": "schedule" },
             { "key": "launcher", "name": "Search and clipboard", "icon": "search" }

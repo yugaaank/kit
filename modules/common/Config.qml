@@ -517,16 +517,6 @@ Singleton {
                         property real height: 0
                     }
 
-                    property JsonObject brightness: JsonObject {
-                        property bool enable: false
-                        property string placementStrategy: "free"
-                        property real x: 400
-                        property real y: 100
-                        property real cornerRadius: 24
-                        property real width: 0
-                        property real height: 0
-                    }
-
                     property JsonObject toggles: JsonObject {
                         property bool enable: false
                         property string placementStrategy: "free"
