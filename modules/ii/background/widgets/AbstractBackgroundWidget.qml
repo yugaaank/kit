@@ -112,7 +112,7 @@ AbstractWidget {
     property var sizePresetGlyphs: ["stop", "splitscreen_right"]
     // the one module every widget's Single is built from: all singles are
     // the same square and all doubles the same height — only length changes
-    property int squareSize: 180
+    property int squareSize: 160
     readonly property int sizePresetSide: root.squareSize
     function sizePresetWidth(index) {
         return [root.sizePresetSide, root.sizePresetSide * 2 + root.snapGap][index] ?? 0

@@ -25,6 +25,11 @@ AbstractBackgroundWidget {
             anchors.centerIn: parent
             columns: 2
             spacing: 22
+            // the fixed 2x2 of 64px toggles is 150px across; shrink it with
+            // the tile when a smaller Single is picked
+            readonly property real fill: Math.min(root.width, root.height)
+            transformOrigin: Item.Center
+            scale: fill > 0 ? Math.min(1, fill / 180) : 1
 
             IconToggle {
                 on: Network.wifiEnabled
