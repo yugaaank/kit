@@ -1494,14 +1494,14 @@ ApplicationWindow {
                 }
                 SwitchRow {
                     label: "Blur desktop widgets"
-                    description: "Blurred glass behind the widgets on the desktop"
+                    description: "Blurred glass behind the bar, drawers and desktop widgets"
                     checked: Config.options.background.widgets.blurWidgets
                     onToggled: value => Config.options.background.widgets.blurWidgets = value
                 }
                 SwitchRow {
                     visible: Config.options.background.widgets.blurWidgets
                     label: "Liquid glass"
-                    description: "The refractive edge on the desktop widget glass"
+                    description: "The refractive liquid glass on the bar, drawers and widgets"
                     checked: Config.options.background.widgets.liquidGlass
                     onToggled: value => Config.options.background.widgets.liquidGlass = value
                 }

@@ -60,7 +60,13 @@ Singleton {
         : Config?.options.appearance.transparency.automatic ? "frosted" : "clear"
     // Clear panels are tinted again by ESWM. At the default 0.4 setting,
     // sqrt gives a combined tint near 42%. Keep enough alpha for its mask.
-    readonly property real panelTransparency: root.glassLook === "solid" ? 0
+    // Settings' blur / liquid-glass switches: either one off takes the frost out
+    // of every shell surface (bar, drawers, taskbar, launcher, panels), leaving
+    // the solid ground. Desktop tiles keep their own path (blurWidgets gates
+    // their loader, liquidGlass flattens their shader).
+    readonly property bool shellGlassEnabled: (Config?.options?.background?.widgets?.blurWidgets ?? true)
+        && (Config?.options?.background?.widgets?.liquidGlass ?? true)
+    readonly property real panelTransparency: root.glassLook === "solid" || !root.shellGlassEnabled ? 0
         : (root.glassLook === "frosted" ? 0.15
             : Math.min(0.75, Math.sqrt(Math.max(0, Config.options.appearance.transparency.backgroundTransparency))))
           * root.seeThroughScale
