@@ -36,6 +36,7 @@ Item {
             trackX: root.desktopWidget?.x ?? 0
             trackY: root.desktopWidget?.y ?? 0
             cardRadius: root._r
+            liquidGlass: Config.options.background.widgets.liquidGlass ?? true
             // The shader replaces the tile fill, so it must follow its opacity.
             glassTint: root.fill.a
             tintOpacity: 0

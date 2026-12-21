@@ -11,6 +11,8 @@ Item {
     property real tintOpacity: 0.15
     property real trackX: 0
     property real trackY: 0
+    // off draws the blurred backdrop flat, without the liquid refraction
+    property bool liquidGlass: true
 
     // Qt can render a cached shader without reporting Compiled on each
     // instance. Otherwise later tiles paint their fallback over the glass.
@@ -64,7 +66,7 @@ Item {
         readonly property real dark: Appearance.m3colors.darkmode ? 1 : 0
         readonly property real debug: 0
         readonly property real shadowAmt: 0
-        readonly property real flatMode: 0
+        readonly property real flatMode: root.liquidGlass ? 0 : 1
         readonly property real rimTint: 1
         readonly property real ringW: 0
     }

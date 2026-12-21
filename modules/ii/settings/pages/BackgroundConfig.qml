@@ -533,6 +533,25 @@ ContentPage {
                     }
                     ConfigSwitch {
                         Layout.fillWidth: true
+                        buttonIcon: "blur_on"
+                        text: Translation.tr("Blur desktop widgets")
+                        checked: Config.options.background.widgets.blurWidgets
+                        onSwitched: (value) => {
+                            Config.options.background.widgets.blurWidgets = value;
+                        }
+                    }
+                    ConfigSwitch {
+                        visible: Config.options.background.widgets.blurWidgets
+                        Layout.fillWidth: true
+                        buttonIcon: "water_drop"
+                        text: Translation.tr("Liquid glass")
+                        checked: Config.options.background.widgets.liquidGlass
+                        onSwitched: (value) => {
+                            Config.options.background.widgets.liquidGlass = value;
+                        }
+                    }
+                    ConfigSwitch {
+                        Layout.fillWidth: true
                         buttonIcon: "align_horizontal_center"
                         text: Translation.tr("Show snap lines when dropping")
                         checked: Config.options.background.showSnapLines

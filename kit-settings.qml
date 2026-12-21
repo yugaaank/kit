@@ -1492,6 +1492,19 @@ ApplicationWindow {
                     checked: Config.options.background.showBlur
                     onToggled: value => Config.options.background.showBlur = value
                 }
+                SwitchRow {
+                    label: "Blur desktop widgets"
+                    description: "Blurred glass behind the widgets on the desktop"
+                    checked: Config.options.background.widgets.blurWidgets
+                    onToggled: value => Config.options.background.widgets.blurWidgets = value
+                }
+                SwitchRow {
+                    visible: Config.options.background.widgets.blurWidgets
+                    label: "Liquid glass"
+                    description: "The refractive edge on the desktop widget glass"
+                    checked: Config.options.background.widgets.liquidGlass
+                    onToggled: value => Config.options.background.widgets.liquidGlass = value
+                }
                 // the bar's frame (modules/ii/frame/ScreenFrame.qml), which lost its switch with the Bar page
                 SwitchRow {
                     label: "Screen frame"
