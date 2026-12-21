@@ -23,8 +23,8 @@ Scope {
     property bool open: false
     property var anchor: null
     property Component content: null
-    property real drawerWidth: 340
-    property real maxBodyHeight: 460
+    property real drawerWidth: 310
+    property real maxBodyHeight: 430
     property string ipcTarget: ""
     // A tray item's menu takes its own grab. While it is open a click is consumed by that grab,
     // which would otherwise clear the drawer's dismissable grab and close the drawer. The menu

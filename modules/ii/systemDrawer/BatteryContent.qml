@@ -32,7 +32,7 @@ Item {
             + (root.showTime ? " · " + root.formatTime(Battery.timeToEmpty) : "");
     }
 
-    implicitWidth: 340
+    implicitWidth: 310
     // Measured from the column, but the column is top-anchored only: a
     // fill-anchored column's implicit height feeds back through the
     // loader's height binding and the panel stretches to the drawer's cap

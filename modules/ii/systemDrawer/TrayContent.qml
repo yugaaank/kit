@@ -71,7 +71,7 @@ Item {
     implicitWidth: {
         const gridW = root.gridCols * 20 + Math.max(0, root.gridCols - 1) * Kit.tokens.space.s;
         const chrome = Kit.tokens.space.l + Kit.tokens.space.l; // column margins
-        const maxW = 340;
+        const maxW = 310;
         // No apps: just the empty-state label. One app: just that icon, no extra empty panel.
         if (root.itemCount === 0) return 112;
         if (root.itemCount === 1) return Math.max(52, Math.min(maxW, gridW + chrome));

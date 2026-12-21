@@ -817,7 +817,7 @@ Singleton {
                 // the pre-bar layout (no top reserve, control panel bottom-right, notifications
                 // at the top corner, notch standalone).
                 property bool show: true
-                property int height: 30
+                property int height: 28
                 property string drawerStyle: "floating" // "floating" | "attached"
                 // When the strip shows: "always" | "hover" (reveal at the bar's edge) |
                 // "smart" (hidden while a maximized/fullscreen window is focused, as the dock)

@@ -253,7 +253,7 @@ Item {
                                         readonly property bool active: modelData.id === (WM.activeWorkspaceForMonitor(root.screen?.name)?.id ?? -1)
 
                                         width: Math.max(20, number.implicitWidth + 10)
-                                        height: 20
+                                        height: 18
 
                                         Rectangle {
                                             anchors.fill: parent
@@ -463,7 +463,7 @@ Item {
                                     K.Symbol {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: Battery.iconName()
-                                        size: 18
+                                        size: 16
                                         color: root.rightInkMain
                                         filled: !Config.options.bar.showBackground
                                         layer.enabled: !Config.options.bar.showBackground && Config.options.bar.showShadow

@@ -83,7 +83,7 @@ Scope {
 
         exclusiveZone: 0
         readonly property bool floating: Config.options.bar.show && (!Config.options.bar.showBackground || Config.options.bar.style === "pilled" || Config.options.bar.drawerStyle !== "attached")
-        // The cove and the window's measure. The body is 340 wide; the extra cove is where the
+        // The cove and the window's measure. The body is 310 wide; the extra cove is where the
         // silhouette flares into the strip, like the control panel's own cove.
         readonly property int cove: floating ? 0 : 12
         // the one float gap (Tacit.space.m, as the dock's bottomMargin):
@@ -94,10 +94,10 @@ Scope {
         // the window grows by that band so the slide mirrors the top's.
         readonly property bool atBottom: Config.options.bar.bottom
         readonly property int barOffset: atBottom ? Appearance.sizes.baseBarHeight + (WM.compositor === "eswm" ? 3 : 0) : 0
-        implicitWidth: 340 + cove
+        implicitWidth: 310 + cove
         // Tall enough for the master row, the slider and the audio section's capped list
         // (six 40 px rows) without the last row running into the silhouette's rounded bottom.
-        readonly property real panelHeight: Math.min(460, panelMaxHeight)
+        readonly property real panelHeight: Math.min(430, panelMaxHeight)
         implicitHeight: panelHeight + cove + topGap + barOffset
 
         // The volume button's centre, published by the bar. The fallback is the right edge
@@ -259,7 +259,7 @@ Scope {
                     sourceComponent: Component {
                         Item {
                             id: body
-                            implicitWidth: 340
+                            implicitWidth: 310
                             // The silhouette hugs its content: the column's natural
                             // height (it is top-anchored only, so no feedback
                             // through the loader) plus the two paddings, capped

@@ -49,7 +49,7 @@ Item {
     K.Symbol {
         anchors.centerIn: parent
         text: root.symbol
-        size: 18
+        size: 16
         color: root.ink
         // filled glyphs + shadow while the bar surface is off: bolder, readable on wallpaper
         filled: !Config.options.bar.showBackground
@@ -65,13 +65,13 @@ Item {
         }
     }
 
-    // The badge anchors to the glyph's own 18 px box, not the button: anchoring it to the
+    // The badge anchors to the glyph's own 16 px box, not the button: anchoring it to the
     // (taller, pill- or bar-height) button would put it beside the glyph like a second icon.
     Item {
         id: glyphBox
         anchors.centerIn: parent
-        width: 18
-        height: 18
+        width: 16
+        height: 16
     }
     Rectangle {
         anchors {
