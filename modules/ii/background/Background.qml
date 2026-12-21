@@ -15,26 +15,9 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 import qs.modules.ii.background.widgets
-import qs.modules.ii.background.widgets.clock
-import qs.modules.ii.background.widgets.weather
-import qs.modules.ii.background.widgets.media
-import qs.modules.ii.background.widgets.images
-import qs.modules.ii.background.widgets.resources
-import qs.modules.ii.background.widgets.visualizer
-import qs.modules.ii.background.widgets.calendar
-import qs.modules.ii.background.widgets.worldclock
-import qs.modules.ii.background.widgets.usercard
-import qs.modules.ii.background.widgets.notes
-import qs.modules.ii.background.widgets.todo
-import qs.modules.ii.background.widgets.timers
-import qs.modules.ii.background.widgets.battery
-import qs.modules.ii.background.widgets.devicebatteries
 import qs.modules.ii.background.widgets.levels
 import qs.modules.ii.background.widgets.toggles
-import qs.modules.ii.background.widgets.workspaces
-import qs.modules.ii.background.widgets.notifications
 import qs.modules.ii.background.widgets.squircleclock
-import qs.modules.ii.background.widgets.taildrop
 import qs.modules.ii.background.widgets.launcher
 
 Variants {
@@ -312,15 +295,6 @@ Variants {
             }
         }
 
-        Connections {
-            target: mediaLoader
-            // The media widget asks for a reset by switching its loader off; it comes back once
-            // the fade has actually unloaded it. Off and on inside one tick loads nothing new.
-            function onActiveChanged() {
-                if (!mediaLoader.active && !mediaLoader.enableLoading)
-                    mediaLoader.enableLoading = true
-            }
-        }
 
         Connections {
             target: GlobalStates
@@ -724,87 +698,9 @@ Variants {
                 // comes (AbstractBackgroundWidget.takeFreeSpot)
                 property var switchedOn: ({})
 
-                // false until the first syncPictureModel, which mirrors the saved
-                // picture widgets: those keep their saved spots. Only widgets
-                // added after that (Add picture) are marked switchedOn, or every
-                // restart would re-seat any picture widget overlapping another
-                // and save the new spot over the user's arrangement.
-                property bool pictureModelSeeded: false
 
-                // further picture widgets past the first (customImages.items in Config):
-                // mirrored into a ListModel so adding or removing one creates or
-                // destroys just that widget, never rebuilding the rest
-                ListModel { id: pictureModel }
-                // instances are tracked by id, not position: removing an earlier
-                // one must not renumber the rest onto each other's entries
-                function syncPictureModel() {
-                    const list = Config.options.background.widgets.customImages
-                    const items = list.items
-                    let nextId = items.reduce((m, it) => Math.max(m, it.id ?? 0), 0) + 1
-                    let dirty = false
-                    for (const it of items) {
-                        if (it.id === undefined || it.id === null) {
-                            it.id = nextId++
-                            dirty = true
-                        }
-                    }
-                    if (dirty) {
-                        list.items = items.slice()
-                        list.revision++
-                        Config.writeNow()
-                    }
-                    for (let i = pictureModel.count - 1; i >= 0; i--) {
-                        if (!items.some(it => it.id === pictureModel.get(i).iid))
-                            pictureModel.remove(i)
-                    }
-                    for (const it of items) {
-                        let found = false
-                        for (let i = 0; i < pictureModel.count; i++) {
-                            if (pictureModel.get(i).iid === it.id) {
-                                found = true
-                                break
-                            }
-                        }
-                        if (found) continue
-                        if (widgetCanvas.pictureModelSeeded)
-                            widgetCanvas.switchedOn["customImage@" + it.id] = true
-                        pictureModel.append({ "iid": it.id })
-                    }
-                    widgetCanvas.pictureModelSeeded = true
-                }
-                // the retired fixed picture slots (customImage2-4), folded into the list once
-                function migratePictureSlots() {
-                    const widgets = Config.options.background.widgets
-                    const items = widgets.customImages.items.slice()
-                    let migrated = false
-                    for (const slot of ["customImage2", "customImage3", "customImage4"]) {
-                        const e = widgets[slot]
-                        if (!e.enable && e.path === "" && (e.paths?.length ?? 0) === 0 && e.width === 0 && e.height === 0) continue
-                        items.push({ "placementStrategy": e.placementStrategy, "x": e.x, "y": e.y,
-                            "cornerRadius": e.cornerRadius, "width": e.width, "height": e.height,
-                            "path": e.path, "paths": e.paths, "shape": e.shape, "size": e.size })
-                        e.enable = false
-                        e.path = ""
-                        e.paths = []
-                        e.width = 0
-                        e.height = 0
-                        migrated = true
-                    }
-                    if (migrated) widgets.customImages.items = items
-                }
-                Component.onCompleted: {
-                    migratePictureSlots()
-                    syncPictureModel()
-                }
-                Connections {
-                    target: Config.options.background.widgets.customImages
-                    function onItemsChanged() { widgetCanvas.syncPictureModel() }
-                }
                 Instantiator {
-                    model: ["visualizer", "customImage", "calendar", "weather", "clock", "notes", "media", "images",
-                        "resources", "worldClock", "userCard", "todo", "timers", "battery", "deviceBatteries",
-                        "volume", "brightness", "toggles", "workspaces", "notifications", "squircleClock",
-                        "taildrop", "launcher"]
+                    model: ["volume", "brightness", "toggles", "squircleClock", "launcher"]
                     delegate: Connections {
                         required property string modelData
                         target: Config.options.background.widgets[modelData]
@@ -823,229 +719,6 @@ Variants {
                         duration: Appearance.animation.elementMove.duration
                         easing.type: Appearance.animation.elementMove.type
                         easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.visualizer.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: VisualizerWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.customImage.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: CustomImage {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                // further picture widgets (customImages.items): presence is being on
-                Repeater {
-                    model: pictureModel
-                    delegate: FadeLoader {
-                        required property int iid
-                        shown: Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name)
-                        sourceComponent: CustomImage {
-                            instanceId: iid
-                            screenWidth:        bgRoot.screen.width
-                            screenHeight:       bgRoot.screen.height
-                            scaledScreenWidth:  bgRoot.screen.width
-                            scaledScreenHeight: bgRoot.screen.height
-                            wallpaperScale:     1
-                            wallpaperItem: bgRoot.widgetWallpaper
-                        }
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.calendar.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: CalendarWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.weather.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: WeatherWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.clock.enable
-                        && (GlobalStates.screenLocked
-                            || Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: ClockWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperSafetyTriggered: bgRoot.wallpaperSafetyTriggered
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.notes.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: NotesWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    id: mediaLoader
-                    property bool enableLoading: true
-                    shown: Config.options.background.widgets.media.enable && enableLoading
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: MediaWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                    onLoaded: {
-                        if (item && item.requestReset) {
-                            item.requestReset.connect(() => {
-                                mediaLoader.enableLoading = false
-                            })
-                        }
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.images.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: ImageConverterWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.resources.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: ResourcesWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.worldClock.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: WorldClockWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.userCard.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: UserCardWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.todo.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: TodoWidget {
-                        screenWidth: bgRoot.screen.width
-                        screenHeight: bgRoot.screen.height
-                        scaledScreenWidth: bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale: 1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.timers.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: TimerWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.battery.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: BatteryWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.deviceBatteries.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: DeviceBatteriesWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
                     }
                 }
                 FadeLoader {
@@ -1088,50 +761,10 @@ Variants {
                     }
                 }
                 FadeLoader {
-                    shown: Config.options.background.widgets.workspaces.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: WorkspacesWidget {
-                        screenName:         bgRoot.screen.name
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.notifications.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: NotificationsWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
                     shown: Config.options.background.widgets.squircleClock.enable
                         && (Config.options.background.screenList.length === 0
                             || Config.options.background.screenList.includes(bgRoot.screen.name))
                     sourceComponent: SquircleClockWidget {
-                        screenWidth:        bgRoot.screen.width
-                        screenHeight:       bgRoot.screen.height
-                        scaledScreenWidth:  bgRoot.screen.width
-                        scaledScreenHeight: bgRoot.screen.height
-                        wallpaperScale:     1
-                        wallpaperItem: bgRoot.widgetWallpaper
-                    }
-                }
-                FadeLoader {
-                    shown: Config.options.background.widgets.taildrop.enable
-                        && (Config.options.background.screenList.length === 0
-                            || Config.options.background.screenList.includes(bgRoot.screen.name))
-                    sourceComponent: TaildropWidget {
                         screenWidth:        bgRoot.screen.width
                         screenHeight:       bgRoot.screen.height
                         scaledScreenWidth:  bgRoot.screen.width

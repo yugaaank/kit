@@ -74,5 +74,4 @@ singleton WM 1.0 WM.qml
 singleton Wallpapers 1.0 Wallpapers.qml
 singleton Weather 1.0 Weather.qml
 singleton WindowBand 1.0 WindowBand.qml
-singleton WorldClock 1.0 WorldClock.qml
 singleton Ydotool 1.0 Ydotool.qml

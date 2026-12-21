@@ -1623,7 +1623,6 @@ Singleton {
     // cavaProc condition: a term dropped from one has to be dropped from the other, or two cava
     // run at once, or none does.
     readonly property bool othersRunCava: GlobalStates.mediaControlsOpen
-        || Config.options.background.widgets.visualizer.enable
         || ["leftLayout", "middleLayout", "rightLayout"].some(k => Config.options.bar.layouts[k].includes("visualizer"))
 
     Process {
