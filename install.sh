@@ -148,10 +148,10 @@ upgrade_drawer_binds() {
 upgrade_window_animation() {
     local file="$1"
     [[ -f "$file" ]] || return 0
-    grep -qF "open_ms = 480" "$file" || return 0
-    grep -qF "close_ms = 360" "$file" || return 0
-    grep -qF "popin_open = 0.96" "$file" || return 0
-    grep -qF "popin_close = 0.96" "$file" || return 0
+    if ! grep -qE "open_ms = (480|420|600)" "$file" || \
+        ! grep -qE "close_ms = (360|300|450)" "$file"; then
+        return 0
+    fi
     if [[ $DRY_RUN -eq 1 ]]; then
         log "[dry-run] would update Kit window animation values in $file"
         return 0
@@ -159,10 +159,10 @@ upgrade_window_animation() {
     awk '
         /animation[[:space:]]*=[[:space:]]*{/ { in_animation = 1 }
         in_animation {
-            sub(/open_ms = 480/, "open_ms = 420")
-            sub(/close_ms = 360/, "close_ms = 300")
-            sub(/popin_open = 0.96/, "popin_open = 0.92")
-            sub(/popin_close = 0.96/, "popin_close = 0.92")
+            sub(/open_ms = (480|420|600)/, "open_ms = 240")
+            sub(/close_ms = (360|300|450)/, "close_ms = 180")
+            sub(/popin_open = (0.96|0.92|0.90)/, "popin_open = 0.96")
+            sub(/popin_close = (0.96|0.92|0.90)/, "popin_close = 0.96")
         }
         in_animation && /^[[:space:]]*},?[[:space:]]*$/ { in_animation = 0 }
         { print }
@@ -557,9 +557,39 @@ es.dsp.set_window_opacity_active(1)
 es.dsp.set_window_opacity_inactive(1)
 es.config({
 	animation = {
-		open_ms = 600, close_ms = 450, move_ms = 380, workspace_ms = 300,
-		popin_open = 0.90, popin_close = 0.90,
+		open_ms = 240, close_ms = 180, move_ms = 240, workspace_ms = 160,
+		popin_open = 0.96, popin_close = 0.96,
 		presence_curve = "ease_out",
+	},
+})
+es.config({
+	gestures = {
+		swipe_threshold = 8,
+		workspace_swipe_distance = 180,
+		workspace_swipe_cancel_ratio = 0.0,
+		workspace_swipe_min_speed_to_force = 0,
+		workspace_swipe_direction_lock_threshold = 8,
+		workspace_swipe_create_new = false,
+		workspace_swipe_forever = false,
+		workspace_swipe_use_r = false,
+	},
+})
+es.config({
+	touchpad = {
+		tap = true,
+		natural_scroll = true,
+		speed = 0.0,
+		accel_profile = "adaptive",
+		force_no_accel = false,
+		disable_while_typing = true,
+		tap_drag = true,
+		drag_lock = false,
+		clickfinger = true,
+		tap_button_map = "lrm",
+		middle_emulation = false,
+		scroll_method = "two_finger",
+		scroll_button_lock = false,
+		scroll_factor = 1.0,
 	},
 })
 es.config({
@@ -762,12 +792,18 @@ eswm() {
             "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
     fi
     install_eswm_blur "$conf"
-    # window animations: calm timing (open 420ms, close 300ms, move 380ms,
-    # workspace 300ms) with a visible 92% pop-in.
+    # window animations: macOS-like timing (open 240ms, close 180ms,
+    # move 240ms, workspace 220ms) with a restrained 96% pop-in.
     if grep -q "animation" "$conf"; then
         log "an animation config already exists in $conf — left alone"
     else
-        ensure_line "$conf" "es.config({ animation = { open_ms = 600, close_ms = 450, move_ms = 380, workspace_ms = 300, popin_open = 0.90, popin_close = 0.90, presence_curve = \"ease_out\" } })"
+        ensure_line "$conf" "es.config({ animation = { open_ms = 240, close_ms = 180, move_ms = 240, workspace_ms = 160, popin_open = 0.96, popin_close = 0.96, presence_curve = \"ease_out\" } })"
+    fi
+    if ! grep -q "workspace_swipe_distance" "$conf"; then
+        ensure_line "$conf" "es.config({ gestures = { swipe_threshold = 8, workspace_swipe_distance = 180, workspace_swipe_cancel_ratio = 0.0, workspace_swipe_min_speed_to_force = 0, workspace_swipe_direction_lock_threshold = 8, workspace_swipe_create_new = false, workspace_swipe_forever = false, workspace_swipe_use_r = false } })"
+    fi
+    if ! grep -q "natural_scroll = true" "$conf"; then
+        ensure_line "$conf" "es.config({ touchpad = { tap = true, natural_scroll = true, speed = 0.0, accel_profile = \"adaptive\", force_no_accel = false, disable_while_typing = true, tap_drag = true, drag_lock = false, clickfinger = true, tap_button_map = \"lrm\", middle_emulation = false, scroll_method = \"two_finger\", scroll_button_lock = false, scroll_factor = 1.0 } })"
     fi
 }
 
