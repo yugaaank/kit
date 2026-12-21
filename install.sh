@@ -143,6 +143,33 @@ upgrade_drawer_binds() {
     ensure_bind "$file" "Super+a" "es.bind_cmd(\"Super+a\", \"qs -p $PREFIX/shell.qml ipc call sidebarRight toggle\")"
 }
 
+# Update the previous Kit-owned window animation tuple without touching
+# unrelated eswm animation settings.
+upgrade_window_animation() {
+    local file="$1"
+    [[ -f "$file" ]] || return 0
+    grep -qF "open_ms = 480" "$file" || return 0
+    grep -qF "close_ms = 360" "$file" || return 0
+    grep -qF "popin_open = 0.96" "$file" || return 0
+    grep -qF "popin_close = 0.96" "$file" || return 0
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would update Kit window animation values in $file"
+        return 0
+    fi
+    awk '
+        /animation[[:space:]]*=[[:space:]]*{/ { in_animation = 1 }
+        in_animation {
+            sub(/open_ms = 480/, "open_ms = 420")
+            sub(/close_ms = 360/, "close_ms = 300")
+            sub(/popin_open = 0.96/, "popin_open = 0.92")
+            sub(/popin_close = 0.96/, "popin_close = 0.92")
+        }
+        in_animation && /^[[:space:]]*},?[[:space:]]*$/ { in_animation = 0 }
+        { print }
+    ' "$file" > "$file.kit-tmp" && mv "$file.kit-tmp" "$file"
+    log "updated Kit window animation values in $file"
+}
+
 # Update the screenshot bind written by older installers. The script opens
 # slurp's area selector, then captures the selection with grim.
 upgrade_screenshot_bind() {
@@ -530,8 +557,9 @@ es.dsp.set_window_opacity_active(1)
 es.dsp.set_window_opacity_inactive(1)
 es.config({
 	animation = {
-		open_ms = 420, close_ms = 360, move_ms = 380, workspace_ms = 300,
-		popin_open = 0.94, popin_close = 0.94,
+		open_ms = 600, close_ms = 450, move_ms = 380, workspace_ms = 300,
+		popin_open = 0.90, popin_close = 0.90,
+		presence_curve = "ease_out",
 	},
 })
 es.config({
@@ -596,6 +624,7 @@ eswm() {
     log "existing eswm config kept — adding any missing kit lines"
     rewrite_kit_paths "$conf"
     upgrade_drawer_binds "$conf"
+    upgrade_window_animation "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -qE 'kit/run\.sh|/run\.sh' "$conf" 2>/dev/null; then
@@ -710,12 +739,12 @@ eswm() {
             "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
     fi
     install_eswm_blur "$conf"
-    # window animations: calm timing (open 420ms, close 360ms, move 380ms,
-    # workspace 300ms) with a restrained 94% pop-in instead of a bounce.
+    # window animations: calm timing (open 420ms, close 300ms, move 380ms,
+    # workspace 300ms) with a visible 92% pop-in.
     if grep -q "animation" "$conf"; then
         log "an animation config already exists in $conf — left alone"
     else
-        ensure_line "$conf" "es.config({ animation = { open_ms = 420, close_ms = 360, move_ms = 380, workspace_ms = 300, popin_open = 0.94, popin_close = 0.94 } })"
+        ensure_line "$conf" "es.config({ animation = { open_ms = 600, close_ms = 450, move_ms = 380, workspace_ms = 300, popin_open = 0.90, popin_close = 0.90, presence_curve = \"ease_out\" } })"
     fi
 }
 
