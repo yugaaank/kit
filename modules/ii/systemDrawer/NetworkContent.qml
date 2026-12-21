@@ -15,7 +15,7 @@ import QtQuick.Layouts
 Item {
     id: root
 
-    implicitWidth: 310
+    implicitWidth: 240
     implicitHeight: wifi.implicitHeight + Kit.tokens.space.l * 2
 
     BarDrawerBackground {}

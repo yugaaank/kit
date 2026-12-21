@@ -24,7 +24,7 @@ Item {
     readonly property int itemCount: TrayService.items.length
     // Fit items into a compact grid: one row for a handful, wrapping as the tray fills. The
     // drawer follows this width so a single icon does not sit in a mostly empty panel.
-    readonly property int gridCols: Math.max(1, Math.min(itemCount, 8))
+    readonly property int gridCols: Math.max(1, Math.min(itemCount, 7))
     readonly property int gridRows: itemCount > 0 ? Math.ceil(itemCount / gridCols) : 0
 
     property var activeMenu: null
@@ -71,7 +71,7 @@ Item {
     implicitWidth: {
         const gridW = root.gridCols * 20 + Math.max(0, root.gridCols - 1) * Kit.tokens.space.s;
         const chrome = Kit.tokens.space.l + Kit.tokens.space.l; // column margins
-        const maxW = 310;
+        const maxW = 240;
         // No apps: just the empty-state label. One app: just that icon, no extra empty panel.
         if (root.itemCount === 0) return 112;
         if (root.itemCount === 1) return Math.max(52, Math.min(maxW, gridW + chrome));

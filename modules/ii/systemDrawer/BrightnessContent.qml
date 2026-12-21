@@ -18,7 +18,7 @@ Item {
     readonly property bool live: monitor?.ready ?? false
     readonly property int percent: Math.round((monitor?.multipliedBrightness ?? monitor?.brightness ?? 0) * 100)
 
-    implicitWidth: 310
+    implicitWidth: 240
     // Top-anchored only, not fill: a fill-anchored column's implicit height
     // feeds back through the loader's height binding and stretches the
     // panel to the drawer's cap (the TrayContent loop).
