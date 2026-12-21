@@ -1496,14 +1496,20 @@ ApplicationWindow {
                     label: "Blur desktop widgets"
                     description: "Blurred glass behind the bar, drawers and desktop widgets"
                     checked: Config.options.background.widgets.blurWidgets
-                    onToggled: value => Config.options.background.widgets.blurWidgets = value
+                    onToggled: value => {
+                        Config.options.background.widgets.blurWidgets = value;
+                        Quickshell.execDetached(["python3", `${Directories.scriptPath}/settings/eswm_glass.py`, value ? "true" : "false", Config.options.background.widgets.liquidGlass ? "true" : "false"]);
+                    }
                 }
                 SwitchRow {
                     visible: Config.options.background.widgets.blurWidgets
                     label: "Liquid glass"
                     description: "The refractive liquid glass on the bar, drawers and widgets"
                     checked: Config.options.background.widgets.liquidGlass
-                    onToggled: value => Config.options.background.widgets.liquidGlass = value
+                    onToggled: value => {
+                        Config.options.background.widgets.liquidGlass = value;
+                        Quickshell.execDetached(["python3", `${Directories.scriptPath}/settings/eswm_glass.py`, Config.options.background.widgets.blurWidgets ? "true" : "false", value ? "true" : "false"]);
+                    }
                 }
                 // the bar's frame (modules/ii/frame/ScreenFrame.qml), which lost its switch with the Bar page
                 SwitchRow {

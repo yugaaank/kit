@@ -584,20 +584,29 @@ EOF
 
 # ESWM replaces the entire layer map on each assignment. Keep custom maps
 # and blur settings intact, including an explicit choice to turn blur off.
+# The glass settings live in glass.lua beside config.lua: config.lua only
+# imports it, and Kit Settings rewrites its two toggle lines (via
+# scripts/settings/eswm_glass.py) and reloads eswm.
 install_eswm_blur() {
     local conf="$1"
-    if [[ -f "$conf" ]] && awk '{ sub(/--.*/, "") } /glass_layers|kit_frost|backdrop_blur/ { found=1 } END { exit !found }' "$conf"; then
+    local glass_file="$(dirname "$conf")/glass.lua"
+    if [[ -f "$conf" ]] && awk '{ sub(/--.*/, "") } /glass_layers|kit_frost|backdrop_blur|glass\.lua/ { found=1 } END { exit !found }' "$conf"; then
         log "existing ESWM blur configuration kept"
         return 0
     fi
     if [[ $DRY_RUN -eq 1 ]]; then
-        log "[dry-run] would enable 24 px backdrop blur for Kit layers in $conf"
+        log "[dry-run] would enable 24 px backdrop blur for Kit layers in $glass_file"
         return 0
     fi
-    # Tag every line so uninstall removes the whole Lua block.
-    sed "s/$/ $TAG/" >> "$conf" <<'EOF'
-es.dsp.set_backdrop_blur(24)
-es.config({
+    cat > "$glass_file" <<'EOF'
+-- eswm glass: blur presets, layer map and backdrop blur for Kit surfaces.
+-- Imported by config.lua (dofile below). Kit Settings rewrites the two
+-- toggles at the top of this file (scripts/settings/eswm_glass.py) and
+-- reloads eswm; edit the presets freely, kit only touches the toggles.
+local blur_enabled = true
+local liquid_glass = false
+
+local glass_config = {
     glass_presets = {
         kit_frost = { corner_radius = 30, refraction = 0, fresnel = 0, bevel = 0 },
     },
@@ -609,9 +618,23 @@ es.config({
         ["quickshell:sidebarRight"] = "kit_frost",
         ["quickshell:notificationPopup"] = "kit_frost",
     },
-})
+    glass = { default_preset = "kit_frost" },
+}
+
+if not blur_enabled then
+    glass_config.glass_layers = {}
+end
+
+return glass_config, blur_enabled and 24 or 0
 EOF
-    log "enabled 24 px backdrop blur for Kit layers in $conf"
+    # Tag every line so uninstall removes the whole Lua block.
+    sed "s/$/ $TAG/; s#__GLASS_FILE__#$glass_file#" >> "$conf" <<'EOF'
+local kit_glass_ok, kit_glass, kit_glass_blur = pcall(dofile, "__GLASS_FILE__")
+if not kit_glass_ok then kit_glass = { glass_layers = {} } end
+es.dsp.set_backdrop_blur(kit_glass_blur or 0)
+es.config(kit_glass)
+EOF
+    log "enabled 24 px backdrop blur for Kit layers in $glass_file"
 }
 
 eswm() {
