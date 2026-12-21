@@ -12,12 +12,12 @@ MouseArea {
     property bool draggable: true
     // the uniform space between widgets; snapping is to other widgets' edges
     // (flush, centred, or exactly this gap away), never to a fixed grid
-    property int snapGap: 24
+    property int snapGap: 12
     // how close the pointer must be before a neighbour takes over, in px: a
     // full widget gap, so alignment grabs while aiming past a neighbour
     // (flush, centred, or a standard gap away) instead of only when the
     // drop lands almost exactly on the spot
-    property int snapThreshold: 24
+    property int snapThreshold: 12
     property bool snapEnabled: true
     readonly property bool dragging: drag.active
     // the current press became a drag: distinguishes a plain click (which
