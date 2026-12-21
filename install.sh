@@ -170,6 +170,49 @@ upgrade_window_animation() {
     log "updated Kit window animation values in $file"
 }
 
+# Add the compositor defaults and shortcuts introduced with the current Kit
+# eSWM integration. Existing user bindings win; these only fill absent keys.
+upgrade_eswm_defaults() {
+    local file="$1"
+    [[ -f "$file" ]] || return 0
+
+    # Older Kit templates used cycle_focus for the horizontal arrows. Replace
+    # only those exact generated lines; unrelated user bindings remain intact.
+    if [[ $DRY_RUN -eq 1 ]]; then
+        if grep -qF 'es.bind("Super+Left", "cycle_focus_prev")' "$file" ||
+            grep -qF 'es.bind("Super+Right", "cycle_focus_next")' "$file"; then
+            log "[dry-run] would update Kit directional focus binds in $file"
+        fi
+    else
+        sed \
+            -e 's/es\.bind("Super+Left", "cycle_focus_prev")/es.bind("Super+Left", "focus_left")/' \
+            -e 's/es\.bind("Super+Right", "cycle_focus_next")/es.bind("Super+Right", "focus_right")/' \
+            "$file" > "$file.kit-tmp" && mv "$file.kit-tmp" "$file"
+    fi
+
+    ensure_bind "$file" "Super+equal" 'es.bind("Super+equal", "zoom_in")'
+    ensure_bind "$file" "Super+Shift+equal" 'es.bind("Super+Shift+equal", "zoom_in")'
+    ensure_bind "$file" "Super+plus" 'es.bind("Super+plus", "zoom_in")'
+    ensure_bind "$file" "Super+minus" 'es.bind("Super+minus", "zoom_out")'
+    ensure_bind "$file" "Super+KP_Add" 'es.bind("Super+KP_Add", "zoom_in")'
+    ensure_bind "$file" "Super+KP_Subtract" 'es.bind("Super+KP_Subtract", "zoom_out")'
+    ensure_bind "$file" "Super+Up" 'es.bind("Super+Up", "focus_up")'
+    ensure_bind "$file" "Super+Down" 'es.bind("Super+Down", "focus_down")'
+    ensure_bind "$file" "Super+Alt+m" 'es.bind_cmd("Super+Alt+m", "spotify")'
+    ensure_bind "$file" "Super+e" 'es.bind_cmd("Super+e", "nautilus")'
+    ensure_bind "$file" "Super+w" 'es.bind_cmd("Super+w", "helium-browser")'
+
+    if ! grep -qF 'set_titlebar_palette_path(' "$file"; then
+        ensure_line "$file" 'es.dsp.set_titlebar_palette_path((os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/quickshell/kit/user/generated/colors.json")'
+    fi
+    if ! grep -qF 'set_maximize_mode("edge")' "$file"; then
+        ensure_line "$file" 'es.dsp.set_maximize_mode("edge")'
+    fi
+    if ! grep -qF 'set_tiling_layout("dwindle")' "$file"; then
+        ensure_line "$file" 'es.dsp.set_tiling_layout("dwindle")'
+    fi
+}
+
 # Update the screenshot bind written by older installers. The script opens
 # slurp's area selector, then captures the selection with grim.
 upgrade_screenshot_bind() {
@@ -469,6 +512,8 @@ write_fresh_eswm_config() {
 
 local kit_dir = "__PREFIX__"
 local kit_shell = kit_dir .. "/shell.qml"
+local state_home = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
+local kit_palette = state_home .. "/quickshell/kit/user/generated/colors.json"
 
 -- Autostart
 es.dsp.exec_cmd(kit_dir .. "/run.sh")
@@ -488,10 +533,10 @@ es.bind("Super+Alt+Left", "focus_workspace_prev")
 es.bind("Super+Alt+Right", "focus_workspace_next")
 
 -- Focus / window switching
-es.bind("Super+Left", "cycle_focus_prev")
-es.bind("Super+Right", "cycle_focus_next")
-es.bind("Super+Tab", "cycle_focus_next")
-es.bind("Super+Shift+Tab", "cycle_focus_prev")
+es.bind("Super+Left", "focus_left")
+es.bind("Super+Right", "focus_right")
+es.bind("Super+Up", "focus_up")
+es.bind("Super+Down", "focus_down")
 es.config({ alt_tab_scope = "workspace" })
 es.bind("Alt+Tab", "alt_tab_next")
 es.bind("Alt+Shift+Tab", "alt_tab_prev")
@@ -504,9 +549,26 @@ es.bind("Super+f", "toggle_fullscreen")
 es.bind("Super+d", "toggle_maximized")
 es.bind("Super+M", "toggle_minimize")
 
--- Touchpad gestures: 4-finger swipe switches workspace
-es.gesture("4-finger swipe-left", "focus_workspace_next")
-es.gesture("4-finger swipe-right", "focus_workspace_prev")
+-- Desktop zoom shares its level with Super + three-finger pinch.
+es.bind("Super+equal", "zoom_in")
+es.bind("Super+Shift+equal", "zoom_in")
+es.bind("Super+plus", "zoom_in")
+es.bind("Super+minus", "zoom_out")
+es.bind("Super+KP_Add", "zoom_in")
+es.bind("Super+KP_Subtract", "zoom_out")
+
+-- Touchpad gestures. Older eswm builds only understand string bindings.
+if pcall(es.gesture, { fingers = 4, direction = "horizontal", action = "workspace" }) then
+	es.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
+	es.gesture({ fingers = 3, direction = "up", action = "toggle_maximized" })
+	es.gesture({ fingers = 3, direction = "down", action = "toggle_minimize" })
+	es.gesture({ fingers = 3, direction = "swipe", mods = "Super", action = "move" })
+	es.gesture({ fingers = 3, direction = "swipe", mods = "Super+Shift", action = "resize" })
+	es.gesture({ fingers = 3, direction = "pinch", mods = "Super", action = "cursor_zoom", mode = "live" })
+else
+	es.gesture("4-finger swipe-left", "focus_workspace_next")
+	es.gesture("4-finger swipe-right", "focus_workspace_prev")
+end
 
 -- kit entry points (qs IPC against its shell.qml)
 local function ipc(target, fn)
@@ -524,6 +586,11 @@ es.bind_cmd("Super+r", "qs -p " .. kit_shell .. " reload")
 es.bind_cmd("Super+i", kit_dir .. "/scripts/settings/open.sh")
 es.bind_cmd("Super+Escape", ipc("session", "toggle"))
 es.bind_cmd("Super+l", ipc("lock", "activate"))
+
+-- Common applications
+es.bind_cmd("Super+Alt+m", "spotify")
+es.bind_cmd("Super+e", "nautilus")
+es.bind_cmd("Super+w", "helium-browser")
 
 -- Audio and brightness keys
 es.bind_cmd("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
@@ -545,14 +612,13 @@ es.dsp.set_outer_gap(5)
 es.dsp.set_inner_gap(3)
 es.dsp.set_border_color_focused(28, 28, 28, 255)
 es.dsp.set_border_color_unfocused(28, 28, 28, 255)
-es.dsp.set_titlebar_color_focused(28, 28, 28, 255)
-es.dsp.set_titlebar_color_unfocused(28, 28, 28, 255)
-es.dsp.set_corner_radius(5)
+es.dsp.set_titlebar_palette_path(kit_palette)
+es.dsp.set_corner_radius(10)
 es.dsp.set_titlebar_height(0)
-es.dsp.set_maximize_mode("default")
+es.dsp.set_maximize_mode("edge")
 es.dsp.set_dock_height(0)
 es.dsp.set_wm_mode("floating")
-es.dsp.set_tiling_layout("master")
+es.dsp.set_tiling_layout("dwindle")
 es.dsp.set_window_opacity_active(1)
 es.dsp.set_window_opacity_inactive(1)
 es.config({
@@ -625,7 +691,7 @@ install_eswm_blur() {
         return 0
     fi
     if [[ $DRY_RUN -eq 1 ]]; then
-        log "[dry-run] would enable 24 px backdrop blur for Kit layers in $glass_file"
+        log "[dry-run] would enable 45 px liquid glass backdrop blur for Kit layers in $glass_file"
         return 0
     fi
     cat > "$glass_file" <<'EOF'
@@ -634,28 +700,105 @@ install_eswm_blur() {
 -- toggles at the top of this file (scripts/settings/eswm_glass.py) and
 -- reloads eswm; edit the presets freely, kit only touches the toggles.
 local blur_enabled = true
-local liquid_glass = false
+local liquid_glass = true
 
 local glass_config = {
     glass_presets = {
-        kit_frost = { corner_radius = 30, refraction = 0, fresnel = 0, bevel = 0 },
+        kit_panel = {
+            xray = false,
+            inherits = "kitty_glass",
+            slab = true,
+            layer_blur = false,
+            chromatic = 0.09,
+            saturation = 1.25,
+            contrast = 1,
+            specular = 0.85,
+            fresnel = 0.7,
+            bevel = 0.22,
+            noise = 0.075,
+        },
+        kitty_blur = {
+            refraction = 0,
+            chromatic = 0,
+            specular = 0,
+            fresnel = 0,
+            bevel = 0,
+            noise = 0,
+            saturation = 1,
+            contrast = 1,
+            adaptive_dim = 0,
+            adaptive_boost = 0,
+        },
+        kitty_glass = {
+            inherits = "liquid",
+            slab = false,
+            refraction = 1,
+            refraction_spread = 1,
+            corner_radius = 22,
+            specular = 0.8,
+            fresnel = 0.7,
+            bevel = 0.3,
+            bevel_angle = 315,
+            noise = 0,
+            chromatic = 0.8,
+            saturation = 1.05,
+            contrast = 1.05,
+            adaptive_dim = 0,
+            adaptive_boost = 0,
+        },
+        liquid = {
+            saturation = 2,
+            tint = { 23, 23, 26, 20 },
+            adaptive_boost = 0.36,
+            adaptive_dim = 0.18,
+            refraction = 1.0,
+            refraction_spread = 1.0,
+            chromatic = 0.06,
+            specular = 0.45,
+            specular_angle = 315,
+            fresnel = 0.45,
+            bevel = 0.0,
+            noise = 0.7,
+        },
     },
     glass_layers = {
-        ["quickshell:superlauncher"] = "kit_frost",
-        ["quickshell:newbar"] = "kit_frost",
-        ["quickshell:dock"] = "kit_frost",
-        ["quickshell:island"] = "kit_frost",
-        ["quickshell:sidebarRight"] = "kit_frost",
-        ["quickshell:notificationPopup"] = "kit_frost",
+        ["quickshell:superlauncher"] = "kit_panel",
+        ["quickshell:newbar"] = "kit_panel",
+        ["quickshell:dock"] = "kit_panel",
+        ["quickshell:island"] = "kit_panel",
+        ["quickshell:sidebarRight"] = "kit_panel",
+        ["quickshell:settings"] = "kit_panel",
+        ["quickshell:notificationPopup"] = "kit_panel",
+        ["quickshell:desktopMenu"] = "kit_panel",
+        ["quickshell:windowMenu"] = "kit_panel",
+        ["quickshell:popup"] = "kit_panel",
+        ["quickshell:onScreenDisplay"] = "kit_panel",
+        ["quickshell:wallpaperSelector"] = "kit_panel",
+        ["quickshell:mediaControls"] = "kit_panel",
+        ["quickshell:btpair"] = "kit_panel",
+        ["quickshell:polkit"] = "kit_panel",
+        ["quickshell:osk"] = "kit_panel",
+        ["quickshell:session"] = "kit_panel",
+        ["quickshell:overview"] = "kit_panel",
+        ["quickshell:overlay"] = "kit_panel",
+        ["quickshell:reloadPopup"] = "kit_panel",
     },
-    glass = { default_preset = "kit_frost" },
+    glass_apps = { kitty = "kitty_blur" },
+    blur_app_ids = { "kitty" },
+    glass = { default_preset = "liquid", xray = false },
 }
 
 if not blur_enabled then
     glass_config.glass_layers = {}
+    glass_config.glass_apps = {}
+elseif not liquid_glass then
+    for k in pairs(glass_config.glass_layers) do
+        glass_config.glass_layers[k] = "kitty_blur"
+    end
+    glass_config.glass.default_preset = "kitty_blur"
 end
 
-return glass_config, blur_enabled and 24 or 0
+return glass_config, blur_enabled and 45 or 0
 EOF
     # Tag every line so uninstall removes the whole Lua block.
     sed "s/$/ $TAG/; s#__GLASS_FILE__#$glass_file#" >> "$conf" <<'EOF'
@@ -678,6 +821,7 @@ eswm() {
     rewrite_kit_paths "$conf"
     upgrade_drawer_binds "$conf"
     upgrade_window_animation "$conf"
+    upgrade_eswm_defaults "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -qE 'kit/run\.sh|/run\.sh' "$conf" 2>/dev/null; then
