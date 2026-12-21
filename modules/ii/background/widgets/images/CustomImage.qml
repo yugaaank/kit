@@ -10,6 +10,7 @@ import qs.modules.common.widgets
 import qs.modules.tacit.card
 import qs.modules.tacit.overlay
 import qs.modules.ii.background.widgets
+import qs.modules.ii.background.widgets.supershell
 
 // A picture on the desktop: no ground of its own, the image cropped to fill the
 // widget's corners. Dropping pictures adds them (several at once welcome);
@@ -22,6 +23,8 @@ AbstractBackgroundWidget {
     property string slotName: "customImage"
     configEntryName: slotName
     hoverEnabled: true
+    // same corner as the glass tiles (clock, toggles, levels)
+    readonly property real picRadius: Math.min(SuperTheme.radiusWidget, width / 2, height / 2)
     hasRemovePicture: true
 
     // sizes are the shared Single/Double (one square module for every
@@ -96,7 +99,7 @@ AbstractBackgroundWidget {
     TacitPicture {
         id: picA
         anchors.fill: parent
-        radius: root.cornerRadius
+        radius: root.picRadius
         opacity: root.useA ? 1 : 0
         cache: false
         source: ""
@@ -108,7 +111,7 @@ AbstractBackgroundWidget {
     TacitPicture {
         id: picB
         anchors.fill: parent
-        radius: root.cornerRadius
+        radius: root.picRadius
         opacity: root.useA ? 0 : 1
         cache: false
         source: ""
@@ -136,7 +139,7 @@ AbstractBackgroundWidget {
     // shown only while there is no picture to show
     Rectangle {
         anchors.fill: parent
-        radius: root.cornerRadius
+        radius: root.picRadius
         visible: root.imageList.length === 0
         color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, root.dropHover ? 0.86 : 0.93)
         Column {
