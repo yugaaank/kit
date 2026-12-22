@@ -144,6 +144,8 @@ Variants {
         }
 
         property string wallpaperPath: bgRoot.effectiveWallpaperPath
+        readonly property bool videoFile: /\.(mp4|webm|mkv|mov|gif)$/i.test(wallpaperPath)
+        readonly property bool livePaper: videoFile && !wallpaperSafetyTriggered && !GlobalStates.screenLocked
         readonly property Item widgetWallpaper: wallpaper
         property bool wallpaperSafetyTriggered: Wallpapers.hiddenByWorkSafety(wallpaperPath)
 
@@ -163,7 +165,7 @@ Variants {
 
         screen: modelData
         exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Background
+        WlrLayershell.layer: (GlobalStates.screenLocked && !scaleAnim.running) ? WlrLayer.Overlay : WlrLayer.Bottom
         WlrLayershell.namespace: "quickshell:background"
         WlrLayershell.keyboardFocus: GlobalStates.desktopWidgetKeyboardFocus
             ? WlrKeyboardFocus.OnDemand
@@ -175,6 +177,7 @@ Variants {
             right: true
         }
         color: {
+            if (bgRoot.livePaper) return "transparent";
             // A picture that is late or cannot load shows the palette's ground, not the
             // compositor's background.
             if (!bgRoot.wallpaperSafetyTriggered)
@@ -244,7 +247,7 @@ Variants {
         // wallpaper, as BootLockSurface.qml does, so the desktop never sits without a picture.
         readonly property string defaultWallpaper: Quickshell.shellPath("assets/wallpapers/dusk.jpg")
         function pictureOf(path) {
-            return path === "" ? bgRoot.defaultWallpaper : path;
+            return path === "" || /\.(mp4|webm|mkv|mov|gif)$/i.test(path) ? bgRoot.defaultWallpaper : path;
         }
 
         // A picture Qt cannot decode (missing, truncated, an unknown format, or past Qt's image
@@ -369,7 +372,7 @@ Variants {
                 mipmap: true
                 asynchronous: true
                 layer.enabled: blurLoader.active
-                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
+                visible: !bgRoot.livePaper && !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && (bgRoot.wallpaperAnimation === "" || bgRoot.transitionProgress >= 1.0)
                 view: bgRoot.panelPixels
                 onStatusChanged: {
@@ -398,7 +401,7 @@ Variants {
                 id: transitionEffect
                 anchors.fill: parent
                 layer.enabled: blurLoader.active
-                visible: !blurLoader.active && !bgRoot.centeredWallpaperEnabled
+                visible: !bgRoot.livePaper && !blurLoader.active && !bgRoot.centeredWallpaperEnabled
                     && bgRoot.wallpaperAnimation !== "" && bgRoot.transitionProgress < 1.0
 
                 property var fromImage: previousWallpaper
@@ -458,7 +461,7 @@ Variants {
 
             Loader {
                 id: fastBlurLoader
-                active: (bgRoot.userBlurActive || bgRoot.overviewBlurActive)
+                active: !bgRoot.livePaper && (bgRoot.userBlurActive || bgRoot.overviewBlurActive)
                     && (!bgRoot.centeredWallpaperEnabled || bgRoot.blurFullScreen)
                 anchors.fill: parent
                 sourceComponent: Item {

@@ -256,7 +256,7 @@ strip_tagged() {
 # the wallpaper-related tools here are the palette ones (magick, matugen).
 DEP_PKGS=(
     quickshell grim slurp wl-clipboard cliphist imagemagick wtype
-    xdg-user-dirs python jq fd ripgrep playerctl cava ffmpeg
+    xdg-user-dirs python python-gobject jq fd ripgrep playerctl cava ffmpeg
     brightnessctl matugen libqalculate tesseract wf-recorder hyprpicker
     upower networkmanager libsecret gnome-keyring glib2 udisks2 libnotify
     xdg-utils gtk3 hyprsunset pacman-contrib ydotool fprintd ddcutil
@@ -285,6 +285,7 @@ report_missing() {
         name="${pair%%:*}"; pkg="${pair##*:}"
         command -v "$name" >/dev/null 2>&1 || missing+=("$name ($pkg)")
     done
+    python3 -c "from gi.repository import Gio" 2>/dev/null || missing+=("gi (python-gobject)")
     # Portal backends live in /usr/lib, invisible to command -v: probe directly.
     local bin
     for bin in xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr; do
@@ -495,6 +496,97 @@ rewrite_kit_paths() {
     fi
 }
 
+# Route the default keys through Kit so the meter and slider follow each step.
+install_eswm_brightness() {
+    local conf="$1" key action step old binding
+    for key in XF86MonBrightnessUp XF86MonBrightnessDown; do
+        if [[ "$key" == XF86MonBrightnessUp ]]; then
+            action=increment step=+5%
+        else
+            action=decrement step=5%-
+        fi
+        old="es.bind_cmd(\"$key\", \"brightnessctl set $step\")"
+        binding="es.bind_cmd(\"$key\", \"qs -p '$PREFIX/shell.qml' ipc call brightness $action || brightnessctl --class backlight set $step\")"
+        if grep -Fxq "$old" "$conf"; then
+            if [[ $DRY_RUN -eq 0 ]]; then
+                awk -v old="$old" -v new="$binding" '{print ($0 == old ? new : $0)}' "$conf" > "$conf.kit-tmp" && mv "$conf.kit-tmp" "$conf"
+            fi
+        elif ! grep -Eq "['\"]$key['\"]" "$conf"; then
+            ensure_bind "$conf" "$key" "$binding"
+        fi
+    done
+}
+
+# Keep custom decoration rules in charge. Older eswm builds skip this block.
+install_eswm_titlebar() {
+    local conf="$1" file
+    file="$(dirname "$conf")/kit-titlebar.lua"
+    if grep -Eq '^[[:space:]]*(es[.]titlebar|es[.]dsp[.]set_titlebar_height|titlebar_height[[:space:]]*=)|kit-titlebar[.]lua' "$conf"; then
+        return 0
+    fi
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would install minimal titlebar settings in $file"
+        return 0
+    fi
+    if [[ ! -e "$file" ]]; then
+        cat > "$file" <<'EOF'
+-- Kit Settings updates only the local values below.
+local enabled = true
+local glass = false
+local height = 28
+local icon_size = 16
+local title = true
+local floating = true
+local tiled = false
+local maximized = false
+
+return {
+    enabled = enabled, glass = glass, height = height,
+    icon_size = icon_size, title = title,
+    floating = floating, tiled = tiled, maximized = maximized,
+    buttons = { order = { "minimize", "maximize", "close" }, size = 24, spacing = 3, radius = 6, icon_size = 12 },
+    apps = {
+        -- Force a server titlebar when a terminal skips decoration negotiation.
+        kitty = { enabled = true },
+        vesktop = { enabled = false },
+    },
+}
+EOF
+    fi
+    ensure_line "$conf" 'if es.titlebar then es.titlebar(dofile((os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/eswm/kit-titlebar.lua")) end'
+}
+
+install_eswm_gestures() {
+    local conf="$1"
+    # Keep user bindings intact, including the older string syntax.
+    if awk '{sub(/--.*/, "")} /es[.]gesture([^[:alnum:]_]|$)/ {found=1} END {exit !found}' "$conf"; then
+        return 0
+    fi
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would add touchpad gestures to $conf"
+        return 0
+    fi
+    cat >> "$conf" <<'EOF'
+
+-- Touchpad gestures. Older eswm builds only understand string bindings.
+if pcall(es.gesture, { fingers = 4, direction = "horizontal", action = "workspace" }) then
+	es.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
+	es.gesture({ fingers = 3, direction = "up", action = "toggle_maximized" })
+	es.gesture({ fingers = 3, direction = "down", action = "toggle_minimize" })
+	es.gesture({ fingers = 3, direction = "swipe", mods = "Super", action = "move" })
+	es.gesture({ fingers = 3, direction = "swipe", mods = "Super+Shift", action = "resize" })
+	es.gesture({ fingers = 3, direction = "pinch", mods = "Super", action = "cursor_zoom", mode = "live" })
+elseif es.gesture then
+	es.gesture("4-finger swipe-left", "focus_workspace_next")
+	es.gesture("4-finger swipe-right", "focus_workspace_prev")
+	es.gesture("3-finger swipe-left", "cycle_focus_next")
+	es.gesture("3-finger swipe-right", "cycle_focus_prev")
+	es.gesture("3-finger swipe-up", "toggle_maximized")
+	es.gesture("3-finger swipe-down", "toggle_minimize")
+end
+EOF
+}
+
 write_fresh_eswm_config() {
     local conf="$1"
     run mkdir -p "$(dirname "$conf")"
@@ -557,19 +649,6 @@ es.bind("Super+minus", "zoom_out")
 es.bind("Super+KP_Add", "zoom_in")
 es.bind("Super+KP_Subtract", "zoom_out")
 
--- Touchpad gestures. Older eswm builds only understand string bindings.
-if pcall(es.gesture, { fingers = 4, direction = "horizontal", action = "workspace" }) then
-	es.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
-	es.gesture({ fingers = 3, direction = "up", action = "toggle_maximized" })
-	es.gesture({ fingers = 3, direction = "down", action = "toggle_minimize" })
-	es.gesture({ fingers = 3, direction = "swipe", mods = "Super", action = "move" })
-	es.gesture({ fingers = 3, direction = "swipe", mods = "Super+Shift", action = "resize" })
-	es.gesture({ fingers = 3, direction = "pinch", mods = "Super", action = "cursor_zoom", mode = "live" })
-else
-	es.gesture("4-finger swipe-left", "focus_workspace_next")
-	es.gesture("4-finger swipe-right", "focus_workspace_prev")
-end
-
 -- kit entry points (qs IPC against its shell.qml)
 local function ipc(target, fn)
 	return "qs -p " .. kit_shell .. " ipc call " .. target .. " " .. fn
@@ -596,8 +675,6 @@ es.bind_cmd("Super+w", "helium-browser")
 es.bind_cmd("XF86AudioRaiseVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
 es.bind_cmd("XF86AudioLowerVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
 es.bind_cmd("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
-es.bind_cmd("XF86MonBrightnessUp", "brightnessctl set +5%")
-es.bind_cmd("XF86MonBrightnessDown", "brightnessctl set 5%-")
 
 -- Area screenshot (slurp + grim)
 es.bind_cmd("Super+Shift+s", "bash " .. kit_dir .. "/scripts/screenshot.sh")
@@ -607,14 +684,14 @@ es.bind("Super+Shift+Q", "quit")
 es.bind("Super+Alt+Backspace", "quit")
 
 -- Decorations: kit draws its own bar/notch, so eswm's dock is off.
-es.dsp.set_border_size(1)
-es.dsp.set_outer_gap(5)
-es.dsp.set_inner_gap(3)
-es.dsp.set_border_color_focused(28, 28, 28, 255)
-es.dsp.set_border_color_unfocused(28, 28, 28, 255)
+es.dsp.set_border_size(2)
+es.dsp.set_outer_gap(10)
+es.dsp.set_inner_gap(12)
+es.dsp.set_border_color_focused(80, 80, 80, 255)
+es.dsp.set_border_color_unfocused(80, 80, 80, 255)
 es.dsp.set_titlebar_palette_path(kit_palette)
 es.dsp.set_corner_radius(10)
-es.dsp.set_titlebar_height(0)
+es.dsp.set_decoration_sheen(0.0)
 es.dsp.set_maximize_mode("edge")
 es.dsp.set_dock_height(0)
 es.dsp.set_wm_mode("floating")
@@ -675,6 +752,9 @@ es.config({
 	},
 })
 EOF
+    install_eswm_gestures "$conf"
+    install_eswm_brightness "$conf"
+    install_eswm_titlebar "$conf"
     log "wrote a complete eswm config to $conf"
 }
 
@@ -822,6 +902,9 @@ eswm() {
     upgrade_drawer_binds "$conf"
     upgrade_window_animation "$conf"
     upgrade_eswm_defaults "$conf"
+    install_eswm_gestures "$conf"
+    install_eswm_brightness "$conf"
+    install_eswm_titlebar "$conf"
     # autostart: add only when no kit run.sh exec is already present (a second
     # instance would fight the running shell for the lock/portal roles)
     if grep -qE 'kit/run\.sh|/run\.sh' "$conf" 2>/dev/null; then

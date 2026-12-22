@@ -26,7 +26,8 @@ Singleton {
     property alias folderModel: folderModel // Expose for direct binding when needed
     property string searchQuery: ""
     readonly property list<string> extensions: [
-        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg"
+        "jpg", "jpeg", "png", "webp", "avif", "bmp", "svg", "gif",
+        "mp4", "webm", "mkv", "mov"
     ]
     property list<string> wallpapers: [] // List of absolute file paths (without file://)
     // Work safety: a picture whose path has one of its file keywords is not shown while the network's name has one of
@@ -47,7 +48,19 @@ Singleton {
     signal thumbnailGenerated(directory: string)
     signal thumbnailGeneratedFile(filePath: string)
 
-    function load () {} // For forcing initialization
+    function load() {
+        if (!Config.ready) {
+            Config.readyChanged.connect(root.restoreVideo);
+            return;
+        }
+        root.restoreVideo();
+    }
+    function restoreVideo() {
+        if (!Config.ready) return;
+        const path = Config.options.background.wallpaperPath;
+        if (/\.(mp4|webm|mkv|mov|gif)$/i.test(path) && !root.hiddenByWorkSafety(path))
+            Quickshell.execDetached([`${Directories.scriptPath}/apply-wallpaper-engine.sh`, "--image", path]);
+    }
 
     function startPreview(path) {
         if (!path || path.length === 0) return;
@@ -233,7 +246,7 @@ Singleton {
         Config.options.background.wallpaperPath = path;
         Config.writeNow();
         root.confirmedPath = path;
-        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode", darkMode ? "dark" : "light", "--image", path]);
+        Quickshell.execDetached([`${Directories.scriptPath}/apply-wallpaper-engine.sh`, "--mode", darkMode ? "dark" : "light", "--image", path]);
         root.changed()
     }
 
