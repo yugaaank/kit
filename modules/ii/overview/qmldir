@@ -1,4 +1,8 @@
 module qs.modules.ii.overview
+EsIconSwitcher 1.0 EsIconSwitcher.qml
+EsWorkspace 1.0 EsWorkspace.qml
+EsWindowInput 1.0 EsWindowInput.qml
+EsOverviewWidget 1.0 EsOverviewWidget.qml
 NiriOverview 1.0 NiriOverview.qml
 Overview 1.0 Overview.qml
 OverviewWidget 1.0 OverviewWidget.qml

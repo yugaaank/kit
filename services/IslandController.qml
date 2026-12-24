@@ -906,12 +906,7 @@ Singleton {
         }
     }
 
-    // Brightness is per monitor; the island reads the focused one, like Brightness's own
-    // increase/decreaseBrightness() do.
-    readonly property real focusedBrightness: {
-        const monitor = Brightness.monitors.find(m => m.screen?.name === Hyprland.focusedMonitor?.name);
-        return monitor?.brightness ?? 0;
-    }
+    readonly property real focusedBrightness: Brightness.focusedMonitor?.brightness ?? 0
 
     // ------------------------------------------------------------------ radios
     property bool lastWifiConnected: false

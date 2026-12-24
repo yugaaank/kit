@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 // License: GPLv3
 
 import qs.modules.common
+import qs.services
 import qs.modules.common.functions
 import Quickshell
 import Quickshell.Io
@@ -32,22 +33,26 @@ Singleton {
     // as there is no level to show. Not while the screen is still being asked.
     signal cantDim()
 
-    function increaseBrightness(): void {
-        const focusedName = Hyprland.focusedMonitor?.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
+    // The keys and the notch must follow the same output, even before focus is known.
+    readonly property var focusedMonitor: {
+        const name = WM.focusedMonitor?.name;
+        return name ? root.monitors.find(m => m.screen?.name === name) : root.panel;
+    }
+
+    function stepBrightness(delta: real): void {
+        const monitor = root.focusedMonitor;
         if (monitor?.ready)
-            monitor.setBrightness(monitor.brightness + 0.05);
+            monitor.setBrightness(monitor.brightness + delta);
         else if (monitor?.settled)
             root.cantDim();
     }
 
+    function increaseBrightness(): void {
+        root.stepBrightness(0.05);
+    }
+
     function decreaseBrightness(): void {
-        const focusedName = Hyprland.focusedMonitor?.name;
-        const monitor = monitors.find(m => focusedName === m.screen.name);
-        if (monitor?.ready)
-            monitor.setBrightness(monitor.brightness - 0.05);
-        else if (monitor?.settled)
-            root.cantDim();
+        root.stepBrightness(-0.05);
     }
 
     reloadableId: "brightness"
@@ -389,12 +394,12 @@ Singleton {
     IpcHandler {
         target: "brightness"
 
-        function increment() {
-            onPressed: root.increaseBrightness()
+        function increment(): void {
+            root.increaseBrightness()
         }
 
-        function decrement() {
-            onPressed: root.decreaseBrightness()
+        function decrement(): void {
+            root.decreaseBrightness()
         }
         // the brightness keys (keybinds.lua), with when they were pressed (ms): a key waits a second for the shell, then
         // steps with brightnessctl itself, so a press read here later than that (the shell was stuck) has been made

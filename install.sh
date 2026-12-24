@@ -570,10 +570,10 @@ install_eswm_gestures() {
 
 -- Touchpad gestures. Older eswm builds only understand string bindings.
 if pcall(es.gesture, { fingers = 4, direction = "horizontal", action = "workspace" }) then
-	es.gesture({ fingers = 3, direction = "horizontal", action = "scroll_move" })
-	es.gesture({ fingers = 3, direction = "up", action = "toggle_maximized" })
-	es.gesture({ fingers = 3, direction = "down", action = "toggle_minimize" })
-	es.gesture({ fingers = 3, direction = "swipe", mods = "Super", action = "move" })
+	es.gesture({ fingers = 3, direction = "horizontal", mods = "Super", action = "scroll_move" })
+	es.gesture({ fingers = 3, direction = "up", mods = "Super", action = "toggle_maximized" })
+	es.gesture({ fingers = 3, direction = "down", mods = "Super", action = "toggle_minimize" })
+	es.gesture({ fingers = 3, direction = "swipe", action = "move" })
 	es.gesture({ fingers = 3, direction = "swipe", mods = "Super+Shift", action = "resize" })
 	es.gesture({ fingers = 3, direction = "pinch", mods = "Super", action = "cursor_zoom", mode = "live" })
 elseif es.gesture then
@@ -630,8 +630,6 @@ es.bind("Super+Right", "focus_right")
 es.bind("Super+Up", "focus_up")
 es.bind("Super+Down", "focus_down")
 es.config({ alt_tab_scope = "workspace" })
-es.bind("Alt+Tab", "alt_tab_next")
-es.bind("Alt+Shift+Tab", "alt_tab_prev")
 es.bind("Super+Ctrl+Left", "swap_focused_prev")
 es.bind("Super+Ctrl+Right", "swap_focused_next")
 
@@ -653,6 +651,10 @@ es.bind("Super+KP_Subtract", "zoom_out")
 local function ipc(target, fn)
 	return "qs -p " .. kit_shell .. " ipc call " .. target .. " " .. fn
 end
+es.gesture_cmd("4-finger swipe-up", ipc("search", "workspacesToggle"))
+es.bind_cmd("Super+Tab", ipc("search", "workspacesToggle"))
+es.bind("Alt+Tab", "alt_tab_next")
+es.bind("Alt+Shift+Tab", "alt_tab_prev")
 es.bind_cmd("Super+Space", ipc("search", "toggle"))
 es.bind_cmd("Super+v", ipc("search", "clipboardToggle"))
 es.bind_cmd("Super+Alt+Return", ipc("search", "clipboardToggle"))
@@ -1115,6 +1117,9 @@ case "$COMPOSITOR" in
     none) log "no compositor wiring (--compositor=none)" ;;
 esac
 
+if [[ $want_eswm -eq 1 ]]; then
+    run bash "$PREFIX/scripts/overview/build.sh" || warn "Overview capture requires wayland-protocols, wayland-scanner, wayland-client, Qt6Gui, Qt6Quick, Qt6Concurrent and a C++20 compiler"
+fi
 [[ $want_eswm -eq 1 ]] && eswm
 
 maybe_start

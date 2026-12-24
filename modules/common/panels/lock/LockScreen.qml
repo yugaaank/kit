@@ -117,12 +117,39 @@ Scope {
     }
 
     WlSessionLock {
-        id: lock
+        id: sessionLock
+        onSecureChanged: root.confirmSleepLock()
         locked: GlobalStates.screenLocked
         surface: root.sessionLockSurface
         // The compositor refuses a second lock while another client (bootlock) holds one.
         // Follow it, or screenLocked stays true with no lock surface and cannot be set again.
         onLockedChanged: if (!locked && GlobalStates.screenLocked) GlobalStates.screenLocked = false
+    }
+
+    // Let logind proceed once the compositor confirms the lock, even if
+    // the screen was already locked when the lid closed.
+    property bool sleepPending: false
+    function confirmSleepLock() {
+        if (root.sleepPending && sessionLock.secure) {
+            root.sleepPending = false;
+            lidWatch.write("secure\n");
+        }
+    }
+
+    Process {
+        id: lidWatch
+        command: ["python3", FileUtils.trimFileProtocol(Directories.scriptPath + "/lock/lid.py")]
+        stdinEnabled: true
+        running: Config.ready
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "lock-before-sleep")
+                    root.sleepPending = true;
+                if (!GlobalStates.screenLocked && !lockGuard.running)
+                    root.lock();
+                root.confirmSleepLock();
+            }
+        }
     }
 
     function lock() {

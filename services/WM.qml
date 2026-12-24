@@ -35,6 +35,7 @@ Singleton {
     // dock.activate semantics (focus + un-minimize); Hyprland has no
     // backend method and callers there use focusWindow + toplevel state
     function activateWindow(id) { backend?.activateWindow?.(id) }
+    function activateOverviewWindow(id) { backend?.activateOverviewWindow?.(id) }
     function minimizeWindow(id, minimized) { backend?.setWindowMinimized?.(id, minimized) }
     function closeWindow(id) { backend?.closeWindow(id) }
     function switchWorkspace(id) { backend?.switchWorkspace(id) }

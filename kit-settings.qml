@@ -1458,6 +1458,8 @@ ApplicationWindow {
                 }
             }
 
+            TitlebarSettings {}
+
             Group {
                 title: "Type"
                 ChoiceRow {

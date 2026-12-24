@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -286,10 +287,38 @@ Item {
 
     }
 
-    PopupToolTip {
-        anchorEdges: root.barBottom ? Edges.Top : Edges.Bottom
-        extraVisibleCondition: hover.hovered || root.activeFocus
-        text: root.toolTip
+    // Both bars span the output. Use their local coordinates directly:
+    // eswm can place xdg popups relative to the output origin instead.
+    function popupX(popupWidth: real): real {
+        const center = root.mapToItem(null, root.width / 2, 0).x;
+        return Math.round(Math.max(16, Math.min(center - popupWidth / 2, root.screen.width - popupWidth - 16)));
+    }
+
+    Loader {
+        active: root.visible && root.screen && root.lit && !menuLoader.active
+        sourceComponent: PanelWindow {
+            visible: true
+            screen: root.screen
+            anchors.left: true
+            anchors.top: !root.barBottom
+            anchors.bottom: root.barBottom
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            mask: Region { item: null }
+            color: "transparent"
+            implicitWidth: tip.implicitWidth
+            implicitHeight: tip.implicitHeight
+            margins.left: root.popupX(implicitWidth)
+            margins.top: root.barBottom ? 0 : root.windowHeight
+            margins.bottom: root.barBottom ? root.windowHeight : 0
+
+            StyledToolTipContent {
+                id: tip
+                text: root.toolTip
+                Component.onCompleted: shown = true
+            }
+        }
     }
 
     MouseArea {
@@ -319,12 +348,10 @@ Item {
             label: root.label
             pinned: root.appToplevel?.pinned ?? false
 
-            anchor {
-                window: root.QsWindow.window
-                item: root
-                gravity: root.barBottom ? Edges.Top : Edges.Bottom
-                edges: root.barBottom ? Edges.Top : Edges.Bottom
-            }
+            screen: root.screen
+            menuX: root.popupX(menuWidth)
+            barBottom: root.barBottom
+            barHeight: root.windowHeight
 
             onLaunchNew: root.launchNew()
             onTogglePin: TaskbarApps.togglePin(root.appToplevel?.appId ?? "")

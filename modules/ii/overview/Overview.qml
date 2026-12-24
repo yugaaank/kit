@@ -13,15 +13,49 @@ import Quickshell.Hyprland
 
 Scope {
     id: overviewScope
+    EsIconSwitcher {}
+    // Load the Qt extension before the first swipe without opening a
+    // capture connection. Only the visible overview requests frames.
+    readonly property var previewComponent: WM.isEs
+        ? Qt.createComponent("file://" + Quickshell.shellPath("scripts/overview/Native.qml"))
+        : null
+    onPreviewComponentChanged: {
+        if (previewComponent?.status === Component.Error)
+            console.warn("Native overview unavailable", previewComponent.errorString());
+        else if (previewComponent?.status === Component.Ready)
+            console.info("Native overview ready (opaque previews)");
+    }
     // The workspace sheet lives from its opening until it has shrunk back into the notch, so the
     // Loader keeps it (it used to follow overviewOpen and destroyed the sheet before the close ran).
     property bool gridAlive: false
     // Stacked or grid is chosen once, when the grid comes alive: the Alt+Tab release or a switch
     // started over an open overview must not swap the live view for another one.
     property bool switchGrid: false
+    // Retain the decoded eswm tiles for a quick return. The panel stays
+    // unmapped and the capture process stops as soon as the overview closes.
+    property bool retainPreviews: false
+    Timer {
+        id: previewExpiry
+        interval: 15000
+        onTriggered: overviewScope.retainPreviews = false
+    }
     onGridAliveChanged: {
-        if (gridAlive)
+        if (gridAlive) {
             switchGrid = switching;
+            retainPreviews = WM.isEs && !switchGrid && !GlobalStates.screenLocked;
+            previewExpiry.stop();
+        } else if (WM.isEs && !switchGrid && !GlobalStates.screenLocked) {
+            previewExpiry.restart();
+        }
+    }
+    Connections {
+        target: GlobalStates
+        function onScreenLockedChanged() {
+            if (GlobalStates.screenLocked) {
+                overviewScope.retainPreviews = false;
+                previewExpiry.stop();
+            }
+        }
     }
     // shrinking back: the window stays up, without input, until OverviewWidget says it is closed
     readonly property bool gridClosing: gridAlive && !GlobalStates.overviewOpen
@@ -191,7 +225,9 @@ Scope {
         // overviewOpen changes it can still be stale, which unmapped the window for a frame
         visible: GlobalStates.overviewOpen || overviewScope.gridAlive
 
-        WlrLayershell.namespace: "quickshell:overview"
+        // The full-screen eswm overview paints its own desktop. Keep it
+        // outside the compositor glass preset used by translucent panels.
+        WlrLayershell.namespace: WM.isEs ? "quickshell:workspaceView" : "quickshell:overview"
         // Hyprland buries the Top layer under a fullscreen window: opened there (Super, Super+Tab), the palette, the dock
         // and the grid took the keyboard unseen. While open over a fullscreen window they come up on Overlay, as the
         // notch does for its media
@@ -237,7 +273,7 @@ Scope {
                     overviewScope.sheetHome = false;
                     if (overviewLoader.item)
                         overviewLoader.item.bodyHidden = false;
-                    if (overviewScope.gridAlive && overviewLoader.item && typeof overviewLoader.item.reopen === "function") {
+                    if (overviewLoader.item && typeof overviewLoader.item.reopen === "function") {
                         // opened again while it was going back into the notch: it grows out again
                         overviewLoader.item.reopen();
                     } else {
@@ -272,6 +308,7 @@ Scope {
         implicitHeight: columnLayout.implicitHeight
 
         Rectangle {
+            visible: !WM.isEs || overviewScope.switchGrid
             // Subtle scrim behind the workspace grid. Deliberately outside the input mask, so
             // clicks still fall through to whatever is underneath and the focus grab dismisses
             // as before. The palette has none: it is part of the edge, not a dialog.
@@ -323,13 +360,21 @@ Scope {
 
             Loader {
                 id: overviewLoader
-                active: overviewScope.gridAlive && (Config?.options.overview.enable ?? true)
+                active: (overviewScope.gridAlive || overviewScope.retainPreviews)
+                    && (!WM.isEs || !GlobalStates.screenLocked)
+                    && (Config?.options.overview.enable ?? true)
                 // A Loader keeps its last item's height after it unloads; left visible, the column
                 // counted that height and the dock sat 205 px above the edge after any workspace
                 // grid (2026-10-02). Hidden, the Column skips it.
-                visible: overviewLoader.active
+                visible: overviewLoader.active && overviewScope.gridAlive
                 // The Stacked style has no highlight for the Alt+Tab choice, so switching uses the grid
-                sourceComponent: (Config?.options.overview.style ?? "default") === "niri" && !overviewScope.switchGrid ? niriComponent : defaultComponent
+                sourceComponent: WM.isEs && !overviewScope.switchGrid ? esOverviewComponent
+                    : (Config?.options.overview.style ?? "default") === "niri" && !overviewScope.switchGrid ? niriComponent : defaultComponent
+
+                Component {
+                    id: esOverviewComponent
+                    EsOverviewWidget { screen: panelWindow.screen; streamComponent: overviewScope.previewComponent }
+                }
 
                 Component {
                     id: defaultComponent

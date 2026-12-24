@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import qs
 import qs.modules.common
 import qs.modules.common.functions
@@ -13,7 +14,7 @@ import qs.services
 // a new window, pin state and close-all - the tray menu's dress
 // (colLayer0, window rounding, hairline) at bar scale. Anchored above
 // the name; a click elsewhere or on an item puts it away.
-PopupWindow {
+PanelWindow {
     id: root
 
     required property var appToplevel
@@ -27,21 +28,19 @@ PopupWindow {
     signal menuClosed()
 
     color: "transparent"
-    implicitWidth: menuColumn.implicitWidth + 16
-    implicitHeight: menuColumn.implicitHeight + 16
+    visible: true
+    required property real menuX
+    required property bool barBottom
+    required property int barHeight
+    readonly property real menuWidth: menuColumn.implicitWidth + 16
 
-    // Created by a Loader in BarTaskButton only while open, and opened
-    // on completion, as the tray menu is: a PopupWindow kept alive and
-    // merely unhidden does not take its anchor (it mapped at the screen's
-    // left edge), and the anchor itself is set at the instantiation site,
-    // where the icon's window is known — from in here QsWindow.window is
-    // the popup itself.
-    Component.onCompleted: root.openMenu()
+    // Cover the output for click-away even on compositors without a grab.
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    Component.onCompleted: GlobalFocusGrab.addDismissable(root)
 
-    function openMenu() {
-        root.visible = true;
-        GlobalFocusGrab.addDismissable(root);
-    }
     function closeMenu() {
         if (!root.visible)
             return;
@@ -64,6 +63,17 @@ PopupWindow {
 
     MouseArea {
         anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.closeMenu()
+        focus: true
+        Keys.onEscapePressed: root.closeMenu()
+    }
+
+    MouseArea {
+        x: root.menuX
+        y: root.barBottom ? root.height - root.barHeight - height : root.barHeight
+        width: root.menuWidth
+        height: menuColumn.implicitHeight + 16
         acceptedButtons: Qt.BackButton | Qt.RightButton
         onPressed: event => {
             if (event.button === Qt.RightButton)

@@ -37,6 +37,7 @@ Scope {
         return {
             id: w.id,
             address: String(w.id),
+            captureId: w.ext_identifier ?? "",
             title: w.title,
             appId: w.app_id,
             workspaceId: w.workspace,
@@ -65,6 +66,7 @@ Scope {
     // dock.activate: focus and un-minimize (window.focus alone leaves a
     // minimized window invisible-but-focused on eswm)
     function activateWindow(id) { root.ctl("dock.activate", { "id": Number(id) }); }
+    function activateOverviewWindow(id) { root.ctl("overview.activate", { "id": Number(id) }); }
     function setWindowMinimized(id, minimized) {
         root.ctl("window.minimize", { "id": Number(id), "minimized": minimized === true });
     }
@@ -222,12 +224,17 @@ Scope {
         }
     }
 
+    signal switcherEntries(int requestId, var snapshot)
+    signal windowActivated(int id)
+    signal altTabActivated(int id)
+
     function ctlReply(reply) {
         if (reply.id === undefined || reply.id === null)
             return;
         const cmd = root.ctlCmdById(reply.id);
         delete root.ctlPending[reply.id];
         delete root.ctlCmds[reply.id];
+        if (cmd === "alt_tab.entries") root.switcherEntries(reply.id, reply.ok);
         if (cmd === "window.list" || cmd === "workspace.list" || cmd === "output.list" || cmd === "dock.entries") {
             // Stage list replies and apply them together: applying windows
             // before outputs left reveal computing against the previous
@@ -414,6 +421,10 @@ Scope {
                 onRead: line => {
                     let frame;
                     try { frame = JSON.parse(line); } catch (e) { return; }
+                    if (frame.kind === "window_active" && frame.data?.id !== undefined)
+                        root.windowActivated(Number(frame.data.id));
+                    if (frame.kind === "alt_tab" && frame.data?.id !== undefined)
+                        root.altTabActivated(Number(frame.data.id));
                     if (root.relevantKinds.indexOf(frame.kind) !== -1)
                         root.scheduleRefresh();
                 }

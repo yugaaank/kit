@@ -927,6 +927,7 @@ Singleton {
                 property bool orderRightLeft: false
                 property bool orderBottomUp: false
                 property bool centerIcons: true
+                property bool switcherNames: true
             }
 
             property JsonObject regionSelector: JsonObject {
