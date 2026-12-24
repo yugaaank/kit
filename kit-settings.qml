@@ -773,98 +773,6 @@ ApplicationWindow {
         Config.options.hyprland.autostartApps.apps = root.startupList().filter((o, i) => i !== index);
     }
 
-    // Dictation: Flow's words (~/.config/flow/words.txt, one per line, # for comments kept as they
-    // are) and the key bound to quickshell:flowHold.
-    // Flow is not packaged (session/flow/README.md): without flowd's user service the Dictation group, a word list and a
-    // key for a dictation that is not there, is hidden. Unknown is installed, as Dictation.qml has it.
-    property bool flowInstalled: false
-    Process {
-        running: true
-        command: ["systemctl", "--user", "show", "-P", "LoadState", "flowd.service"]
-        stdout: StdioCollector { onStreamFinished: root.flowInstalled = text.trim() !== "not-found" }
-    }
-    readonly property string flowWordsPath: FileUtils.trimFileProtocol(`${Directories.config}/flow/words.txt`)
-    property var flowWords: []
-    property string flowWordsHeader: ""
-    FileView {
-        id: flowWordsFile
-        path: root.flowWordsPath
-        printErrors: false
-        watchChanges: true
-        onFileChanged: flowWordsFile.reload()
-        onLoaded: {
-            const lines = flowWordsFile.text().split("\n");
-            root.flowWordsHeader = lines.filter(l => l.trim().startsWith("#")).join("\n");
-            root.flowWords = lines.map(l => l.trim()).filter(l => l.length > 0 && !l.startsWith("#"));
-        }
-        // the list on show is the saved one: it takes the new words only once they are written
-        onSaved: root.flowWords = root.flowWordsPending
-    }
-    // FileView does not create missing folders, so make the flow folder first and write when mkdir is done.
-    property var flowWordsPending: []
-    Process {
-        id: flowDirMaker
-        command: ["mkdir", "-p", FileUtils.trimFileProtocol(`${Directories.config}/flow`)]
-        onExited: {
-            const head = root.flowWordsHeader.length > 0 ? root.flowWordsHeader : "# One term per line: Flow spells these exactly.";
-            flowWordsFile.setText(`${head}\n${root.flowWordsPending.join("\n")}\n`);
-        }
-    }
-    function setFlowWords(words) {
-        root.flowWordsPending = words;
-        flowDirMaker.running = false;
-        flowDirMaker.running = true;
-    }
-    // The key: Tacit's binds (session/hypr/tacit/keybinds.lua, in the flow submap too) are on TACIT_FLOW_KEY where
-    // Settings' block in custom/variables.lua sets it, else on the Copilot key. A copy appended to custom/keybinds.lua
-    // before they were packaged binds a key of its own, so where there is one it goes along to the same key.
-    readonly property string flowDefaultKey: "SUPER + SHIFT + F23"
-    property string flowKeyChosen: ""
-    property string flowKeyOld: ""
-    readonly property string flowKey: root.flowKeyChosen || root.flowKeyOld || root.flowDefaultKey
-    readonly property var flowKeyOptions: {
-        const known = [
-            { value: "SUPER + SHIFT + F23", label: "Copilot key (tap)" },
-            { value: "SUPER + SHIFT + D", label: "Super + Shift + D" },
-            { value: "SUPER + ALT + D", label: "Super + Alt + D" }
-        ];
-        return known.some(k => k.value === root.flowKey) || root.flowKey.length === 0 ? known
-            : [...known, { value: root.flowKey, label: root.flowKey }];
-    }
-    FileView {
-        id: customKeybinds
-        path: FileUtils.trimFileProtocol(`${Directories.config}/hypr/custom/keybinds.lua`)
-        printErrors: false
-        watchChanges: true
-        onFileChanged: customKeybinds.reload()
-        // the write is asynchronous: Hyprland reloads once the new key is in the file
-        onSaved: Quickshell.execDetached(["hyprctl", "reload"])
-        onLoaded: {
-            const m = customKeybinds.text().match(/hl\.bind\("([^"]+)", hl\.dsp\.global\("quickshell:flowHold"\)/);
-            root.flowKeyOld = m ? m[1] : "";
-        }
-    }
-    FileView {
-        id: customVariables
-        path: FileUtils.trimFileProtocol(`${Directories.config}/hypr/custom/variables.lua`)
-        printErrors: false
-        watchChanges: true
-        onFileChanged: customVariables.reload()
-        onLoaded: root.flowKeyChosen = customVariables.text().match(/^TACIT_FLOW_KEY = "([^"]+)"$/m)?.[1] ?? ""
-        onLoadFailed: root.flowKeyChosen = ""
-    }
-    function setFlowKey(key) {
-        if (root.flowKeyOld.length > 0 && root.flowKeyOld !== key) {
-            customKeybinds.setText(customKeybinds.text().split(`hl.bind("${root.flowKeyOld}", hl.dsp.global("quickshell:flowHold")`)
-                .join(`hl.bind("${key}", hl.dsp.global("quickshell:flowHold")`));
-            root.flowKeyOld = key;
-        }
-        // the Copilot key is Tacit's own: no block
-        root.flowKeyChosen = key === root.flowDefaultKey ? "" : key;
-        Quickshell.execDetached(["bash", "-c", 'python3 "$@" && hyprctl reload >/dev/null', "_", `${Directories.scriptPath}/settings/managed_block.py`,
-            FileUtils.trimFileProtocol(`${Directories.config}/hypr/custom/variables.lua`), "flowkey"].concat(root.flowKeyChosen ? [`TACIT_FLOW_KEY = "${key}"`] : []));
-    }
-
     // Files and folders are picked in Tacit's own Files (Pinax), the pick mode Praxis attaches
     // with (services/Files.qml pick): a Files window with a Choose bar, whose choice comes back
     // through `settingsApp picked`. The callback gets the first path; Cancel calls nothing.
@@ -1988,7 +1896,7 @@ ApplicationWindow {
             // is scrolled by hand.
             property bool toAdvanced: false
             function takeAnchor(anchor) {
-                if (["tells", "reminders", "music"].includes(anchor)) nt.viewing = anchor;
+                if (["tells", "music"].includes(anchor)) nt.viewing = anchor;
                 else if (anchor === "advanced") {
                     notchAdvanced.open = true;
                     nt.toAdvanced = true;
@@ -2014,7 +1922,7 @@ ApplicationWindow {
                 target: pageScroll
                 function onMovementStarted() { nt.toAdvanced = false; }
             }
-            readonly property var tellKeys: ["power", "network", "focus", "download", "activity"]
+            readonly property var tellKeys: ["power", "network", "download", "activity"]
             readonly property int tellsOn: nt.tellKeys.filter(k => Config.options.island.states[k]).length
 
             Group {
@@ -2064,13 +1972,6 @@ ApplicationWindow {
                     onActivated: nt.viewing = "tells"
                 }
                 OpenRow {
-                    label: "Reminders"
-                    readonly property int watched: Config.options.island.unsavedRepos.length + Config.options.island.prRepos.length
-                    value: watched > 0 ? `${watched} watched` : ""
-                    description: "Uncommitted work in your folders, and pull requests"
-                    onActivated: nt.viewing = "reminders"
-                }
-                OpenRow {
                     label: "Music"
                     value: Config.options.island.media.enable ? "On" : "Off"
                     description: "What is playing, and how long a paused song stays"
@@ -2115,12 +2016,6 @@ ApplicationWindow {
                     onToggled: value => Config.options.island.states.network = value
                 }
                 EyeRow {
-                    glyph: "timer"
-                    label: "Timers"
-                    checked: Config.options.island.states.focus
-                    onToggled: value => Config.options.island.states.focus = value
-                }
-                EyeRow {
                     glyph: "download"
                     label: "New downloads and screenshots"
                     checked: Config.options.island.states.download
@@ -2132,92 +2027,6 @@ ApplicationWindow {
                     description: "An agent session or a build at work, waiting for you, or done"
                     checked: Config.options.island.states.activity
                     onToggled: value => Config.options.island.states.activity = value
-                }
-            }
-
-            // Watched folders and pull requests (IslandController): a quiet glyph for work left
-            // uncommitted, a peek when a pull request is merged, fails or wants a review.
-            Group {
-                visible: nt.viewing === "reminders"
-                title: "Reminders"
-                note: "The folders your agent works in are always watched. Pull request reminders only work when GitHub is signed in on this computer."
-                Repeater {
-                    model: Config.options.island.unsavedRepos
-                    SettingRow {
-                        required property var modelData
-                        required property int index
-                        clickable: false
-                        glyph: "folder_managed"
-                        label: modelData.split("/").pop()
-                        description: `Uncommitted work in ${modelData.replace(Quickshell.env("HOME"), "~")}`
-                        control: RowMenu {
-                            items: [{ label: "Stop watching", run: () => Config.options.island.unsavedRepos = Config.options.island.unsavedRepos.filter((r, i) => i !== index) }]
-                        }
-                    }
-                }
-                SettingRow {
-                    glyph: "create_new_folder"
-                    label: "Watch a folder for uncommitted work"
-                    onActivated: root.pickFolder("A folder to watch for uncommitted work", Quickshell.env("HOME"), path => {
-                        if (!Config.options.island.unsavedRepos.includes(path))
-                            Config.options.island.unsavedRepos = [...Config.options.island.unsavedRepos, path];
-                    })
-                }
-                ChoiceRow {
-                    glyph: "hourglass_bottom"
-                    label: "Remind after"
-                    options: root.minuteOptions([30, 60, 120, 240], Config.options.island.unsavedAfterMinutes)
-                    current: Config.options.island.unsavedAfterMinutes
-                    onPicked: value => Config.options.island.unsavedAfterMinutes = value
-                }
-                Repeater {
-                    model: Config.options.island.prRepos
-                    SettingRow {
-                        required property var modelData
-                        required property int index
-                        clickable: false
-                        glyph: "merge"
-                        label: modelData
-                        description: "Pull requests"
-                        control: RowMenu {
-                            items: [{ label: "Stop watching", run: () => Config.options.island.prRepos = Config.options.island.prRepos.filter((r, i) => i !== index) }]
-                        }
-                    }
-                }
-                SettingRow {
-                    id: repoRow
-                    property string said: ""
-                    clickable: false
-                    glyph: "add"
-                    label: "Watch pull requests"
-                    description: repoRow.said
-                    control: RowLayout {
-                        spacing: 6
-                        LineField {
-                            id: newRepo
-                            placeholder: "owner/name"
-                            onAccepted: addRepo.pressed()
-                            onTextChanged: repoRow.said = ""
-                        }
-                        TextButton {
-                            id: addRepo
-                            label: "Add"
-                            // a refused entry stays in the box, with the reason under the label
-                            onPressed: {
-                                const r = newRepo.text.trim();
-                                if (!/^[\w.-]+\/[\w.-]+$/.test(r)) {
-                                    repoRow.said = "Use owner/name, like acme/app";
-                                    return;
-                                }
-                                if (Config.options.island.prRepos.includes(r)) {
-                                    repoRow.said = "Already watched";
-                                    return;
-                                }
-                                Config.options.island.prRepos = [...Config.options.island.prRepos, r];
-                                newRepo.text = "";
-                            }
-                        }
-                    }
                 }
             }
 
@@ -3272,7 +3081,7 @@ ApplicationWindow {
             // no other section's (the hidden ones too); anything else goes back with the reason.
             function setPrefix(row, key, value) {
                 const prefix = Config.options.search.prefix;
-                const taken = ["action", "app", "clipboard", "dictation", "emojis", "files", "keybinds", "math", "shellCommand", "symbols", "webSearch", "windows"]
+                const taken = ["action", "app", "clipboard", "emojis", "files", "keybinds", "math", "shellCommand", "symbols", "webSearch", "windows"]
                     .some(k => k !== key && prefix[k] === value);
                 row.description = value.length !== 1 ? "One character" : taken ? "Another section starts with it" : "";
                 if (row.description.length > 0)
@@ -3296,7 +3105,6 @@ ApplicationWindow {
                         { key: "system", label: "System", glyph: "power_settings_new" },
                         { key: "settings", label: "Settings", glyph: "settings" },
                         { key: "keybinds", label: "Keyboard shortcuts", glyph: "keyboard" },
-                        { key: "flow", label: "Past dictations", glyph: "mic" },
                         { key: "claude", label: "Your agent", glyph: "chat" },
                         { key: "command", label: "Run a command", glyph: "terminal" },
                         { key: "web", label: "Web search", glyph: "public" }
@@ -3995,68 +3803,6 @@ ApplicationWindow {
                 }
             }
 
-            // Flow reads words.txt at the start of every dictation, so an edit counts from the next.
-            Group {
-                visible: inputCol.viewing === "" && root.flowInstalled
-                title: "Dictation"
-                note: "Words Flow always spells exactly as written here: names, products, places."
-                ChoiceRow {
-                    glyph: "mic"
-                    label: "Dictation key"
-                    options: root.flowKeyOptions
-                    current: root.flowKey
-                    onPicked: value => root.setFlowKey(value)
-                }
-                Repeater {
-                    model: root.flowWords
-                    SettingRow {
-                        required property var modelData
-                        required property int index
-                        clickable: false
-                        label: modelData
-                        control: RowMenu {
-                            items: [{ label: "Remove", run: () => root.setFlowWords(root.flowWords.filter((w, i) => i !== index)) }]
-                        }
-                    }
-                }
-                SettingRow {
-                    id: wordRow
-                    property string said: ""
-                    clickable: false
-                    glyph: "add"
-                    label: "Add a word"
-                    description: wordRow.said
-                    control: RowLayout {
-                        spacing: 6
-                        LineField {
-                            id: newWord
-                            placeholder: "Word or name"
-                            onAccepted: addWord.pressed()
-                            onTextChanged: wordRow.said = ""
-                        }
-                        TextButton {
-                            id: addWord
-                            label: "Add"
-                            // a refused word stays in the box, with the reason under the label
-                            onPressed: {
-                                const w = newWord.text.trim();
-                                if (w.length === 0)
-                                    return;
-                                if (w.startsWith("#")) {
-                                    wordRow.said = "A word can't start with #";
-                                    return;
-                                }
-                                if (root.flowWords.includes(w)) {
-                                    wordRow.said = "Already in the list";
-                                    return;
-                                }
-                                root.setFlowWords([...root.flowWords, w]);
-                                newWord.text = "";
-                            }
-                        }
-                    }
-                }
-            }
             Advanced {
                 StepperRow {
                     label: "Wait before a held key repeats"

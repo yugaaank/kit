@@ -7,22 +7,12 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The notch's options: what it shows at rest and on the sheet, which arrivals may peek, the
- * media rules, and the agent side (watched repos, pull requests). The twelve peek hold
- * durations under island.hold stay in config.json. Same controls as the other pages.
+ * The notch's options: what it shows at rest and on the sheet, and which arrivals may peek.
+ * The peek hold durations under island.hold stay in config.json. Same controls as the other pages.
  */
 ContentPage {
     id: page
     forceWidth: true
-
-    // ConfigTextArea commits on Return instead of inserting a newline, so the list fields
-    // below are one line and separate their entries with commas.
-    function textOf(list) {
-        return (list ?? []).join(", ");
-    }
-    function listOf(text) {
-        return (text + "").split(/[,\n]/).map(l => l.trim()).filter(l => l.length > 0);
-    }
 
     function goTo(term) {
         const t = term.toLowerCase().trim()
@@ -132,12 +122,6 @@ ContentPage {
                 onSwitched: (value) => { Config.options.island.states.network = value }
             }
             ConfigSwitch {
-                buttonIcon: "timer"
-                text: Translation.tr("Timers")
-                checked: Config.options.island.states.focus
-                onSwitched: (value) => { Config.options.island.states.focus = value }
-            }
-            ConfigSwitch {
                 buttonIcon: "progress_activity"
                 text: Translation.tr("Long jobs reporting over IPC")
                 checked: Config.options.island.states.activity
@@ -196,68 +180,6 @@ ContentPage {
                 text: Translation.tr("Waveform in the wing while playing")
                 checked: Config.options.island.media.waveform
                 onSwitched: (value) => { Config.options.island.media.waveform = value }
-            }
-        }
-    }
-
-    ContentSection {
-        icon: "smart_toy"
-        title: Translation.tr("Agents and work")
-        shape: MaterialShape.Shape.Sunny
-
-        GroupedList {
-            ConfigTextArea {
-                id: unsavedReposField
-                Layout.fillWidth: true
-                buttonIcon: "commit"
-                text: Translation.tr("Repos watched for uncommitted work, comma separated")
-                placeholderText: "~/dev/project, ~/dev/other"
-                value: page.textOf(Config.options.island.unsavedRepos)
-                confirmButtonVisible: true
-                onConfirmClicked: {
-                    const next = page.listOf(value)
-                    if (page.textOf(next) !== page.textOf(Config.options.island.unsavedRepos))
-                        Config.options.island.unsavedRepos = next
-                }
-
-                Connections {
-                    target: unsavedReposField.textArea
-                    function onActiveFocusChanged() {
-                        if (!unsavedReposField.textArea.activeFocus)
-                            unsavedReposField.confirmClicked()
-                    }
-                }
-            }
-            ConfigSpinBox {
-                icon: "schedule"
-                text: Translation.tr("Minutes before uncommitted work shows a glyph")
-                value: Config.options.island.unsavedAfterMinutes
-                from: 5
-                to: 720
-                stepSize: 5
-                onValueChanged: { Config.options.island.unsavedAfterMinutes = value }
-            }
-            ConfigTextArea {
-                id: prReposField
-                Layout.fillWidth: true
-                buttonIcon: "merge"
-                text: Translation.tr("GitHub repos watched for pull requests (owner/name), comma separated")
-                placeholderText: "owner/name, owner/other"
-                value: page.textOf(Config.options.island.prRepos)
-                confirmButtonVisible: true
-                onConfirmClicked: {
-                    const next = page.listOf(value)
-                    if (page.textOf(next) !== page.textOf(Config.options.island.prRepos))
-                        Config.options.island.prRepos = next
-                }
-
-                Connections {
-                    target: prReposField.textArea
-                    function onActiveFocusChanged() {
-                        if (!prReposField.textArea.activeFocus)
-                            prReposField.confirmClicked()
-                    }
-                }
             }
         }
     }

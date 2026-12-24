@@ -725,13 +725,6 @@ Singleton {
                     property bool keepWhenPaused: true
                     property bool waveform: true
                 }
-                // Repos watched for uncommitted work (plus every Claude session's folder): a quiet
-                // glyph once changes have sat for unsavedAfterMinutes, and a line on the session menu.
-                property list<string> unsavedRepos: []
-                property int unsavedAfterMinutes: 60
-                // Pull requests watched (owner/name): merged, failing checks, review requested
-                // peek once each and go into the day record. Needs `gh auth login`.
-                property list<string> prRepos: []
                 // no notification: notifications are the pop-ups' and the centre's, never the notch's; a saved
                 // one is not read (the adapter reads only what it declares) and goes at the next save
                 property JsonObject states: JsonObject {
@@ -739,7 +732,6 @@ Singleton {
                     property bool brightness: true
                     property bool power: true
                     property bool network: true
-                    property bool focus: true
                     property bool activity: true // long jobs pushed in over IPC
                     property bool download: true // a new file in ~/Downloads peeks in the notch
                 }
@@ -748,7 +740,6 @@ Singleton {
                     property int battery: 4000
                     property int meter: 1300
                     property int network: 2400
-                    property int timerDone: 3500
                     // A running activity holds this long, then demotes itself into the ambient
                     // glyph slot and keeps tracking there.
                     property int activity: 30000
@@ -802,7 +793,6 @@ Singleton {
                     property bool windows: true
                     property bool symbols: true
                     property bool actions: true
-                    property bool flow: true
                     property bool command: true
                     property bool claude: true
                     property bool web: true

@@ -16,7 +16,6 @@ singleton CornerActions 1.0 CornerActions.qml
 singleton DateTime 1.0 DateTime.qml
 singleton DesktopIcons 1.0 DesktopIcons.qml
 singleton Devices 1.0 Devices.qml
-singleton Dictation 1.0 Dictation.qml
 singleton EasyEffects 1.0 EasyEffects.qml
 singleton Emojis 1.0 Emojis.qml
 EsBackend 1.0 EsBackend.qml

@@ -35,12 +35,11 @@ Item {
 
     implicitHeight: 34 * IslandController.notchScale
 
-    // At rest the wings still change - music starts, a timer runs, a session begins working -
-    // while notchState stays "idle". Those are a state change as far as the header is concerned,
-    // so they crossfade too. Kept out of notchState itself: IslandController.geometryFor and
-    // wingFor switch on that string and would not know the name.
+    // At rest the wings still change - music starts - while notchState stays "idle". That is
+    // a state change as far as the header is concerned, so they crossfade too. Kept out of
+    // notchState itself: IslandController.geometryFor and wingFor switch on that string and
+    // would not know the name.
     readonly property string idleSub: (IslandController.mediaVisible ? "m" : "")
-        + (IslandController.focusRunning ? "t" : "")
 
     property string loadedIdleSub: root.idleSub   // bound until the first crossfade hands it over
 
@@ -201,43 +200,12 @@ Item {
             }
         }
 
-        // Battery in the centre only while recording has taken the clock's place is not a thing;
-        // kept out of the rest state so the clock can sit there.
-        Item {
-            id: batteryFace
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            visible: false && root.loadedState === "idle" && !centre.live && Battery.available
-            width: Battery.available ? (Battery.isPluggedIn ? 20 : 16) : 0
-            height: parent.height
-
-            MaterialSymbol {
-                anchors.centerIn: parent
-                visible: Battery.isPluggedIn
-                text: "bolt"
-                iconSize: 20
-                color: Tacit.inkMain
-            }
-            // A ring for "on the battery": the hollow to the bolt's solid, one ink, no colour.
-            // Drawn rather than set in a glyph: the symbol fonts' ring is a hairline, and at this
-            // size a 2px stroke is the only weight that reads beside a 20px bolt.
-            Rectangle {
-                anchors.centerIn: parent
-                visible: !Battery.isPluggedIn
-                width: 13
-                height: 13
-                radius: 6.5
-                color: "transparent"
-                border.width: 2
-                border.color: Tacit.inkMain
-            }
-        }
     }
     readonly property color recordRed: Tacit.risk
 
-    // Status slot: recording, mic, dnd, charging, timer, unread - in that order. At the right edge, the right side
-    // ending 8 px before it; in the open sheet's header (and the address bar's, the sign-in's) that edge is the battery's
-    // or the way back's, so the mark steps aside there.
+    // Status slot: recording, mic, dnd, charging, unread - in that order. At the right edge, the right side
+    // ending 8 px before it; in the open sheet's header (and the address bar's) that edge is the way back's,
+    // so the mark steps aside there.
     Loader {
         id: statusSlot
         anchors.right: parent.right
@@ -352,8 +320,6 @@ Item {
         case "idle":
             if (root.loadedIdleSub.includes("m"))
                 return artWing;
-            if (root.loadedIdleSub.includes("t"))
-                return timerGlyphWing;
             return null;
         case "address":
             return addressTaskWing;
@@ -366,12 +332,8 @@ Item {
             return activityNameWing;
         case "reload":
             return reloadMarkWing;
-        case "brief":
-            return briefLeftWing;
         case "recordSheet":     // the time alone over the recording's choice or card
             return null;
-        case "flow":            // with the sand, no words; without it, "Listening"
-            return IslandController.sandReady ? null : messageTextWing;
         }
         return messageTextWing;
     }
@@ -379,8 +341,6 @@ Item {
     function rightFor(state) {
         switch (state) {
         case "idle":
-            if (root.loadedIdleSub.includes("t"))
-                return timerWing;
             if (root.loadedIdleSub.includes("m"))
                 return spectrumWing;
             return null;
@@ -409,16 +369,10 @@ Item {
             return activityBarWing;
         case "reload":
             return reloadWordWing;
-        case "brief":
-            return briefRightWing;
         case "wallpaper":
             return undoPillWing;
         case "window":
             return IslandController.payload?.pill ? windowPillWing : messageGlyphWing;
-        case "flow":
-            if (IslandController.sandReady)     // the sand says it
-                return null;
-            return IslandController.payload?.writing ? flowWritingWing : flowLevelWing;
         case "recordSheet":
             return null;
         }
@@ -426,31 +380,24 @@ Item {
     }
 
     // A peek's one line as its point (left) and the rest (right): "Merged · Wedding#361", "9%. Plug in.", a text and its
-    // value, or "Buds Pro connected" as the thing and what happened. Flow keeps its whole line.
+    // value, or "Buds Pro connected" as the thing and what happened.
     function parts(state, p) {
         let point = (p?.text ?? "").replace(/\s+/g, " ").trim();
         let rest = (p?.value ?? "") + "";
         const dot = point.indexOf(" · ");
-        if (state === "flow") {
-            // whole
-        } else if (dot > 0) {
+        if (dot > 0) {
             const after = point.slice(dot + 3);
             const before = point.slice(0, dot);
-            if (state === "session") {
-                point = after;
-                rest = root.lower(before);
-            } else {
-                point = before;
-                rest = rest.length > 0 ? `${after} · ${rest}` : after;
-            }
-        } else if (["battery", "timerDone"].includes(state)) {
+            point = before;
+            rest = rest.length > 0 ? `${after} · ${rest}` : after;
+        } else if (state === "battery") {
             const m = point.match(/^(.+?)\. (.+)$/);
             if (m) {
                 point = m[1];
                 rest = rest.length > 0 ? rest : root.lower(m[2]);
             }
         }
-        if (rest.length === 0 && ["network", "timerDone", "activityDone", "activityFail"].includes(state)) {
+        if (rest.length === 0 && ["network", "activityDone", "activityFail"].includes(state)) {
             const m = point.replace(/\.$/, "").match(/^(.+) (connected|disconnected|on|off|dropped|done|failed)$/);
             if (m) {
                 point = m[1];
@@ -517,46 +464,6 @@ Item {
             }
         }
     }
-
-    // A running timer at rest, symmetric around the clock: glyph in the left wing, time left
-    // in the right. With media showing the art keeps the left wing and the glyph joins the
-    // time on the right. Pomodoro break = coffee; numbers in the content colour like the clock.
-    component TimerGlyph: MaterialSymbol {
-        text: TimerService.pomodoroRunning && TimerService.pomodoroBreak ? "coffee" : "timer"
-        iconSize: 17
-        color: Tacit.inkMeta
-    }
-    Component {
-        id: timerGlyphWing
-        Item {
-            TimerGlyph {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
-    }
-    Component {
-        id: timerWing
-        Item {
-            readonly property bool pomodoro: TimerService.pomodoroRunning
-            readonly property int secondsLeft: pomodoro ? TimerService.pomodoroSecondsLeft : TimerService.countdownSecondsLeft
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 5
-                TimerGlyph {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: IslandController.mediaVisible
-                    iconSize: 16
-                }
-                StripNum {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: TimerService.formatSeconds(Math.max(0, parent.parent.secondsLeft))
-                }
-            }
-        }
-    }
-
 
     // -- address (the browser's Ctrl+L): the task left, its pages right, at the sheet's 28 px edge
     Component {
@@ -722,15 +629,14 @@ Item {
         }
     }
 
-    // -- one-line messages (battery, charger, timerDone, network, activityDone/Fail...): the point left - a download or a
-    // screenshot with the thing itself, an agent waiting with a dot - and the rest right, in place of a glyph
+    // -- one-line messages (battery, charger, network, activityDone/Fail...): the point left - a download or a
+    // screenshot with the thing itself - and the rest right, in place of a glyph
     Component {
         id: messageTextWing
         Item {
             id: messageItem
             readonly property string path: root.loadedState === "download" ? (IslandController.payload?.path ?? "") : ""
             readonly property bool showsThing: /\.(png|jpe?g|webp|bmp|gif|pdf)$/i.test(messageItem.path)
-            readonly property bool waiting: root.loadedState === "session" && IslandController.payload?.icon === "back_hand"
             StripArt {
                 id: thing
                 anchors.left: parent.left
@@ -740,15 +646,9 @@ Item {
                 wide: IslandController.screenshotDir.length > 0 && messageItem.path.startsWith(IslandController.screenshotDir + "/")
                 veil: /\.pdf$/i.test(messageItem.path) ? 0.3 : 0.15
             }
-            StripDot {
-                id: waitDot
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                visible: messageItem.waiting
-            }
             StripWords {
                 anchors.left: parent.left
-                anchors.leftMargin: messageItem.showsThing ? thing.width + 8 : messageItem.waiting ? waitDot.width + 8 : 0
+                anchors.leftMargin: messageItem.showsThing ? thing.width + 8 : 0
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 point: true
@@ -766,8 +666,7 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignRight
-                // a question rather than a permission is answered in the sheet
-                text: root.loadedState === "claudeAsk" ? "needs an answer" : root.parts(root.loadedState, IslandController.payload).rest
+                text: root.parts(root.loadedState, IslandController.payload).rest
             }
         }
     }
@@ -810,44 +709,6 @@ Item {
 
 
 
-
-    // -- Flow (dictation): five bars that move with your voice, then the turning shape
-    Component {
-        id: flowLevelWing
-        Item {
-            Row {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
-                Repeater {
-                    // the middle bars reach highest, so a word reads as a swell
-                    model: [0.55, 0.8, 1.0, 0.8, 0.55]
-                    delegate: Rectangle {
-                        required property real modelData
-                        width: 3
-                        radius: 1.5
-                        height: Math.max(4, 18 * Math.min(1, Dictation.level * 1.6) * modelData)
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: Tacit.inkMain
-                        Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                    }
-                }
-            }
-        }
-    }
-    Component {
-        id: flowWritingWing
-        Item {
-            MaterialLoadingIndicator {
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitSize: 22
-                colBg: "transparent"
-                colShape: IslandController.contentColor
-                loading: true
-            }
-        }
-    }
 
     // -- live activity
     Component {
@@ -900,7 +761,7 @@ Item {
         }
     }
 
-    // -- after a reload: the Tacit mark, spaced caps (the wordmark's form), letters arriving left to
+    // -- after a reload: the Kit mark, spaced caps (the wordmark's form), letters arriving left to
     // right; "updated" in light lowercase on the other side of the clock.
     Component {
         id: reloadMarkWing
@@ -910,7 +771,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
                 Repeater {
-                    model: ["T", "A", "C", "I", "T"]
+                    model: ["K", "I", "T"]
                     StyledText {
                         id: letter
                         required property string modelData
@@ -950,91 +811,7 @@ Item {
                     running: false
                     id: wordIn
                 }
-                Timer { interval: 120 + 5 * 40; running: true; onTriggered: wordIn.start() }
-            }
-        }
-    }
-
-
-    // The restart brief: sessions left, uncommitted repos right, text only.
-    Component {
-        id: briefLeftWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                point: true
-                text: IslandController.payload?.left ?? ""
-            }
-        }
-    }
-    Component {
-        id: briefRightWing
-        Item {
-            StripWords {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                horizontalAlignment: Text.AlignRight
-                text: IslandController.payload?.right ?? ""
-            }
-        }
-    }
-
-    // -- the browser's sign-in (IslandController's sign-in, states/IslandSignin.qml). The host is the shell's to draw,
-    // where no page can: lock (or a warning, plain http) and the popup's host left; at the right the way back, "for"
-    // and the opener's own favicon and host, which lifts into "back to" when pointed at and closes the sign-in.
-    // the opener's favicon (a letter tile without one), or for an app's sign-in that app's icon (a glyph without one)
-    component SiteIcon: Item {
-        id: siteIcon
-        property string source: ""
-        property string host: ""
-        property bool app: false
-        // the icon theme's, else hicolor's own (the theme here does not reach it: foot's foot.svg); a name with neither
-        // fails to load, and the glyph shows
-        readonly property string appName: siteIcon.app && siteIcon.host !== "" ? AppSearch.guessIcon(siteIcon.host) : ""
-        readonly property string appIcon: siteIcon.appName === "" ? ""
-            : Quickshell.iconPath(siteIcon.appName, true) || `file:///usr/share/icons/hicolor/scalable/apps/${siteIcon.appName}.svg`
-        implicitWidth: 18
-        implicitHeight: 18
-        MaterialSymbol {
-            anchors.centerIn: parent
-            visible: siteIcon.app && iconImage.status !== Image.Ready
-            text: "window"
-            iconSize: 16
-            color: IslandController.subtextColor
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 5
-            visible: !siteIcon.app && iconImage.status !== Image.Ready
-            color: Appearance.colors.colLayer2
-            StyledText {
-                anchors.centerIn: parent
-                text: (siteIcon.host.replace(/^www\./, "")[0] ?? "").toUpperCase()
-                font.pixelSize: 11
-                font.weight: Font.Bold
-                color: Appearance.colors.colOnLayer2
-            }
-        }
-        Image {
-            id: iconImage
-            anchors.fill: parent
-            source: siteIcon.app ? siteIcon.appIcon : siteIcon.source
-            visible: status === Image.Ready
-            asynchronous: true
-            fillMode: Image.PreserveAspectFit
-            sourceSize.width: 36
-            sourceSize.height: 36
-            // a favicon is rounded into a tile; an app's icon has its own shape
-            layer.enabled: !siteIcon.app
-            layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                    width: siteIcon.width
-                    height: siteIcon.height
-                    radius: 5
-                }
+                Timer { interval: 120 + 3 * 40; running: true; onTriggered: wordIn.start() }
             }
         }
     }

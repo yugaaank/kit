@@ -6,7 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-// After a reload the notch says "T A C I T  updated" (IslandController.afterReload,
+// After a reload the notch says "K I T  updated" (IslandController.afterReload,
 // IslandHeader.qml). This popup is drawn only when that cannot happen: after a FAILED reload, which
 // keeps the old shell running and draws this in the notch's shape, frost and type over it with
 // Quickshell's error, and after a reload with the notch switched off. It grows out of the notch's
@@ -22,7 +22,7 @@ Scope {
 		function onReloadCompleted() {
 			root.failed = false;
 			root.errorString = "";
-			// The notch says it (IslandController.afterReload: "T A C I T  updated"). Without the
+			// The notch says it (IslandController.afterReload: "K I T  updated"). Without the
 			// notch, the strip below says it.
 			if (IslandController.enabled)
 				IslandController.noteReload();
@@ -129,7 +129,7 @@ Scope {
 					}
 					StyledText {
 						anchors.verticalCenter: parent.verticalCenter
-						text: root.failed ? "Tacit couldn't update" : "Tacit updated"
+						text: root.failed ? "Kit couldn't update" : "Kit updated"
 						font.pixelSize: Appearance.font.pixelSize.smallish
 						color: root.failed ? Appearance.colors.colError : Appearance.colors.colOnLayer0
 					}

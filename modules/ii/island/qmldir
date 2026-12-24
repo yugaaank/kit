@@ -6,7 +6,6 @@ IslandContent 1.0 IslandContent.qml
 IslandControlButton 1.0 IslandControlButton.qml
 IslandHeader 1.0 IslandHeader.qml
 PdfFirstPage 1.0 PdfFirstPage.qml
-SandLayer 1.0 SandLayer.qml
 StripArt 1.0 StripArt.qml
 StripBar 1.0 StripBar.qml
 StripClock 1.0 StripClock.qml

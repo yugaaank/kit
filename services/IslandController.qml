@@ -17,7 +17,7 @@ import Quickshell.Services.Mpris
 /**
  * State machine behind the quiet notch.
  * The notch rests as one 34px header (art if playing, time, one status glyph). Long-lived things
- * (media, a running timer) never take a row of their own: they live in the header's slots.
+ * (media) never take a row of their own: they live in the header's slots.
  * Peeks (volume, battery, a new track...) hold for a while in the header, width only, then
  * resolve back. Only a click grows the notch down (IslandContent owns that). Everything here is
  * driven by other services' change signals - the timers are the hold timer, the pause decay and
@@ -30,12 +30,6 @@ Singleton {
     readonly property bool suppressed: GlobalStates.screenLocked || GlobalStates.sessionOpen
 
     // ------------------------------------------------------------------ header slots
-    readonly property bool focusRunning: Config.options.island.states.focus
-        && (TimerService.pomodoroRunning || TimerService.countdownRunning)
-    // A timer is held: running, or paused with time on it. The sheet keeps its timer row (with Resume) for it, so
-    // pausing from the row does not take the row away; the header's wings are for a running one only.
-    readonly property bool focusHeld: Config.options.island.states.focus
-        && (TimerService.pomodoroRunning || TimerService.countdownRunning || TimerService.pomodoroPaused || TimerService.countdownPaused)
     // Media wings (art left, spectrum right) while playing. Paused: the wings stay 3s, dimmed,
     // then fold - boring.notch's waitInterval (Constants.swift:129, MusicManager.swift:546).
     // Playing again brings them straight back.
@@ -61,9 +55,7 @@ Singleton {
     property bool pauseStale: true
     Component.onCompleted: {
         root.pauseStale = !MprisController.isPlaying;
-        // the updates the notch offers (Updates.qml): a singleton starts when something names it
-        Updates.load();
-        // the layout at start is not a switch: without this the first dictation after a reload peeked "English (UK)"
+        // the layout at start is not a switch: without this the first layout switch after a reload peeked the startup layout
         const layout = HyprlandXkb.currentLayoutName ?? "";
         if (layout.toLowerCase() !== "error")
             root.lastLayout = layout;
@@ -125,8 +117,6 @@ Singleton {
             return 4200;
         case "battery":
             return hold.battery;
-        case "timerDone":
-            return hold.timerDone;
         case "charger":
             return hold.power;
         case "volume":
@@ -142,19 +132,11 @@ Singleton {
         case "activityFail":
             return hold.activityFail;
         case "track":
-        case "session":
             return 3000;
-        case "brief":
-            return 4000;
         case "copied":
             return 1200;
-        case "flow":        // Flow listening or writing: it stays until flowd says it is done
-            return 120000;
-        case "flowNote":    // what Flow could not do: a line to read, not a flash
         case "note":        // another program's line (island note): read, not flashed
         case "cantDim":     // a brightness key's answer on a screen with no level: read, not flashed
-            return 4000;
-        case "vpn":
             return 4000;
         case "wallpaper":
             return 7000;
@@ -192,9 +174,8 @@ Singleton {
             return;
         }
         // A volume, brightness or mic key shows its meter (or that the screen can't be dimmed) over any state, and that
-        // state comes back first when the meter has gone: dropped behind a battery line, a timer, Flow or the
-        // not-answering prompt (an hour), the key showed nothing anywhere, as the on-screen meter stands down for the
-        // notch.
+        // state comes back first when the meter has gone: dropped behind a battery line or a long job, the key showed
+        // nothing anywhere, as the on-screen meter stands down for the notch.
         const key = name === "volume" || name === "brightness" || name === "mic" || name === "cantDim";
         if (root.transientShowing && key && priority < root.transientPriority) {
             root.queue = [{ "name": root.transientState, "data": root.payload, "priority": root.transientPriority }]
@@ -256,9 +237,9 @@ Singleton {
         }
     }
 
-    /** The source of a queued state has ended (a job finished, dictation stopped): drop it,
-     *  or dismiss() replays it later with a full hold - a progress pill for a job that is over,
-     *  "Listening" at an idle Flow. Also clears it from the pill when it is the one showing. */
+    /** The source of a queued state has ended (a job finished): drop it,
+     *  or dismiss() replays it later with a full hold - a progress pill for a job that is over.
+     *  Also clears it from the pill when it is the one showing. */
     function cancelState(name) {
         const queued = root.queue.filter(q => q.name !== name);
         if (queued.length !== root.queue.length)
@@ -271,16 +252,6 @@ Singleton {
         id: holdTimer
         repeat: false
         onTriggered: root.dismiss()
-    }
-
-    // Flow's own show() only ever dismisses the pill it is looking at, so a "Listening" peek
-    // parked behind a higher-priority one outlives the dictation it describes.
-    Connections {
-        target: Dictation
-        function onActiveChanged() {
-            if (!Dictation.active)
-                root.cancelState("flow");
-        }
     }
 
     onSuppressedChanged: {
@@ -330,15 +301,12 @@ Singleton {
     }
 
     // Wings are always symmetric around the clock, which never moves (boring.notch HUD: icon
-    // left, value right). A running timer at rest: glyph left, time left right (48); with
-    // media showing too, art left and "⏱ 4:59" right (64). One-sided growth and a sliding
-    // clock were both tried and rejected as "growing to the right".
+    // left, value right). One-sided growth and a sliding clock were both tried and rejected as
+    // "growing to the right".
     // The widths fit the wing text one step up (2026-10-01: 14 -> 15 px, about 7 % wider).
     function wingFor(name) {
         switch (name) {
         case "idle":
-            if (root.focusRunning)
-                return root.mediaVisible ? 68 : 52;
             if (root.mediaVisible)
                 return 32;
             return 0;
@@ -348,36 +316,23 @@ Singleton {
         case "brightness":
             return 108;
         case "track":
-        case "session":
             return 140;
         case "activity":
             return 150;
         case "reload":
             return 118;
-        case "brief":
-            return 182;
-        case "pr":
         case "wallpaper":
             return 172;
-        case "update":      // Tonight and Restart; "Restart anyway" is longer
-            return root.payload?.warning ? 260 : 204;
-        case "claudeAsk":
-            return 204;
-        case "updated":     // a night's line (Tonight's conditions, why one skipped) as wide as the update's warning
-            return root.payload?.wide ? 260 : 204;
         case "window":      // with its Reopen, Show or Undo; the hint is words alone
             return root.payload?.pill ? 204 : 182;
-        case "flow":
-            return 160;
         case "download":
-        case "memory":
             return 150;
         }
-        // a sentence told as its point and the rest (payload.wide): as wide as an update's line, so the longer half
-        // ("can't be dimmed from here") fits beside the status marks
+        // a sentence told as its point and the rest (payload.wide): wide enough for the longer half
+        // ("can't be dimmed from here") beside the status marks
         if (root.payload?.wide)
             return 204;
-        // battery, charger, timerDone, network, activityDone, activityFail ("Plugged in, not charging" whole)
+        // battery, charger, network, activityDone, activityFail ("Plugged in, not charging" whole)
         return 140;
     }
 
@@ -388,25 +343,17 @@ Singleton {
     // recording's Stop comes out only while it is true, and the notch widens for it then (centreWidth).
     property bool notchHovered: false
 
-    // the sand layer is up (IslandContent): Flow takes the film's notch, the sand behind the time, no words
-    property bool sandReady: false
-
     function geometryFor(name) {
-        // Flow with the sand: the approved film's notch, 150 x 40 with its 17 px corners (sandwind.py's tank)
-        if (name === "flow" && root.sandReady)
-            return { "w": 150 * root.notchScale, "h": 40 * root.notchScale, "r": 17 * root.notchScale, "f": 6 * root.notchScale };
         if (name === "open")
             // boring.notch openNotchSize 640x190 with radii 19/24 (sizing/matters.swift:16-18);
             // ours is scaled to the sheet's contents. The cove stays 6 when open: against this
             // wallpaper's black top band a 19px cove read as a bite out of the corners.
             // Nothing playing: a one-line sheet, not 150px of "Nothing playing".
-            // A running timer adds its own row. (A quick-start row was tried and rejected:
-            // "feels useless, waste"; the sheet's floor stays for things that are happening.)
             // Rows and no player: the "nothing playing" line goes; the rows ARE the sheet.
             // Text being dragged over it keeps the 72px floor: the sheet's "drop to hand this
             // over" line is centred in that body, and in the 12px the rows leave it lands on
             // top of the header seam and the first row instead.
-            return { "w": 560, "h": (root.mediaPresent ? 150 : ((root.openRowsHeight > 0 && !root.textDragOver) ? 12 : 72)) + (root.focusHeld ? 36 : 0) + root.openRowsHeight, "r": 24, "f": 6 };
+            return { "w": 560, "h": (root.mediaPresent ? 150 : ((root.openRowsHeight > 0 && !root.textDragOver) ? 12 : 72)) + root.openRowsHeight, "r": 24, "f": 6 };
         return { "w": (root.centreWidth + 2 * root.wingFor(name)) * root.notchScale, "h": 34 * root.notchScale, "r": 14 * root.notchScale, "f": 6 * root.notchScale };
     }
 
@@ -546,8 +493,6 @@ Singleton {
     // Caffeine holds off the lock, sleep and the night's update, and every other mark ranks above it: while one of them
     // has the slot, the coffee stands beside it (IslandHeader), so Caffeine on always shows.
     readonly property bool coffeeAside: Idle.inhibit && root.ambientGlyph !== "coffee"
-    // A running timer is a status glyph; the hover strip carries its remaining time and controls.
-    readonly property bool timerAmbient: TimerService.pomodoroRunning || TimerService.countdownRunning
     readonly property string ambientGlyph: {
         // an app holding the mic while it is muted hears nothing: not the live mic's glyph (nor its attention colour)
         if (root.micLive)
@@ -559,10 +504,7 @@ Singleton {
             return "bolt";
         if (root.activityAmbient)
             return "progress_activity";
-        // A running timer is not a glyph: the idle right wing carries its time left.
         // Things switched on and easy to forget: caffeine, a headset as output.
-        if (Vpn.connected)
-            return "vpn_key";
         if (Idle.inhibit)
             return "coffee";
         if (((Audio.sink?.name ?? "") + "").startsWith("bluez"))
@@ -572,8 +514,6 @@ Singleton {
             return "bedtime";
         return "";
     }
-
-    // ------------------------------------------------------------------ voice
 
     function batteryPercent() {
         return Math.round(Battery.percentage * 100);
@@ -606,13 +546,11 @@ Singleton {
 
 
     // ------------------------------------------------------------------ notices
-    // Battery and timer events are told once: by the notch when it can show them, otherwise by one
-    // plain notification. Battery.qml and TimerService.qml are also loaded by the login lock, so
-    // the notices and their chimes are sent here, by the shell only. Locked, the notice skips the
+    // Battery events are told once: by the notch when it can show them, otherwise by one
+    // plain notification. Battery.qml is also loaded by the login lock, so the notices and
+    // their chimes are sent here, by the shell only. Locked, the notice skips the
     // transient hint and waits in the notification centre.
     readonly property bool canShowPower: root.enabled && !root.suppressed && Config.options.island.states.power
-        && !GlobalStates.screenLocked && !GlobalStates.sessionOpen
-    readonly property bool canShowFocus: root.enabled && !root.suppressed && Config.options.island.states.focus
         && !GlobalStates.screenLocked && !GlobalStates.sessionOpen
 
     function notice(summary, body, urgent) {
@@ -722,44 +660,6 @@ Singleton {
             "value": line.endsWith("%") ? left : "",
             "tone": "error"
         }, 92);
-    }
-
-    // ------------------------------------------------------------------ timers
-    property bool countdownWasRunning: false
-
-    function timerEvent(peekText, summary, body) {
-        root.chime("alarm-clock-elapsed", Config.options.sounds.pomodoro);
-        if (root.canShowFocus)
-            root.request("timerDone", {
-                "icon": "check_circle",
-                "text": peekText
-            }, 88);
-        else
-            root.notice(summary, body, false);
-    }
-
-    Connections {
-        target: TimerService
-
-        function onPomodoroBreakChanged() {
-            if (!TimerService.pomodoroRunning)
-                return;
-            // read before TimerService advances the cycle (TimerService.qml, refreshPomodoro)
-            const longBreak = TimerService.pomodoroBreak && (TimerService.pomodoroCycle + 1 == TimerService.cyclesBeforeLongBreak);
-            const minutes = Math.floor((longBreak ? TimerService.longBreakTime : TimerService.pomodoroBreak ? TimerService.breakTime : TimerService.focusTime) / 60);
-            root.timerEvent(TimerService.pomodoroBreak ? "Focus done." : "Break's over.", "Pomodoro",
-                TimerService.pomodoroBreak ? `${longBreak ? "Long break" : "Break"}: ${minutes} minutes.` : `Focus: ${minutes} minutes.`);
-        }
-
-        function onCountdownRunningChanged() {
-            if (TimerService.countdownRunning) {
-                root.countdownWasRunning = true;
-                return;
-            }
-            if (root.countdownWasRunning && TimerService.countdownSecondsLeft <= 1)
-                root.timerEvent("Timer done.", "Timer", "Your countdown finished.");
-            root.countdownWasRunning = false;
-        }
     }
 
     // ------------------------------------------------------------------ media
@@ -893,7 +793,7 @@ Singleton {
         }
     }
     // The speaker protection tripping (an illegal or over-limit volume step) is a warning,
-    // not a level: said in words, like a download or a session note.
+    // not a level: said in words, like a download or a system note.
     // Only while the notch shows volume; otherwise the OSD says it (OnScreenDisplay.qml).
     Connections {
         target: Audio
@@ -1124,32 +1024,9 @@ Singleton {
             }, 55);
     }
 
-    // ------------------------------------------------------------------ vpn
-    Connections {
-        target: Vpn
-        function onImported(name) {
-            root.request("download", { "icon": "vpn_key", "text": Translation.tr("Added VPN %1").arg(name) }, 55);
-        }
-        function onImportFailed(path, reason, notVpn) {
-            // not a VPN after all: it is a file, opened as a file would be
-            if (notVpn) {
-                Quickshell.execDetached(["xdg-open", path]);
-                root.request("download", { "icon": "vpn_key_off", "text": Translation.tr("Not a VPN file") }, 55);
-                return;
-            }
-            // a VPN file nmcli refused: it stays where it is, and the notch says why
-            root.request("download", { "icon": "vpn_key_off", "text": reason.length > 0 ? Translation.tr("Couldn't add the VPN · %1").arg(reason) : Translation.tr("Couldn't add the VPN") }, 55);
-        }
-        // the VPN set to come on by itself is not up on a network that is not trusted: never silently
-        function onFailed(reason) {
-            root.request("vpn", { "icon": "vpn_key_off", "text": reason.length > 0 ? Translation.tr("VPN didn't connect · %1").arg(reason) : Translation.tr("VPN didn't connect"), "tone": "error" }, 70);
-        }
-    }
-
     // ------------------------------------------------------------------ keyboard layout
-    // The one OSD the notch did not cover: a layout switch peeks its name for 1.5s. Only a real switch: when Flow types
-    // (wtype) a virtual keyboard comes in whose keymap has no layout name - Hyprland reports it as "error" - and then
-    // the real layout comes back; the notch said "error | keyboard" after every dictation (2026-10-15).
+    // The one OSD the notch did not cover: a layout switch peeks its name for 1.5s. Only a real switch: Hyprland
+    // reports a virtual keyboard's keymap with no layout name as "error", and then the real layout comes back.
     property string lastLayout: ""
     Connections {
         target: HyprlandXkb
@@ -1374,7 +1251,7 @@ Singleton {
 
     // The rows under the sheet are FROZEN at open (IslandContent.openSheet -> snapshotRows):
     // items arriving or expiring while you look must not reflow under the pointer. Six rows at
-    // most; sessions first (they are "now"), recents fill the rest; two with a player showing.
+    // most; two with a player showing.
     // Singletons are lazy: touch Recents here so it watches the clipboard from shell start,
     // not from the first time the sheet opens.
     readonly property int recentCount: Recents.fresh.length
@@ -1406,8 +1283,6 @@ Singleton {
     readonly property int journalCount: Journal.events.length  // same: load the day record at start
     readonly property int threadCount: Threads.open.length              // and crew's threads
     property var openRecents: []
-    // sessions' delegated agents add a 26px sub-row each
-    // sub-rows: three per session at most, plus a 20px "and N more" line when there are more
     property int calendarHeight: 0
     readonly property int openRowsHeight: root.openRecents.length > 0
         ? root.openRecents.length * 34 + 8 : 0
@@ -1416,7 +1291,7 @@ Singleton {
     // that height less the 34px header, and the halves sit above the rows with only
     // the 12px breathing room between them (the player is in the left half).
     function rowsRoom() {
-        return 406 - 12 - (root.focusHeld ? 36 : 0) - root.calendarHeight;
+        return 406 - 12 - root.calendarHeight;
     }
     // `seen`: a real open (hover, keybind) marks the stream seen; a drag-over that opens the
     // sheet does not - you were not looking at the rows.
@@ -1470,7 +1345,7 @@ Singleton {
     property string keyboardScreen: ""
     // The screen a key opens the sheet on: the focused one, or, with the notch on some screens only (Settings > Notch)
     // and the focus on one without it, the first of those that is there; the notch there ignored a key meant for the
-    // focused screen, so Super+Space, Ask and Record did nothing while holding the keyboard.
+    // focused screen, so Super+Space and Record did nothing while holding the keyboard.
     function keyScreenName() {
         const name = Hyprland.focusedMonitor?.name ?? "";
         const list = Config.options.island.screenList;
@@ -1482,7 +1357,7 @@ Singleton {
     // ------------------------------------------------------------------ address (the browser's Ctrl+L)
     // `island address <socket> <monitor> <mode>`: the sheet opens as the browser's address
     // (states/IslandAddress.qml), which connects to that socket and draws what the browser answers
-    // (~/book4-edge/ctrll-notch-plan.md). Held like Ask, with the keyboard. "off" when no notch can
+    // (~/book4-edge/ctrll-notch-plan.md). Held with the keyboard. "off" when no notch can
     // show it, so the browser opens its own card at once. The mode is "edit" (Ctrl+L) or "new"
     // (Ctrl+T); "look" and "look-new" open them without the keyboard, for tests while someone is
     // typing elsewhere.
@@ -1516,19 +1391,12 @@ Singleton {
     }
 
 
-    property real lockedAt: 0
     Connections {
         target: GlobalStates
         function onScreenLockedChanged() {
             if (!root.warmedUp)
                 return;
             Journal.log(GlobalStates.screenLocked ? "lock" : "unlock", {});
-            if (GlobalStates.screenLocked) {
-                root.lockedAt = Date.now();
-            } else if (root.lockedAt > 0) {
-                // The away report: what changed while you were gone, one beat, only if something did.
-                root.lockedAt = 0;
-            }
         }
     }
 
@@ -1556,17 +1424,6 @@ Singleton {
             root.closeRequested();
         }
 
-
-        // a file for the quick chat (the region selector's crop)
-
-        // a question for the notch: it lands in the box and the person presses Enter.
-        // (It used to send at once, which let any program running as the user start an agent.)
-
-        // `island poll`: run the pull request and disk checks now (after a push, or a test).
-
-        // scripts/activity/hyprland-dialog: an app stopped answering. "shown" when the notch took it;
-        // anything else and the wrapper falls back to Hyprland's own dialog.
-
         // `island note <icon> "<text>"`: one line in the notch, for other programs
         function note(icon: string, text: string): void {
             root.request("note", { "icon": icon, "text": text }, 65);
@@ -1576,9 +1433,6 @@ Singleton {
         function wifiCycle(): void {
             root.wifiCycleUntil = Date.now() + 15000;
         }
-
-
-        // `island brief`: the away report for the last N minutes, on demand.
 
         function start(name: string, description: string): void {
             root.startActivity(name, description);
@@ -1603,9 +1457,6 @@ Singleton {
         function addressKey(key: string): void {
             root.addressKeyed(key);
         }
-
-        // the browser's sign-in popup in the notch: "open", or "off" when no notch shows it
-        // read-only, for tests: where the sign-in is
     }
 
     // SUPER+M and the media corner open the notch instead of the media card (MediaControls.qml).

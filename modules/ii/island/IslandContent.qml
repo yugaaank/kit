@@ -50,8 +50,8 @@ Item {
     property string keySheet: ""
 
     // Keyboard: the selected row while the sheet was opened from a key. Up/Down move over
-    // sessions then arrivals, Enter does what a click does, Esc closes. Focus is released
-    // the moment the sheet closes, however it closes.
+    // arrivals, Enter does what a click does, Esc closes. Focus is released the moment the
+    // sheet closes, however it closes.
     property int selected: -1
     readonly property int rowCount: IslandController.openRecents.length
     Binding {
@@ -157,10 +157,7 @@ Item {
     Keys.onPressed: event => {
         if (!IslandController.keyboard || !root.open)
             return;
-        // Ask owns its own navigation keys, so the row handling below must stay out of its
-        // way - but Escape has to work wherever focus sits inside the sheet (a question
-        // card's own text field, for one), or the sheet cannot be closed at all. So does the
-        // browser's address.
+        // The browser's address and the recording sheet handle their own navigation keys.
         if (root.view === "address" || root.view === "record") {
             if (event.key === Qt.Key_Escape) {
                 root.pinnedUntilVisit = false;
@@ -171,7 +168,6 @@ Item {
             }
             return;
         }
-        // the sign-in's ask field had the keys: Esc gives them back to the page
         if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
             if (root.rowCount > 0)
                 root.selected = root.nextRow(root.selected, 1);
@@ -189,6 +185,7 @@ Item {
             event.accepted = true;
         }
     }
+
     // The row after `from` in direction dir (wrapping). -1 when no row is left.
     function nextRow(from, dir) {
         const c = root.rowCount;
@@ -312,27 +309,12 @@ Item {
         }
     }
 
-    readonly property bool timerRunning: IslandController.focusHeld
-    // For the session rows' "since" column; ticks only while the sheet is up.
-    property real now: Date.now()
-    Timer {
-        running: root.open
-        interval: 30000
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.now = Date.now()
-    }
-    function elapsed(since) {
-        const m = Math.max(0, Math.round((root.now - since) / 60000));
-        return m < 1 ? "now" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
-    }
     // Under the halves (calendar, and the player in the left half within its
     // height) only the 12px breathing room before the arrival rows, which add
     // to the sheet (openRowsHeight) and do not cut into the halves.
     // The spring overshoots its target by design, and the target is already the ceiling: the
     // animated value is clamped here or the compositor slices the bottom of a streaming answer.
-    // an app not answering: the prompt's body under the header
-    implicitHeight: 34 * IslandController.notchScale + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + 12 + (root.focusHeld ? 36 : 0) + IslandController.calendarHeight) : root.openGeometry.h) : 0)
+    implicitHeight: 34 * IslandController.notchScale + (root.open ? (root.view === "address" ? root.addressHeight : root.view === "record" ? (root.recordMode === "saved" ? 94 : 82) : root.view === "home" ? (IslandController.openRowsHeight + 12 + IslandController.calendarHeight) : root.openGeometry.h) : 0)
 
     Behavior on implicitWidth {
         NumberAnimation {
@@ -600,8 +582,6 @@ Item {
             root.pinnedUntilVisit = true;
             pinTimer.restart();
         }
-
-        // the shortcut again, with nothing new to attach, puts Ask away
     }
 
     Timer {
@@ -653,12 +633,6 @@ Item {
                 IslandController.wallpaperUndo();
                 return;
             }
-            // Flow listening or writing: a click cancels it
-            if (IslandController.transientState === "flow") {
-                Dictation.cancel();
-                IslandController.dismiss();
-                return;
-            }
             IslandController.dismiss();
             return;
         }
@@ -672,9 +646,7 @@ Item {
     // Files dragged over the notch: open the home sheet (boring.notch onChange(anyDropZoneTargeting)
     // -> doOpen()). A drag that leaves without dropping closes the notch
     // 500ms later; a drop keeps it open until the pointer leaves as usual.
-    // Files dropped here open in their default app. TEXT dropped here (a sentence, a paragraph, a
-    // link dragged out of Zen) becomes the task of a new Claude session: the notch is where
-    // work is handed to an agent, not a place to store text.
+    // Files dropped here open in their default app. Text dropped here goes onto the clipboard.
     property bool textDragOver: false
     // the sheet's height is the controller's: it needs to know to keep the hint's band
     onTextDragOverChanged: IslandController.textDragOver = root.textDragOver
@@ -711,7 +683,7 @@ Item {
             root.droppedThisDrag = false;
             root.view = "home";
             // Every other opening path snapshots the rows; without it the drag opens on the
-            // rows the last open left behind - sessions that have ended, files that are gone.
+            // rows the last open left behind - files that are gone.
             if (!root.open)
                 IslandController.snapshotRows(false, files);
             root.open = true;
@@ -732,12 +704,7 @@ Item {
                 return;
             }
             if (root.hasFiles(drop)) {
-                // a WireGuard .conf is a VPN to add, not a file to park (an .ovpn is not taken: Vpn.qml)
-                const vpnFiles = drop.urls.filter(u => (u + "").startsWith("file://") && Vpn.isVpnFile(u));
-                for (const u of vpnFiles)
-                    Vpn.importFile(u);
-                const rest = drop.urls.filter(u => !vpnFiles.includes(u));
-                for (const u of rest)
+                for (const u of drop.urls)
                     Quickshell.execDetached(["xdg-open", u]);
             } else if (drop.hasText && (drop.text + "").trim().length > 0) {
                 Quickshell.clipboardText = (drop.text + "").trim();
@@ -772,9 +739,7 @@ Item {
         target: IslandController
 
         function onCollapseExpansion() {
-            // fold() refuses to close Ask on purpose, so that leaving with the pointer does
-            // not throw away a half-typed question. Escape is an explicit ask to close, and
-            // it is the only way out while the sheet holds the keyboard: close it here.
+            // Esc is an explicit ask to close; it is the only way out while the sheet holds the keyboard.
             if ((root.view === "address" || root.view === "record") && root.open) {
                 root.pinnedUntilVisit = false;
                 root.open = false;
@@ -803,16 +768,6 @@ Item {
         scale: 1 - (1 - root.hideProgress) * 0.04
         transformOrigin: root.notchAtBottom ? Item.Bottom : Item.Top
         transform: Translate { y: (root.notchAtBottom ? 1 : -1) * (1 - root.hideProgress) * root.hideSlide }
-
-        // Flow listening: the voice as sand behind the time (SandLayer.qml). Without the component (an older shell
-        // start), the load fails and the notch keeps Flow's level bars.
-        Loader {
-            id: sandLayer
-            anchors.fill: parent
-            active: Dictation.active
-            source: "SandLayer.qml"
-            onStatusChanged: IslandController.sandReady = status === Loader.Ready
-        }
 
         // The header: the time in the centre, wings for the state. Always the chip-height,
         // at the top edge: inside the strip's band while flush with a top bar.
@@ -1268,7 +1223,7 @@ Item {
             Loader {
                 id: sheetLoader
                 anchors.fill: parent
-                anchors.bottomMargin: root.view === "address" || root.view === "record" ? 0 : (root.timerRunning ? 38 : 0) + IslandController.openRowsHeight
+                anchors.bottomMargin: root.view === "address" || root.view === "record" ? 0 : IslandController.openRowsHeight
                 anchors.topMargin: root.view === "home" ? calWidget.implicitHeight + 8 : 0
                 active: root.open || sheetHolder.opacity > 0
                 // Home loads nothing here: its halves (calendar, profile, player)
@@ -1291,19 +1246,18 @@ Item {
                 }
             }
 
-            // Agent sessions (IslandController.sessionRows): state glyph, task, folder · since.
-            // A click focuses the session's window and folds the notch.
+            // Recent arrivals under the open sheet, frozen at open by snapshotRows.
             Column {
-                id: sessionRows
+                id: recentRows
                 visible: root.view !== "address" && root.view !== "record"
                 anchors.left: parent.left
                 anchors.leftMargin: 20
                 anchors.right: parent.right
                 anchors.rightMargin: 20
                 anchors.bottom: root.notchAtBottom ? undefined : parent.bottom
-                anchors.bottomMargin: root.notchAtBottom ? 0 : 8 + (root.timerRunning ? 38 : 0)
+                anchors.bottomMargin: root.notchAtBottom ? 0 : 8
                 anchors.top: root.notchAtBottom ? parent.top : undefined
-                anchors.topMargin: root.notchAtBottom ? 8 + (root.timerRunning ? 38 : 0) : 0
+                anchors.topMargin: root.notchAtBottom ? 8 : 0
                 spacing: 0
 
 
@@ -1324,7 +1278,7 @@ Item {
                         enabled: !recentRow.removed
                         opacity: recentRow.removed ? 0.4 : 1
                         readonly property bool draggable: item.kind !== "image" && item.kind !== "secret" && item.kind !== "downloading"
-                        width: sessionRows.width
+                        width: recentRows.width
                         height: 34
 
                         // unseen: a dot in the left margin, primary
@@ -1344,7 +1298,7 @@ Item {
                             width: parent.width
                             height: parent.height
                             radius: 8
-                            color: recentArea.containsMouse || root.selected === IslandController.openSessions.length + recentRow.index ? Appearance.colors.colLayer1Hover : "transparent"
+                            color: recentArea.containsMouse || root.selected === recentRow.index ? Appearance.colors.colLayer1Hover : "transparent"
 
                             Drag.active: recentRow.draggable && recentArea.drag.active
                             Drag.dragType: Drag.Automatic
@@ -1464,61 +1418,6 @@ Item {
                                 drag.onActiveChanged: root.rowDragging = recentArea.drag.active
                             }
                         }
-                    }
-                }
-            }
-
-            // A running or paused timer gets its own row under whichever view is open: time left, pause or resume, stop.
-            Item {
-                id: timerRow
-                anchors.left: parent.left
-                anchors.leftMargin: 20
-                anchors.right: parent.right
-                anchors.rightMargin: 20
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
-                height: 30
-                visible: root.timerRunning && root.view !== "address" && root.view !== "record"
-
-                // the running timer's, else the paused one's; a pomodoro when both are paused
-                readonly property bool pomodoro: TimerService.pomodoroRunning || (!TimerService.countdownRunning && TimerService.pomodoroPaused)
-                readonly property bool running: pomodoro ? TimerService.pomodoroRunning : TimerService.countdownRunning
-                readonly property int secondsLeft: pomodoro ? TimerService.pomodoroSecondsLeft : TimerService.countdownSecondsLeft
-
-                MaterialSymbol {
-                    id: timerGlyph
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: timerRow.pomodoro && TimerService.pomodoroBreak ? "coffee" : "timer"
-                    iconSize: 18
-                    color: Appearance.colors.colTertiary
-                }
-                StyledText {
-                    anchors.left: timerGlyph.right
-                    anchors.leftMargin: 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: `${TimerService.formatSeconds(Math.max(0, timerRow.secondsLeft))} · ${timerRow.pomodoro ? (TimerService.pomodoroBreak ? "break" : "focus") : "countdown"}${timerRow.running ? "" : " · paused"}`
-                    font.pixelSize: 14
-                    color: IslandController.contentColor
-                }
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 8
-
-                    IslandControlButton {
-                        implicitWidth: 28
-                        implicitHeight: 28
-                        glyph: timerRow.running ? "pause" : "play_arrow"
-                        iconSize: 16
-                        onActivated: timerRow.pomodoro ? TimerService.togglePomodoro() : TimerService.toggleCountdown()
-                    }
-                    IslandControlButton {
-                        implicitWidth: 28
-                        implicitHeight: 28
-                        glyph: "stop"
-                        iconSize: 16
-                        onActivated: timerRow.pomodoro ? TimerService.resetPomodoro() : TimerService.resetCountdown()
                     }
                 }
             }
