@@ -49,7 +49,51 @@ Item {
         return local.filter(s => occupied.has(s.id));
     }
     readonly property var selected: WM.workspaces.find(s => s.id === current)
-    readonly property string wallpaper: Config.options.background.wallpaperPath || ""
+    // The desktop's current picture, resolved exactly as Background resolves it.
+    readonly property string effectiveWallpaper: {
+        const p = Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath || "";
+        return Wallpapers.hiddenByWorkSafety(p) ? "" : p;
+    }
+    readonly property bool wallpaperIsVideo: /\.(mp4|webm|mkv|mov)$/i.test(effectiveWallpaper)
+    readonly property string defaultWallpaper: Quickshell.shellPath("assets/wallpapers/dusk.jpg")
+    // A video wallpaper is painted by an external layer client (skwd-paper-v2), so the
+    // overview shows an ffmpeg-extracted still frame instead. The script mangles the
+    // absolute path the same way here ('/' -> '_') so both sides agree on the name.
+    readonly property string stillDir: `${Directories.cache}/overview-wallpaper`
+    readonly property string stillPath: wallpaperIsVideo
+        ? `${stillDir}/${effectiveWallpaper.replace(/\//g, "_")}.jpg` : ""
+    property bool stillReady: false
+    property int stillAttempt: 0
+    function urlOf(p) {
+        if (!p) return "";
+        return p.startsWith("/") ? "file://" + p : p;
+    }
+    readonly property string wallpaper: wallpaperIsVideo
+        ? (stillReady ? urlOf(stillPath) : urlOf(defaultWallpaper))
+        : urlOf(effectiveWallpaper || defaultWallpaper)
+    // The main backdrop shows the still directly (the default picture underlays it
+    // while it loads). The attempt suffix only changes after a load error, when
+    // extraction may not have produced the file yet — reloading on a timer instead
+    // would cancel the in-flight decode every cycle and never reach Ready.
+    readonly property string backdrop: wallpaperIsVideo
+        ? (stillAttempt >= 8 && !stillReady ? urlOf(defaultWallpaper)
+                                            : urlOf(stillPath) + (stillAttempt ? "?" + stillAttempt : ""))
+        : wallpaper
+    property string stillPreparedFor: ""
+    function prepareStill() {
+        if (!wallpaperIsVideo || stillPath === stillPreparedFor)
+            return;
+        stillPreparedFor = stillPath;
+        stillReady = false;
+        stillAttempt = 0;
+        Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/overview/extract-wallpaper-still.sh"), effectiveWallpaper, stillPath]);
+    }
+    onEffectiveWallpaperChanged: prepareStill()
+    Timer {
+        id: stillRetry
+        interval: 700
+        onTriggered: if (!root.stillReady && root.stillAttempt < 8) root.stillAttempt++
+    }
     readonly property real gap: Math.min(24, width * 0.018)
     readonly property real topInset: gap + (spaces.length ? thumbHeight + 20 : 0)
     readonly property real areaHeight: height - topInset - gap
@@ -167,7 +211,49 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        // Opaque even before any picture loads: a transparent surface here lets the
+        // real windows and bar behind the overview show through (live video, whose
+        // still frame may still be extracting or decoding on open).
         color: "#121318"
+        // The current wallpaper (a still frame for live video) behind everything,
+        // dimmed just enough that the previews stay readable over any picture.
+        // The default picture underlays the still so there is never a gap.
+        Image {
+            anchors.fill: parent
+            visible: root.wallpaperIsVideo
+            source: root.urlOf(root.defaultWallpaper)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+            smooth: true
+            mipmap: true
+            sourceSize.width: root.screen?.width ?? 1920
+        }
+        Image {
+            anchors.fill: parent
+            source: root.backdrop
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+            smooth: true
+            mipmap: true
+            sourceSize.width: root.screen?.width ?? 1920
+            onStatusChanged: {
+                if (!root.wallpaperIsVideo)
+                    return;
+                if (status === Image.Ready) {
+                    root.stillReady = true;
+                    stillRetry.stop();
+                } else if (status === Image.Error && root.stillAttempt < 8) {
+                    stillRetry.restart();
+                }
+            }
+        }
+        Rectangle {
+            anchors.fill: parent
+            color: "#121318"
+            opacity: 0.42
+        }
         MouseArea {
             anchors.fill: parent
             onClicked: GlobalStates.overviewOpen = false
@@ -207,6 +293,7 @@ Item {
     Timer { id: scrollPause; interval: 100 }
     Component.onCompleted: {
         startCapture();
+        prepareStill();
         Qt.callLater(reveal);
         progress = 1;
     }
