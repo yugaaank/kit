@@ -47,9 +47,9 @@ Scope {
                 // bar reserves its own edge (on eswm 3px taller). The hide
                 // modes reserve nothing: the pill overlays on reveal.
                 readonly property string hideMode: Config.options.bar.taskbarHideMode ?? "never"
-                readonly property bool focusedMaximizedHere: WM.isFocusedMaximized(stripWin.screen?.name ?? "")
+                readonly property bool focusedTaskbarOccludingHere: WM.isFocusedTaskbarOccluding(stripWin.screen?.name ?? "")
                 readonly property bool wantHidden: hideMode === "always"
-                    || (hideMode === "smart" && focusedMaximizedHere)
+                    || (hideMode === "smart" && focusedTaskbarOccludingHere)
                 property bool hotHovered: false
                 readonly property bool hidden: wantHidden && !hotHovered
                 // Slides the pill down out of the window while hidden; the

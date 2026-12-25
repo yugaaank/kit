@@ -5,7 +5,7 @@
 # one. Hyprland config is never touched. Idempotent: re-running only adds
 # what is missing. Your kit config (~/.config/kit) and shell state
 # (~/.local/state/quickshell/kit) are kept. An existing palette is applied
-# to GTK and KDE according to Kit's wallpaper settings.
+# to Nordend, GTK and KDE according to Kit's wallpaper settings.
 #
 #   ./install.sh [--compositor=eswm|none] [--prefix DIR] [--link]
 #                [--no-deps] [--start] [--dry-run]
@@ -199,7 +199,6 @@ upgrade_eswm_defaults() {
     ensure_bind "$file" "Super+Up" 'es.bind("Super+Up", "focus_up")'
     ensure_bind "$file" "Super+Down" 'es.bind("Super+Down", "focus_down")'
     ensure_bind "$file" "Super+Alt+m" 'es.bind_cmd("Super+Alt+m", "spotify")'
-    ensure_bind "$file" "Super+e" 'es.bind_cmd("Super+e", "nautilus")'
     ensure_bind "$file" "Super+w" 'es.bind_cmd("Super+w", "helium-browser")'
 
     if ! grep -qF 'set_titlebar_palette_path(' "$file"; then
@@ -296,11 +295,52 @@ report_missing() {
     fi
 }
 
+# Build the tested release without changing desktop portal or MIME preferences.
+install_nordend() (
+    command -v nordend >/dev/null && return 0
+    if [[ $NO_DEPS -eq 1 ]]; then
+        warn "Super+E requires nordend (--no-deps skips installation)"
+        return 0
+    fi
+    log "installing Nordend v0.19.1 to /usr/local"
+    if [[ $DRY_RUN -eq 1 ]]; then
+        log "[dry-run] would build and install Nordend"
+        return 0
+    fi
+    local work sudo_cmd=()
+    [[ $EUID -eq 0 ]] || sudo_cmd=(sudo)
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    git clone --depth 1 --branch v0.19.1 https://github.com/0rgl/nordend.git "$work/src"
+    [[ $(git -C "$work/src" rev-parse HEAD) == f5234e0cc08f2744c6217aef5101af6784488a9d ]] ||
+        die "unexpected Nordend release revision"
+    cmake -S "$work/src" -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local -DNORDEND_BUILD_TESTS=OFF -DNORDEND_WERROR=OFF
+    cmake --build "$work/build"
+    "${sudo_cmd[@]}" cmake --install "$work/build" --strip
+)
+
+upgrade_file_manager() {
+    local file="$1"
+    # Match only the previous Kit default, including installer-tagged lines.
+    local old='^[[:space:]]*es\.bind_cmd\("Super\+e",[[:space:]]*"nautilus"\)[[:space:]]*(-- kit-install)?$'
+    if grep -Eq "$old" "$file"; then
+        run sed -Ei "/$old/"'s/"nautilus"/"nordend"/' "$file"
+        return 0
+    fi
+    if grep -Fq "'Super+e'" "$file"; then return 0; fi
+    ensure_bind "$file" "Super+e" 'es.bind_cmd("Super+e", "nordend")'
+}
+
 install_deps() {
     if [[ $NO_DEPS -eq 1 ]]; then
         log "--no-deps: skipping dependency installation"
         report_missing
         return 0
+    fi
+    if ! command -v nordend >/dev/null; then
+        DEP_PKGS+=(gcc cmake ninja pkgconf git gettext wayland wayland-protocols libglvnd
+            libxkbcommon harfbuzz freetype2 fontconfig tomlplusplus libwebp libjxl pcre2 zlib)
     fi
     log "installing dependencies (${DEP_PKGS[*]})"
     if command -v pacman >/dev/null 2>&1; then
@@ -363,16 +403,16 @@ install_venv() {
 install_app_themes() {
     local palette="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/kit/user/generated/colors.json"
     if [[ ! -s "$palette" ]]; then
-        log "GTK and KDE themes will be generated with the first wallpaper palette"
+        log "Nordend, GTK and KDE themes will be generated with the first wallpaper palette"
         return 0
     fi
     if ! jq -e 'type == "object" and (.primary and .background and .onSurface)' "$palette" >/dev/null; then
         warn "cannot validate Kit palette; leaving app themes unchanged"
         return 0
     fi
-    log "applying Kit wallpaper theme settings for GTK and KDE"
+    log "applying Kit wallpaper theme settings for Nordend, GTK and KDE"
     run bash "$PREFIX/scripts/colors/export_app_themes.sh" "$palette" \
-        || warn "app theme export failed; check GTK and KDE configuration"
+        || warn "app theme export failed; check Nordend, GTK and KDE configuration"
 }
 
 # Screen sharing on eswm goes through xdg-desktop-portal-wlr, which needs a
@@ -670,7 +710,7 @@ es.bind_cmd("Super+l", ipc("lock", "activate"))
 
 -- Common applications
 es.bind_cmd("Super+Alt+m", "spotify")
-es.bind_cmd("Super+e", "nautilus")
+es.bind_cmd("Super+e", "nordend")
 es.bind_cmd("Super+w", "helium-browser")
 
 -- Audio and brightness keys
@@ -899,6 +939,7 @@ eswm() {
         install_eswm_blur "$conf"
         return 0
     fi
+    upgrade_file_manager "$conf"
     log "existing eswm config kept — adding any missing kit lines"
     rewrite_kit_paths "$conf"
     upgrade_drawer_binds "$conf"
@@ -1096,6 +1137,7 @@ maybe_start() {
 # ---------------------------------------------------------------- main
 if [[ $UNINSTALL -ne 1 ]]; then
     install_deps
+    install_nordend
 fi
 
 if [[ $UNINSTALL -eq 1 ]]; then

@@ -80,8 +80,9 @@ elif [[ -f "$kitty_dir/kit-wallpaper.conf" ]]; then
     pkill -USR1 -x kitty 2>/dev/null || true
 fi
 
-# The master switch: everything below themes GTK and KDE/Qt.
+# The master switch: everything below themes Nordend, GTK and KDE/Qt.
 [[ "$(enabled 'appearance.wallpaperTheming.enableAppsAndShell')" == true ]] || exit 0
+bash "$(dirname "${BASH_SOURCE[0]}")/export_nordend.sh" "$colors_file" || echo "Kit could not update Nordend colors" >&2
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 theme_dir="$data_home/themes/Kit-Wallpaper"

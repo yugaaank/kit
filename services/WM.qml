@@ -53,5 +53,16 @@ Singleton {
         const wsId = root.activeWorkspaceForMonitor(screenName)?.id ?? -1;
         return root.windowList.some(w => w.focused && w.mapped && !w.minimized && w.mode === "maximized" && w.workspaceId === wsId);
     }
+    // A tiled window also reaches the taskbar edge on eswm, even though it is
+    // not protocol-maximized. Keep this separate from isFocusedMaximized so
+    // the bar's smart mode retains its maximized/fullscreen meaning.
+    function isFocusedTaskbarOccluding(screenName) {
+        if (root.fullscreenOnMonitor(screenName))
+            return true;
+        const wsId = root.activeWorkspaceForMonitor(screenName)?.id ?? -1;
+        return root.windowList.some(w => w.focused && w.mapped && !w.minimized
+            && (w.mode === "maximized" || w.mode === "tiled")
+            && w.workspaceId === wsId);
+    }
     function monitorGeometry(screen) { return backend?.monitorGeometry(screen) ?? { x: 0, y: 0, scale: 1 } }
 }
