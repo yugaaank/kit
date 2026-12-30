@@ -156,13 +156,13 @@ Scope {
                 }
             }
 
-            // The column: centred, at supershell's overlayTop, held at least
+            // The column: centred horizontally and vertically, held at least
             // 16px inside the screen's edges (rounded corners hide what sits
             // flush against them).
             SearchTile {
                 id: tile
                 x: Math.max(16, Math.min(Math.round((panelWindow.width - SuperTheme.overlayWidth) / 2), panelWindow.width - SuperTheme.overlayWidth - 16))
-                y: Math.round(panelWindow.height * SuperTheme.overlayTop)
+                y: Math.max(16, Math.min(Math.round((panelWindow.height - tile.height) / 2), Math.max(16, panelWindow.height - tile.height - 16)))
                 latched: GlobalStates.searchOpen
                 kind: GlobalStates.searchKind
                 onOpenRequested: {
@@ -170,6 +170,11 @@ Scope {
                     GlobalStates.searchOpen = true;
                 }
                 onCloseRequested: root.close()
+                onModeRequested: kind => { GlobalStates.searchKind = kind; }
+                onSessionRequested: {
+                    root.close();
+                    GlobalStates.sessionOpen = true;
+                }
             }
         }
     }

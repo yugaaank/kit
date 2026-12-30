@@ -16,6 +16,7 @@ Item {
     property bool small: false
     property color fill: SuperTheme.tile
     property color borderColor: SuperTheme.line
+    property bool innerHighlight: true   // the 1px crescent inside the top edge
     property bool shadow: true
     property bool clipContent: false
     default property alias content: body.data
@@ -69,7 +70,7 @@ Item {
         y: 1
         width: root.width - 2
         height: root.height - 2
-        visible: !glass.ready && width > 0 && height > 0
+        visible: root.innerHighlight && !glass.ready && width > 0 && height > 0
         preferredRendererType: Shape.CurveRenderer
         readonly property real r: Math.max(0, root._r - 1)
 

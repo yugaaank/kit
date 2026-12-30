@@ -17,13 +17,14 @@ GlassTile {
     property bool emphasis: false
     property real open: 0
     property real fade: 1          // row cross-fade (source swap)
+    property bool framed: true     // false: no own tile fill/border (inside the launcher panel)
     property real rowsDelay: 30   // after the panel starts growing
     signal activated(int index)
 
     readonly property int rowH: 56
     // concentric with the panel (radius 32, padding 8)
-    readonly property real rowRadius: SuperTheme.radiusPanel - 8
-    readonly property int maxRows: 6
+    readonly property real rowRadius: framed ? SuperTheme.radiusPanel - 8 : 5
+    readonly property int maxRows: framed ? 10 : 6
     readonly property real contentH: rows.length > 0 ? Math.min(rows.length, maxRows) * rowH + 16 : 0
     property real shownH: contentH
     Behavior on shownH {
@@ -41,8 +42,11 @@ GlassTile {
             view.positionViewAtIndex(i, ListView.Contain);
     }
 
-    radius: SuperTheme.radiusPanel
-    height: Math.round(open * shownH)
+    radius: framed ? SuperTheme.radiusPanel : 0
+    fill: framed ? SuperTheme.tile : "transparent"
+    borderColor: framed ? SuperTheme.line : "transparent"
+    innerHighlight: framed
+    height: Math.round(open * (framed || !parent ? shownH : parent.height))
     visible: height > 0.5
     clipContent: true
     opacity: open <= 0 ? 0 : 0.8 + 0.2 * open
@@ -64,14 +68,14 @@ GlassTile {
         id: view
         x: 8
         y: 8
-        width: parent.width - 16
-        height: Math.max(0, Math.min(panel.contentH, panel.height) - 16)
+        width: parent.width - 32
+        height: Math.max(0, (framed ? Math.min(panel.contentH, panel.height) : panel.height) - 16)
         model: panel.rows
         opacity: panel.fade
         currentIndex: panel.currentIndex
         boundsBehavior: Flickable.StopAtBounds
         highlightFollowsCurrentItem: false
-        interactive: contentHeight > height
+        interactive: true
 
         highlight: Rectangle {
             width: view.width
@@ -92,6 +96,9 @@ GlassTile {
             width: view.width
             size: "regular"
             radius: panel.rowRadius
+            enabled: !modelData.disabled
+            dim: !enabled
+            swatches: modelData.swatches ?? []
             lead: modelData.lead
             icon: modelData.icon
             thumb: modelData.lead === "thumb" ? (panel.thumbs[modelData.thumb] || "") : ""

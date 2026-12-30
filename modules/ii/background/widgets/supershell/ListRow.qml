@@ -10,6 +10,7 @@ Item {
     id: root
 
     property string size: "regular"   // regular | compact
+    property var swatches: []
     property string lead: "icon"      // icon | thumb
     property string icon: ""
     property url thumb: ""
@@ -59,7 +60,7 @@ Item {
 
             Icon {
                 id: leadIcon
-                visible: root.compact || root.lead !== "thumb"
+                visible: root.compact || root.lead === "icon"
                 anchors.centerIn: parent
                 name: root.busy ? "loader-circle" : root.icon
                 size: root.compact ? 18 : 20
@@ -71,6 +72,22 @@ Item {
                     duration: 900
                     loops: Animation.Infinite
                     onRunningChanged: if (!running) leadIcon.rotation = 0
+                }
+            }
+
+            Grid {
+                anchors.centerIn: parent
+                columns: 2
+                spacing: 2
+                Repeater {
+                    model: root.swatches
+                    Rectangle {
+                        required property string modelData
+                        width: 13
+                        height: 13
+                        radius: 3
+                        color: modelData
+                    }
                 }
             }
 
@@ -152,5 +169,8 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: root.clicked()
+        // A hover-enabled MouseArea grabs wheel events; pass them on so a
+        // ListView of rows still scrolls (touchpad / mouse wheel).
+        onWheel: wheel => wheel.accepted = false
     }
 }

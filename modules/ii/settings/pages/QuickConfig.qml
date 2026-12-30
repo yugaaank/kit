@@ -37,39 +37,6 @@ ContentPage {
         }
     }
 
-    component SmallLightDarkPreferenceButton: RippleButton {
-        id: smallLightDarkPreferenceButton
-        required property bool dark
-        property color colText: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
-        padding: 5
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        toggled: Appearance.m3colors.darkmode === dark
-        colBackground: Appearance.colors.colLayer2
-        onClicked: {
-            Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --mode ${dark ? "dark" : "light"} --noswitch`]);
-        }
-        contentItem: Item {
-            anchors.centerIn: parent
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: 0
-                MaterialSymbol {
-                    Layout.alignment: Qt.AlignHCenter
-                    iconSize: 30
-                    text: dark ? "dark_mode" : "light_mode"
-                    color: smallLightDarkPreferenceButton.colText
-                }
-                StyledText {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: dark ? Translation.tr("Dark") : Translation.tr("Light")
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: smallLightDarkPreferenceButton.colText
-                }
-            }
-        }
-    }
-
     ColumnLayout {
         id: mainLayout
         Layout.fillWidth: true
@@ -82,119 +49,35 @@ ContentPage {
             shape: MaterialShape.Shape.Puffy
             Layout.fillWidth: true
 
-            RowLayout {
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 4
-
-                Rectangle {
-                    Layout.preferredWidth: isMinimal ? 600 : 420 
-                    Layout.preferredHeight: isMinimal ? 400 : 280 
-                    radius: Appearance.rounding.large - 3
-                    color: Appearance.colors.colLayer2
-                    clip: true
-
-                    StyledImage {
-                        anchors.fill: parent
-                        sourceSize.width: isMinimal ? 600 : 420
-                        sourceSize.height: isMinimal ? 400 : 280
-                        fillMode: Image.PreserveAspectCrop
-                        source: Config.options.background.wallpaperPath
-                        cache: false
-                        layer.enabled: true
-                        layer.effect: OpacityMask {
-                            maskSource: Rectangle {
-                                width: isMinimal ? 600 : 420; height: isMinimal ? 400 : 280
-                                radius: Appearance.rounding.large - 3
-                            }
+                Layout.preferredHeight: page.isMinimal ? 400 : 280
+                radius: Appearance.rounding.large
+                color: Appearance.colors.colLayer2
+                clip: true
+                StyledImage {
+                    id: wallpaperPreview
+                    anchors.fill: parent
+                    sourceSize.width: 720
+                    sourceSize.height: 400
+                    fillMode: Image.PreserveAspectCrop
+                    source: FileUtils.fileUrl(Config.options.background.wallpaperPath)
+                    layer.enabled: true
+                    layer.effect: OpacityMask {
+                        maskSource: Rectangle {
+                            width: wallpaperPreview.width
+                            height: wallpaperPreview.height
+                            radius: Appearance.rounding.large
                         }
-                    }
-
-                    ToolbarPairedFab {
-                        anchors.bottom: parent.bottom
-                        anchors.right: parent.right
-                        anchors.margins: 8
-                        iconText: "colorize"
-                        onClicked: {
-                            Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"]);
-                        }
-                        StyledToolTip {
-                            text: "Change accent color"
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: !isMinimal
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 2
-                        uniformCellSizes: true
-                        SmallLightDarkPreferenceButton { dark: false }
-                        SmallLightDarkPreferenceButton { dark: true }
                     }
                 }
             }
-
-            // The accent: pinned, or taken from the wallpaper.
-            RowLayout {
-                id: accentRow
-                Layout.fillWidth: true
-                Layout.topMargin: 12
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                spacing: 10
-
-                readonly property string pinned: Config.options.appearance.palette.accentColor ?? ""
-
-                Rectangle {
-                    implicitWidth: 28
-                    implicitHeight: 28
-                    radius: Appearance.rounding.small
-                    color: accentRow.pinned.length > 0 ? accentRow.pinned : Appearance.colors.colPrimary
-                    border.width: 1
-                    border.color: Appearance.colors.colOutlineVariant
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    StyledText {
-                        text: Translation.tr("Accent")
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colOnSecondaryContainer
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: accentRow.pinned.length > 0
-                            ? accentRow.pinned
-                            : Translation.tr("from the wallpaper")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                        elide: Text.ElideRight
-                    }
-                }
-                RippleButtonWithIcon {
-                    Layout.preferredHeight: 35
-                    materialIcon: "colorize"
-                    mainText: Translation.tr("Pick")
-                    onClicked: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"])
-                    StyledToolTip {
-                        text: Translation.tr("Pick a colour from the screen")
-                    }
-                }
-                RippleButtonWithIcon {
-                    Layout.preferredHeight: 35
-                    visible: accentRow.pinned.length > 0
-                    materialIcon: "backspace"
-                    mainText: Translation.tr("Clear")
-                    onClicked: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", "clear"])
-                    StyledToolTip {
-                        text: Translation.tr("Back to the wallpaper's own colours")
-                    }
-                }
+            ConfigComboBox {
+                text: Translation.tr("Colour scheme")
+                buttonIcon: "palette"
+                model: Wallpapers.availablePresets
+                currentValue: MaterialThemeLoader.selectedPreset
+                onSelected: value => Wallpapers.selectPreset(value)
             }
 
             ContentSubsection {

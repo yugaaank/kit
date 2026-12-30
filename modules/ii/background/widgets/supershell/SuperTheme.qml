@@ -69,7 +69,7 @@ Singleton {
 
     // ─── type ────────────────────────────────────────────────────────
 
-    readonly property string sans: "Inter"
+    readonly property string sans: Tacit.font.main
     readonly property string mono: "Geist Mono"
 
     readonly property int textXs: 12
@@ -97,7 +97,7 @@ Singleton {
 
     // ─── overlay geometry (1920×1080 design px) ──────────────────────
 
-    readonly property int overlayWidth: 600
+    readonly property int overlayWidth: 1120
     readonly property real overlayTop: 249 / 1080   // fraction of screen height
     readonly property int col: 90
     readonly property int gap: 12

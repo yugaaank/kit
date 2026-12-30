@@ -1,7 +1,6 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
 import qs
 import qs.services
 import qs.modules.common
@@ -10,11 +9,10 @@ import qs.modules.common.functions
 
 /**
  * The wallpaper selector (SUPER+,): a strip docked into the bottom edge, and behind it the
- * whole screen showing the picture pointed at. Enter or a click keeps it (switchwall.sh recolours
- * the desktop from it); Esc, or a click outside the strip, puts back what you had.
+ * whole screen showing the picture pointed at. Enter or a click keeps it;
+ * Esc, or a click outside the strip, puts back what you had.
  * Dragging the picture on the screen moves the part of it that is shown (kept with the wallpaper, Wallpapers.setFocus).
- * Sources: Yours (pictures used as the wallpaper before, Wallpapers.used), Pictures and Downloads
- * (newest first), Online (OnlineWallpapers; the full picture is downloaded when kept).
+ * Only pictures assigned to the active colour scheme are offered.
  * The palette's edge and shape (SearchWidget.qml) on a near-opaque ground, as WindowDialog.qml's
  * box: the picture behind changes and is often bright.
  */
@@ -25,47 +23,17 @@ Item {
     property bool shown: false
     // Image.sourceSize is in device pixels, so a screen at 1.5x or 2x needs the picture decoded larger
     readonly property real pixelRatio: root.Window.window?.devicePixelRatio ?? 1
-    property string source: "yours"
     property int pointed: 0
     property bool darkMode: Appearance.m3colors.darkmode
     property bool searching: false
     property string filter: ""
-    readonly property var sources: [
-        { "key": "yours", "label": Translation.tr("Yours") },
-        { "key": "pictures", "label": Translation.tr("Pictures") },
-        { "key": "downloads", "label": Translation.tr("Downloads") },
-        { "key": "online", "label": Translation.tr("Online") }
-    ]
-
-    // ------------------------------------------------------------------ the pictures
-    property var picturesList: []
-    property var downloadsList: []
-    property var yoursList: []   // Wallpapers.used without the pictures that are gone
-    property string onlineState: ""   // "", "looking", or what went wrong
-    readonly property var localList: root.source === "yours" ? root.yoursList
-        : root.source === "pictures" ? root.picturesList
-        : root.source === "downloads" ? root.downloadsList : []
     readonly property var items: {
-        if (root.source === "online")
-            return OnlineWallpapers.results.map(r => ({ "thumb": r.thumb, "online": r }));
-        const f = root.filter.toLowerCase();
-        const list = f.length > 0 ? root.localList.filter(p => p.split("/").pop().toLowerCase().includes(f)) : root.localList;
-        return list.map(p => ({ "path": p }));
+        const term = root.filter.toLowerCase();
+        return Wallpapers.themedWallpapers.filter(path => path.split("/").pop().toLowerCase().includes(term));
     }
-    readonly property var current: root.items[root.pointed] ?? null
-    readonly property string previewSource: !root.current ? ""
-        : root.current.path ? FileUtils.fileUrl(root.current.path) : (root.current.thumb ?? "")
-    readonly property string pointedName: {
-        const c = root.current;
-        if (!c)
-            return "";
-        if (c.online)
-            return `${c.online.provider} · ${c.online.id}`;
-        const parts = c.path.split("/");
-        return `${parts.pop()} · ${parts.pop() ?? ""}`;
-    }
-    // the part of the pointed picture the screen shows, 0..1 (0.5 = the middle); a picture online has none to choose
-    readonly property string currentPath: root.current?.path ?? ""
+    readonly property string currentPath: root.items[root.pointed] ?? ""
+    readonly property string previewSource: root.currentPath ? FileUtils.fileUrl(root.currentPath) : ""
+    readonly property string pointedName: root.currentPath.split("/").pop()
     property real panX: 0.5
     property real panY: 0.5
     function storedFocus() {
@@ -77,108 +45,16 @@ Item {
     }
     readonly property string wallpaperNow: Config.options.background.wallpaperPath ?? ""
 
-    // Newest first; Screenshots and Martida (screen captures and review sheets) are not wallpapers.
-    Process {
-        id: picturesScan
-        command: ["bash", "-c", 'find "$1" -maxdepth 3 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \\) -not -path "*/.*" -not -path "$1/Screenshots/*" -not -path "$1/Martida/*" -printf "%T@\\t%p\\n" | sort -rn | head -150 | cut -f2-', "scan",
-            FileUtils.trimFileProtocol(Directories.pictures)]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.picturesList = text.split("\n").filter(l => l.length > 0);
-                root.picturesLoaded = true;
-            }
-        }
+    function selectCurrent() {
+        root.pointed = Math.max(0, root.items.indexOf(root.wallpaperNow));
+        if (root.items.length) list.positionViewAtIndex(root.pointed, ListView.Contain);
     }
-    Process {
-        id: downloadsScan
-        command: ["bash", "-c", 'find "$1" -maxdepth 1 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \\) -printf "%T@\\t%p\\n" | sort -rn | head -150 | cut -f2-', "scan",
-            FileUtils.trimFileProtocol(Directories.downloads)]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.downloadsList = text.split("\n").filter(l => l.length > 0);
-                root.downloadsLoaded = true;
-            }
-        }
-    }
-    // Wallpapers.used is never pruned, so a picture deleted or moved since stays in it
-    Process {
-        id: yoursScan
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.yoursList = text.split("\n").filter(l => l.length > 0);
-                root.yoursLoaded = true;
-                if (root.source === "yours")
-                    root.pointed = Math.max(0, root.yoursList.indexOf(root.wallpaperNow));
-            }
-        }
-    }
-    // the folders are walked when the strip opens, so every tab is ready at once; the finds
-    // are quick, and waiting for a tab switch to start one only made that tab late
-    function scanSource() {
-        if (!picturesScan.running && !root.picturesScanned) {
-            root.picturesScanned = true;
-            picturesScan.running = true;
-        }
-        if (!downloadsScan.running && !root.downloadsScanned) {
-            root.downloadsScanned = true;
-            downloadsScan.running = true;
-        }
-    }
-    property bool picturesScanned: false
-    property bool downloadsScanned: false
-    property bool picturesLoaded: false
-    property bool downloadsLoaded: false
-    property bool yoursLoaded: false
-    // the empty message waits for the first scan of the tab being shown
-    readonly property bool scanning: (root.source === "yours" && !root.yoursLoaded) || (root.source === "pictures" && !root.picturesLoaded) || (root.source === "downloads" && !root.downloadsLoaded)
+    onItemsChanged: Qt.callLater(root.selectCurrent)
     Component.onCompleted: {
-        root.syncTiles();
-        root.scanSource();
-        yoursScan.command = ["bash", "-c", 'for p in "$@"; do [ -f "$p" ] && printf "%s\\n" "$p"; done', "scan"].concat(Wallpapers.used);
-        yoursScan.running = true;
+        root.selectCurrent();
         strip.forceActiveFocus();
     }
 
-    Connections {
-        target: OnlineWallpapers
-        function onFetched() {
-            root.onlineState = "";
-        }
-        function onFetchError(message) {
-            root.onlineState = message.startsWith("No API key") ? Translation.tr("Needs an API key: %1 in search").arg(Config.options.search.prefix.action + OnlineWallpapers.provider)
-                : message.startsWith("curl") ? Translation.tr("Could not reach %1").arg(OnlineWallpapers.provider)
-                : Translation.tr("Could not read %1").arg(OnlineWallpapers.provider);
-        }
-    }
-    onSourceChanged: {
-        root.scanSource();
-        root.pointed = 0;
-        root.filter = "";
-        root.searching = false;
-        if (root.source === "online" && OnlineWallpapers.results.length === 0) {
-            root.onlineState = "looking";
-            OnlineWallpapers.fetch();
-        }
-    }
-
-    // the pointed index was for the old list: a new filter starts at its first match
-    onFilterChanged: root.pointed = 0
-
-    // What the list shows. A new array as the model would reset the view (back to the start, every
-    // tile arriving again) each time more online results come, so only what differs is changed here.
-    ListModel { id: tiles }
-    function syncTiles() {
-        const list = root.items;
-        let same = 0;
-        while (same < tiles.count && same < list.length
-                && tiles.get(same).path === (list[same].path ?? "") && tiles.get(same).thumb === (list[same].thumb ?? ""))
-            same++;
-        if (same < tiles.count)
-            tiles.remove(same, tiles.count - same);
-        for (let i = same; i < list.length; i++)
-            tiles.append({ "path": list[i].path ?? "", "thumb": list[i].thumb ?? "" });
-    }
-    onItemsChanged: root.syncTiles()
 
     // A tile sliding under a resting pointer (the keys scrolled the strip, or it just opened) also
     // sends enter, and would take the pointing from the keys. Only a pointer that moved, seen in
@@ -196,12 +72,6 @@ Item {
             return;
         root.pointed = Math.max(0, Math.min(root.items.length - 1, root.pointed + delta));
         list.positionViewAtIndex(root.pointed, ListView.Contain);
-        if (root.source === "online" && root.pointed >= root.items.length - 4 && !OnlineWallpapers.loading)
-            OnlineWallpapers.nextPage();
-    }
-    function nextSource(delta) {
-        const i = root.sources.findIndex(s => s.key === root.source);
-        root.source = root.sources[(i + delta + root.sources.length) % root.sources.length].key;
     }
     function shuffle() {
         if (root.items.length > 1)
@@ -209,20 +79,17 @@ Item {
         list.positionViewAtIndex(root.pointed, ListView.Center);
     }
     function keep() {
-        const c = root.current;
-        if (!c)
-            return;
-        if (c.online) {
-            Wallpapers.downloadAndApply(c.online, root.darkMode);
-        } else if (GlobalStates.wallpaperSelectorTarget === "lockWall") {
+        const path = root.currentPath;
+        if (!path) return;
+        if (GlobalStates.wallpaperSelectorTarget === "lockWall") {
             // the old settings panel's "lock screen wallpaper" choice
-            Wallpapers.select(c.path, root.darkMode, finalPath => Config.options.background.lockWall = finalPath);
+            Wallpapers.select(path, root.darkMode, finalPath => Config.options.background.lockWall = finalPath);
             GlobalStates.wallpaperSelectorTarget = "wallpaper";
         } else {
             const was = root.storedFocus();
             if (Math.abs(root.panX - was.x) > 0.001 || Math.abs(root.panY - was.y) > 0.001)
-                Wallpapers.setFocus(c.path, root.panX, root.panY);
-            Wallpapers.select(c.path, root.darkMode);
+                Wallpapers.setFocus(path, root.panX, root.panY);
+            Wallpapers.select(path, root.darkMode);
         }
         // The full-screen picture is a preview, not a second wallpaper source. The async
         // selection below will apply the chosen path, while this removes any older preview now.
@@ -380,7 +247,7 @@ Item {
             if (event.key === Qt.Key_Escape) {
                 if (root.searching) {
                     root.searching = false;
-                    root.filter = "";
+                    searchField.clear();
                 } else {
                     root.closeRequested();
                 }
@@ -390,8 +257,6 @@ Item {
                 root.move(1);
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 root.keep();
-            } else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-                root.nextSource(event.key === Qt.Key_Backtab ? -1 : 1);
             } else if (event.text.length === 1 && event.text.trim().length === 1 && !(event.modifiers & Qt.ControlModifier)) {
                 root.searching = true;
                 searchField.text = event.text;
@@ -442,47 +307,21 @@ Item {
                 }
             }
 
-        // where the pictures come from
-        Row {
+        StyledText {
             x: 24
             y: 16
             height: 26
-            spacing: 22
-            Repeater {
-                model: root.sources
-                StyledText {
-                    id: tab
-                    required property var modelData
-                    readonly property bool on: modelData.key === root.source
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.label
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: tab.on ? Font.DemiBold : Font.Normal
-                    color: tab.on || tabArea.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
-                    Rectangle {
-                        visible: tab.on
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.bottom
-                        anchors.topMargin: 3
-                        width: 4
-                        height: 4
-                        radius: 2
-                        color: Appearance.colors.colPrimary
-                    }
-                    MouseArea {
-                        id: tabArea
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.source = tab.modelData.key
-                    }
-                }
-            }
+            width: Math.max(0, actions.x - x - 16)
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            text: MaterialThemeLoader.presetName
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: Font.DemiBold
+            color: Tacit.inkMain
         }
 
-        // the picture pointed at, or the search; then search, shuffle, dark/light
         Row {
+            id: actions
             anchors.right: parent.right
             anchors.rightMargin: 22
             y: 16
@@ -505,29 +344,21 @@ Item {
                 implicitHeight: 26
                 padding: 0
                 colBackground: "transparent"
-                placeholderText: root.source === "online" ? Translation.tr("Search online, Enter to look") : Translation.tr("Search by name")
+                placeholderText: Translation.tr("Search by name")
                 font.pixelSize: Appearance.font.pixelSize.smallie
-                onTextChanged: if (root.source !== "online") root.filter = text
-                onAccepted: {
-                    if (root.source === "online") {
-                        OnlineWallpapers.query = text;
-                        root.onlineState = "looking";
-                        root.pointed = 0;   // the new results start at the first, as a new filter does
-                        OnlineWallpapers.fetch();
-                    }
-                    strip.forceActiveFocus();
-                }
+                onTextChanged: root.filter = text
+                onAccepted: strip.forceActiveFocus()
                 Keys.onEscapePressed: {
                     root.searching = false;
-                    root.filter = "";
+                    searchField.clear();
                     strip.forceActiveFocus();
                 }
             }
             Repeater {
                 model: [
-                    { "glyph": "search", "run": () => { root.searching = !root.searching; if (root.searching) searchField.forceActiveFocus(); else { root.filter = ""; strip.forceActiveFocus(); } } },
+                    { "glyph": "search", "run": () => { root.searching = !root.searching; if (root.searching) searchField.forceActiveFocus(); else { searchField.clear(); strip.forceActiveFocus(); } } },
                     { "glyph": "shuffle", "run": () => root.shuffle() },
-                    { "glyph": root.darkMode ? "dark_mode" : "light_mode", "run": () => root.darkMode = !root.darkMode }
+                    { "glyph": "palette", "run": () => Wallpapers.nextPreset() }
                 ]
                 MaterialSymbol {
                     id: act
@@ -560,7 +391,7 @@ Item {
             spacing: 14
             leftMargin: 12
             rightMargin: 12
-            model: tiles
+            model: root.items
             // tiles are reused and the next ones decoded ahead, so stepping and scrolling
             // never wait on a picture being made or read
             reuseItems: true
@@ -568,8 +399,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             delegate: Item {
                 id: cell
-                required property string path
-                required property string thumb
+                required property string modelData
                 required property int index
                 readonly property bool isPointed: cell.index === root.pointed
                 width: 184
@@ -597,56 +427,26 @@ Item {
                         radius: Appearance.rounding.normal
                         color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.93)
                     }
-                    // a cached thumbnail made once (ThumbnailImage), decoded at card size,
-                    // instead of the picture itself every time the strip opens; an online
-                    // tile has only the provider's thumbnail to show. Drawn directly with
-                    // the grid's mask (WallpaperDirectoryItem.qml): through a MultiEffect
-                    // source a StyledImage's fade never reaches the screen.
-                    Loader {
+                    ThumbnailImage {
                         anchors.fill: parent
-                        sourceComponent: cell.path ? localPicture : onlinePicture
-                    }
-                    Component {
-                        id: localPicture
-                        ThumbnailImage {
-                            anchors.fill: parent
-                            // without this a thumbnail that was missing on first load stays
-                            // failed in the pixmap cache even once it has been made
-                            cache: false
-                            fillMode: Image.PreserveAspectCrop
-                            sourceSize: Qt.size(368, 208)
-                            sourcePath: cell.path
-                            layer.enabled: true
-                            layer.effect: OpacityMask {
-                                maskSource: Rectangle {
-                                    width: frame.width
-                                    height: frame.height
-                                    radius: Appearance.rounding.normal
-                                }
-                            }
-                        }
-                    }
-                    Component {
-                        id: onlinePicture
-                        Image {
-                            anchors.fill: parent
-                            source: cell.thumb
-                            asynchronous: true
-                            sourceSize: Qt.size(368, 208)
-                            fillMode: Image.PreserveAspectCrop
-                            layer.enabled: true
-                            layer.effect: OpacityMask {
-                                maskSource: Rectangle {
-                                    width: frame.width
-                                    height: frame.height
-                                    radius: Appearance.rounding.normal
-                                }
+                        // without this a thumbnail that was missing on first load stays
+                        // failed in the pixmap cache even once it has been made
+                        cache: false
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize: Qt.size(368, 208)
+                        sourcePath: cell.modelData
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            maskSource: Rectangle {
+                                width: frame.width
+                                height: frame.height
+                                radius: Appearance.rounding.normal
                             }
                         }
                     }
                     // the wallpaper you have now
                     Rectangle {
-                        visible: cell.path === root.wallpaperNow
+                        visible: cell.modelData === root.wallpaperNow
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
                         anchors.margins: 7
@@ -680,11 +480,9 @@ Item {
 
         // nothing to show
         StyledText {
-            visible: root.items.length === 0 && !root.scanning
+            visible: root.items.length === 0
             anchors.centerIn: list
-            text: root.source === "online"
-                ? (root.onlineState === "looking" || OnlineWallpapers.loading ? Translation.tr("Looking…") : root.onlineState || Translation.tr("Nothing found"))
-                : root.filter.length > 0 ? Translation.tr("No picture is called that") : Translation.tr("No pictures here")
+            text: root.filter.length > 0 ? Translation.tr("No picture is called that") : Translation.tr("No wallpapers for this theme")
             font.pixelSize: Appearance.font.pixelSize.small
             color: Appearance.colors.colSubtext
         }
@@ -692,7 +490,7 @@ Item {
         StyledText {
             x: 24
             y: 186
-            text: Translation.tr("Enter keeps it · Esc goes back · ← → to look through · Tab for the next source")
+            text: Translation.tr("Enter keeps it · Esc goes back · ← → to look through")
                 + (root.currentPath.length > 0 ? " · " + Translation.tr("Drag the picture to choose the part") : "")
             font.pixelSize: Appearance.font.pixelSize.smallie
             color: Appearance.colors.colSubtext

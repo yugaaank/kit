@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -12,10 +13,9 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
- * The session menu as the control panel's question: it rises in the same bottom-right
- * corner, in the same silhouette, over a light frosted scrim. Four big choices, four small
- * ones as text, warnings only when true. Arrows and Enter, Esc or a click outside cancels.
- * The old full-screen black scrim with eight 120px squares was the stock look, not ours.
+ * The session menu as one centred card over a light scrim: a wallpaper header with the
+ * greeting, four big actions, four small ones as text, the last-login/uptime line.
+ * Warnings only when true. Arrows and Enter, Esc or a click outside cancels.
  */
 Scope {
     id: root
@@ -113,6 +113,17 @@ Scope {
             property string waitingFor: ""
             property string failedText: ""
 
+            // Visual order differs from the actions[] reading order: the big
+            // row follows the reference mock (Lock, Log out, Restart, Shut
+            // down), the small row below holds the rest.
+            readonly property var visualOrder: [3, 4, 1, 0]
+            readonly property string wallpaperPath: Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath || ""
+            readonly property string greeting: {
+                const h = new Date().getHours();
+                const who = Quickshell.env("USER") ?? "";
+                const hi = h < 12 ? Translation.tr("Good morning") : h < 18 ? Translation.tr("Good afternoon") : Translation.tr("Good evening");
+                return who.length > 0 ? hi + ", " + who : hi;
+            }
             function activate(i) {
                 const action = sessionRoot.actions[i];
                 if (!action || sessionRoot.waitingFor.length > 0)
@@ -173,7 +184,10 @@ Scope {
                 id: keys
                 focus: true
                 Keys.onPressed: event => {
-                    const n = sessionRoot.actions.length;
+                    const order = sessionRoot.visualOrder;
+                    let pos = order.indexOf(sessionRoot.focusIndex);
+                    if (pos < 0)
+                        pos = 0;
                     const back = event.key === Qt.Key_Left || event.key === Qt.Key_Backtab;
                     if (event.key === Qt.Key_Escape) {
                         // hide() tears this window down: nothing below may touch it again
@@ -181,12 +195,12 @@ Scope {
                         event.accepted = true;
                         return;
                     } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) {
-                        sessionRoot.focusIndex = (sessionRoot.focusIndex + 1) % n;
-                    } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) {
-                        sessionRoot.focusIndex = (sessionRoot.focusIndex + n - 1) % n;
+                        pos = (pos + 1) % order.length;
+                    } else if (back) {
+                        pos = (pos + order.length - 1) % order.length;
                     } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                        // Two rows of four: up and down are the same jump between them.
-                        sessionRoot.focusIndex = (sessionRoot.focusIndex + 4) % n;
+                        // Two rows: up and down jump between them.
+                        pos = (pos + 4) % order.length;
                     } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                         sessionRoot.activate(sessionRoot.focusIndex);
                         event.accepted = true;
@@ -194,125 +208,121 @@ Scope {
                     } else {
                         return;
                     }
+                    sessionRoot.focusIndex = order[pos];
                     // Hibernate and Firmware are left out where they cannot work: the focus steps over them
-                    while (!sessionRoot.shown(sessionRoot.focusIndex))
-                        sessionRoot.focusIndex = (sessionRoot.focusIndex + (back ? n - 1 : 1)) % n;
+                    while (!sessionRoot.shown(sessionRoot.focusIndex)) {
+                        pos = (pos + (back ? order.length - 1 : 1)) % order.length;
+                        sessionRoot.focusIndex = order[pos];
+                    }
                     event.accepted = true;
                 }
             }
 
-            // The panel: the control panel's corner, silhouette and rise.
+            // The panel: one centred card — wallpaper header with the
+            // greeting, the four big actions, the small row, the status line.
             Item {
-                id: entranceWrapper
-                readonly property int cove: 12
-                readonly property real contentHeight: column.implicitHeight + 2 * 20 + cove
-                anchors.right: parent.right
-                width: Appearance.sizes.sidebarWidth + cove
-                height: contentHeight
-                property real offsetScale: 1
-                y: parent.height - contentHeight + contentHeight * offsetScale
-                Behavior on offsetScale {
-                    Anim {}
-                }
-                Component.onCompleted: offsetScale = 0
+                id: panelWrap
+                anchors.centerIn: parent
+                width: Math.min(880, parent.width - 32)
+                height: panelCol.implicitHeight + 16
+                property real shown: 0
+                opacity: shown
+                scale: 0.97 + 0.03 * shown
+                transformOrigin: Item.Center
+                Behavior on shown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Component.onCompleted: shown = 1
 
                 // Clicks on the panel itself must not reach the scrim's MouseArea.
                 MouseArea {
                     anchors.fill: parent
                 }
 
-                DockedRect {
+                Rectangle {
                     anchors.fill: parent
-                    edge: "bottom-right"
-                    cornerRadius: Appearance.rounding.verylarge
-                    fillet: entranceWrapper.cove
-                    color: Appearance.colors.colPanelFrost
+                    radius: 5
+                    color: Appearance.m3colors.m3background
+                    border.width: 1
+                    border.color: Appearance.colors.colOutlineVariant
                 }
 
                 ColumnLayout {
-                    id: column
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: entranceWrapper.cove + 20
-                    anchors.rightMargin: 20
-                    anchors.topMargin: entranceWrapper.cove + 20
-                    spacing: 18
+                    id: panelCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 10
 
-                    RowLayout {
+                    // Wallpaper header, inset like the reference.
+                    Item {
+                        id: headerItem
                         Layout.fillWidth: true
-                        StyledText {
-                            text: Translation.tr("Session")
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            color: Appearance.colors.colOnSurface
-                        }
-                        Item { Layout.fillWidth: true }
-                        StyledText {
-                            text: sessionRoot.waitingFor.length > 0
-                                ? `${sessionRoot.waitingFor}…`
-                                : Translation.tr("Esc to cancel")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
+                        implicitHeight: 260
 
-                    // Four big: glyph disc, label under.
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Repeater {
-                            model: 4
-                            delegate: Item {
-                                required property int index
-                                Layout.fillWidth: true
-                                implicitHeight: bigColumn.implicitHeight
-                                ColumnLayout {
-                                    id: bigColumn
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    spacing: 6
-                                    BigAction {
-                                        id: bigAction
-                                        Layout.alignment: Qt.AlignHCenter
-                                        actionIndex: index
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: sessionRoot.armedIndex === index
-                                            ? Translation.tr("Press again")
-                                            : sessionRoot.actions[index].label
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: (sessionRoot.focusIndex === index || bigAction.hovered) ? Appearance.colors.colOnSurface : Appearance.colors.colSubtext
-                                    }
+                        Image {
+                            anchors.fill: parent
+                            source: sessionRoot.wallpaperPath.length > 0 ? "file://" + sessionRoot.wallpaperPath : ""
+                            asynchronous: true
+                            fillMode: Image.PreserveAspectCrop
+                            visible: status === Image.Ready
+
+                            layer.enabled: visible
+                            layer.effect: OpacityMask {
+                                maskSource: Rectangle {
+                                    width: headerItem.width
+                                    height: headerItem.height
+                                    radius: 8
                                 }
+                            }
+                        }
+
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 12
+                            implicitWidth: greetText.implicitWidth + 24
+                            implicitHeight: 36
+                            radius: 5
+                            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
+
+                            StyledText {
+                                id: greetText
+                                anchors.centerIn: parent
+                                text: sessionRoot.waitingFor.length > 0
+                                    ? sessionRoot.waitingFor + "…"
+                                    : sessionRoot.greeting
+                                font.family: Tacit.font.main
+                                font.pixelSize: Appearance.font.pixelSize.normal
+                                color: Appearance.colors.colOnSurface
                             }
                         }
                     }
 
-                    // Four small: text pills in one row.
-                    RowLayout {
+                    // The four big actions (mock order), label under the icon.
+                    // Explicit equal quarters: fillWidth alone lets the widest
+                    // label skew the row.
+                    Row {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: 8
                         Repeater {
-                            model: 4
-                            delegate: SmallAction {
-                                required property int index
-                                Layout.fillWidth: true
-                                visible: sessionRoot.shown(actionIndex)
-                                actionIndex: index + 4
+                            model: [3, 4, 1, 0]
+                            delegate: BigAction {
+                                required property int modelData
+                                width: (parent.width - 3 * 8) / 4
+                                height: 92
+                                actionIndex: modelData
                             }
                         }
                     }
 
                     // Warnings, text only, only when true.
-                    ColumnLayout {
+                    RowLayout {
                         Layout.fillWidth: true
-                        spacing: 4
                         visible: sessionRoot.failedText.length > 0
                         Warning {
                             visible: sessionRoot.failedText.length > 0
                             text: sessionRoot.failedText
                         }
                     }
+
                 }
             }
 
@@ -320,24 +330,38 @@ Scope {
                 id: big
                 property int actionIndex: 0
                 readonly property bool current: sessionRoot.focusIndex === actionIndex
-                implicitWidth: 56
-                implicitHeight: 56
+                implicitHeight: 92
                 padding: 0
                 // a click took the keyboard from `keys`, and Esc, the arrows and Enter went nowhere
                 focusPolicy: Qt.NoFocus
                 // One action at a time: while the session is on its way out the rest go quiet.
                 enabled: sessionRoot.waitingFor.length === 0
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: 5
                 colBackground: current ? Appearance.colors.colPrimary : Appearance.colors.colLayer2
                 colBackgroundHover: Appearance.colors.colPrimary
                 colRipple: Appearance.colors.colPrimaryActive
                 releaseAction: () => sessionRoot.activate(actionIndex)
-                contentItem: MaterialSymbol {
-                    text: sessionRoot.actions[big.actionIndex].icon
-                    iconSize: 26
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    color: (big.current || big.hovered) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                contentItem: Item {
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: -5
+                        spacing: 6
+                        MaterialSymbol {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: sessionRoot.actions[big.actionIndex].icon
+                            iconSize: 30
+                            color: (big.current || big.hovered) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                        }
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: sessionRoot.armedIndex === big.actionIndex
+                                ? Translation.tr("Press again")
+                                : sessionRoot.actions[big.actionIndex].label
+                            font.family: Tacit.font.main
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: (big.current || big.hovered) ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurface
+                        }
+                    }
                 }
             }
 
@@ -349,7 +373,7 @@ Scope {
                 padding: 0
                 focusPolicy: Qt.NoFocus
                 enabled: sessionRoot.waitingFor.length === 0
-                buttonRadius: Appearance.rounding.full
+                buttonRadius: 5
                 colBackground: current ? Appearance.colors.colLayer2 : ColorUtils.transparentize(Appearance.colors.colLayer2, 1)
                 colBackgroundHover: Appearance.colors.colLayer2
                 colRipple: Appearance.colors.colLayer1Active

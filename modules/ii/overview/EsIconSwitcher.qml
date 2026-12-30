@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -142,9 +143,10 @@ Scope {
         Rectangle {
             anchors.fill: parent
             focus: true
-            radius: 26
-            color: "#f425262b"
-            border.color: "#44ffffff"
+            radius: Appearance.rounding.large
+            color: Appearance.colors.colPanelFrost
+            border.width: 1
+            border.color: Appearance.colors.colLayer0Border
             Keys.onReleased: event => {
                 if (event.key === Qt.Key_Alt && !event.isAutoRepeat) {
                     event.accepted = true;
@@ -175,8 +177,12 @@ Scope {
                             required property var modelData
                             width: root.pitch
                             height: width
-                            radius: 18
-                            color: root.index === index ? "#42ffffff" : hit.containsMouse ? "#16ffffff" : "transparent"
+                            radius: Appearance.rounding.normal
+                            color: root.index === index
+                                ? ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.74)
+                                : hit.containsMouse
+                                    ? ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.91)
+                                    : "transparent"
                             Image {
                                 anchors.centerIn: parent
                                 width: Math.round(tile.width * 0.77)
@@ -206,7 +212,7 @@ Scope {
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: "white"
+                color: Tacit.inkMain
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 text: root.choice?.title || root.appIdOf(root.choice) || ""

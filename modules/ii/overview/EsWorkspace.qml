@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import qs.services
+import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 
 // Miniatures retain their spatial layout. The selected desktop spreads out.
@@ -84,7 +86,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: desktop.miniature
-        color: "#30101822"
+        color: ColorUtils.applyAlpha(Appearance.colors.colLayer0Base, 0.133)
     }
     Repeater {
         model: desktop.entries.length
@@ -105,7 +107,7 @@ Item {
             y: target ? startY + (desktop.host.topInset + target.y - startY) * motion : startY
             z: win?.focused ? 3 : win?.mode === "floating" ? 2 : 1
             opacity: desktop.host.dragging && desktop.host.grabbed?.id === win?.id ? 0.28 : win?.minimized ? 0.48 : 1
-            color: "#30333c"
+            color: Appearance.colors.colLayer1
             clip: true
             Text {
                 anchors.centerIn: parent
@@ -114,7 +116,7 @@ Item {
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 visible: !desktop.miniature && tile.front === null
-                color: "white"
+                color: Tacit.inkMain
                 font.pixelSize: 16
                 text: tile.win?.title || tile.win?.appId || ""
             }
@@ -163,7 +165,9 @@ Item {
                 anchors.fill: parent
                 color: "transparent"
                 border.width: hit.containsMouse && !desktop.miniature ? 3 : 1
-                border.color: hit.containsMouse ? "#9ccfff" : "#44ffffff"
+                border.color: hit.containsMouse
+                    ? Appearance.colors.colPrimary
+                    : ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.733)
             }
             EsWindowInput {
                 id: hit

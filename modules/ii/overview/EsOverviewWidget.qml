@@ -6,6 +6,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.modules.common
+import qs.modules.common.functions
 
 Item {
     id: root
@@ -214,7 +215,7 @@ Item {
         // Opaque even before any picture loads: a transparent surface here lets the
         // real windows and bar behind the overview show through (live video, whose
         // still frame may still be extracting or decoding on open).
-        color: "#121318"
+        color: Appearance.colors.colLayer0Base
         // The current wallpaper (a still frame for live video) behind everything,
         // dimmed just enough that the previews stay readable over any picture.
         // The default picture underlays the still so there is never a gap.
@@ -251,7 +252,7 @@ Item {
         }
         Rectangle {
             anchors.fill: parent
-            color: "#121318"
+            color: Appearance.colors.colLayer0Base
             opacity: 0.42
         }
         MouseArea {
@@ -313,9 +314,9 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         visible: root.spaces.length > 0
         width: rail.width + 12
-        radius: 12
+        radius: Appearance.rounding.small
         height: root.topInset - root.gap
-        color: "#18191e"
+        color: Appearance.colors.colPanelFrost
         y: -height * (1 - root.progress)
 
         Flickable {
@@ -344,8 +345,8 @@ Item {
                     height: root.thumbHeight
                     Rectangle {
                         anchors.fill: parent
-                        radius: 8
-                        color: desk.active ? "#404959" : "#303139"
+                        radius: Appearance.rounding.verysmall
+                        color: desk.active ? Appearance.colors.colLayer2 : Appearance.colors.colLayer1
                     }
                     MouseArea {
                         id: choose
@@ -366,10 +367,16 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: -2
-                        radius: 10
+                        radius: Appearance.rounding.chip
                         color: "transparent"
                         border.width: desk.active || root.destination === desk.index ? 3 : 1
-                        border.color: root.destination === desk.index ? "#84e8bd" : desk.active ? "#79bcff" : choose.containsMouse ? "white" : "#55ffffff"
+                        border.color: root.destination === desk.index
+                            ? Appearance.colors.colPrimary
+                            : desk.active
+                                ? Appearance.colors.colSecondary
+                                : choose.containsMouse
+                                    ? Tacit.inkMain
+                                    : ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.667)
                     }
                 }
             }
@@ -401,9 +408,10 @@ Item {
         height: width * 0.62
         x: root.pointer.x - width / 2
         y: root.pointer.y - height / 2
-        radius: 8
-        color: "#303139"
-        border.color: "#a4cdf9"
+        radius: Appearance.rounding.verysmall
+        color: Appearance.colors.colLayer1
+        border.width: 1
+        border.color: Appearance.colors.colPrimary
         opacity: 0.86
         Image {
             anchors.fill: parent
@@ -419,9 +427,9 @@ Item {
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: root.grabbed?.title || root.grabbed?.appId || ""
-            color: "white"
+            color: Tacit.inkMain
             style: Text.Outline
-            styleColor: "black"
+            styleColor: Tacit.ground
         }
     }
 

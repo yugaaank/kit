@@ -1,13 +1,18 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
+import QtQuick.Effects
 import qs
+import qs.modules.common
 import qs.services
 import qs.modules.ii.background.widgets.supershell
 
-// Search circle (peek). Latched (launcher / clipboard / emoji / symbols) it
-// stretches right into the 600×48 bar with the results panel below
-// (supershell, MIT; the emoji and symbols modes are kit's own sources in
-// this folder). Keys are vim-style: launcher, emoji and symbols open in
-// search, the clipboard in results; Esc steps search → results → close.
+// Two panes: the wallpaper preview on the left (the search field overlaid
+// at its top, APPS / SESSION buttons at its bottom), the results list on
+// the right. Latched modes are launcher / clipboard / emoji / symbols
+// (supershell, MIT for the sources/morph; the emoji and symbols modes are
+// kit's own sources in this folder). Keys are vim-style: launcher, emoji
+// and symbols open in search, the clipboard in results; Esc steps
+// search → results → close.
 //
 // Adapted from supershell to stand alone in kit: supershell's OverlayState
 // (its super-overlay state machine) is replaced by two properties the host
@@ -24,6 +29,17 @@ Item {
     property string kind: "launcher"
     signal openRequested
     signal closeRequested
+    signal modeRequested(string kind)
+    signal sessionRequested
+
+    // The confirmed wallpaper (Config's path, bridged by Wallpapers while a
+    // switch is in flight), shown in the left preview pane.
+    readonly property string wallpaperPath: Wallpapers.previewPath || Wallpapers.confirmedPath || Config.options.background.wallpaperPath || ""
+    readonly property string placeholder: shown === "clipboard" ? "Search clipboard…"
+        : shown === "emoji" ? "Search emoji…"
+        : shown === "symbols" ? "Search symbols…"
+        : apps.themes ? "Search themes…" : "Search apps…"
+    readonly property int previewWidth: 540
 
     // Displayed kind; swaps mid cross-fade when switching while latched.
     property string shown: kind
@@ -39,6 +55,11 @@ Item {
 
     AppSource {
         id: apps
+        onOpenThemes: {
+            apps.themes = true;
+            tile.setQuery("");
+            tile.searching = true;
+        }
         query: tile.shown === "launcher" ? tile.query : ""
     }
     ClipSource {
@@ -55,6 +76,7 @@ Item {
     }
 
     function reset(k) {
+        apps.themes = false;
         shown = k;
         query = "";
         current = 0;
@@ -99,6 +121,10 @@ Item {
         const alt = (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) !== 0;
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter;
 
+        if (apps.themes && (k === Qt.Key_Escape || (k === Qt.Key_Backspace && !query.length))) {
+            reset("launcher");
+            return true;
+        }
         if (k !== Qt.Key_D)
             pendingD = false;
 
@@ -189,19 +215,13 @@ Item {
     }
 
     // ─── morph ───────────────────────────────────────────────────────
-    // bar width 48 → 320 @90 → 600 @180 (spring) · panel 0 → full 90..300
+    // The two panes grow/fade in together (listOpen 0 → 1); the tile's
+    // height follows the results panel, so both panes share one height.
 
-    property real barW: 48
     property real listOpen: 0
     property real swap: 1   // content cross-fade (mode ⇄ mode)
 
-    // 0 (circle) … 1 (bar)
-    readonly property real p: Math.max(0, Math.min(1, (barW - 48) / 552))
-
-    // The tile's footprint in its host column: the bar, then the results.
-    // (In supershell the results draw outside the tile's 48px rest rect; a
-    // standalone column needs the height here instead.)
-    height: 48 + 12 + results.height
+    height: Math.max(560, results.shownH)
     width: SuperTheme.overlayWidth
 
     onLatchedChanged: {
@@ -227,20 +247,12 @@ Item {
 
     ParallelAnimation {
         id: enterAnim
-        SequentialAnimation {
-            NumberAnimation { target: tile; property: "barW"; to: 320; duration: 120; easing.type: Easing.OutCubic }
-            NumberAnimation { target: tile; property: "barW"; to: 600; duration: 320; easing.type: Easing.OutCubic }
-        }
-        SequentialAnimation {
-            PropertyAction { target: tile; property: "listOpen"; value: 0 }
-            PauseAnimation { duration: 120 }
-            NumberAnimation { target: tile; property: "listOpen"; to: 1; duration: 300; easing.type: Easing.OutCubic }
-        }
+        PropertyAction { target: tile; property: "listOpen"; value: 0 }
+        NumberAnimation { target: tile; property: "listOpen"; to: 1; duration: 300; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: tile; property: "barW"; to: 48; duration: SuperTheme.latchOut; easing.type: Easing.OutCubic }
         NumberAnimation { target: tile; property: "listOpen"; to: 0; duration: SuperTheme.latchOut; easing.type: Easing.OutCubic }
     }
 
@@ -253,102 +265,215 @@ Item {
 
     // ─── bar ─────────────────────────────────────────────────────────
 
+    // ─── single panel: wallpaper preview (left) + results (right) ────
+
     GlassTile {
-        id: bar
-        width: tile.barW
-        height: 48
-        radius: height / 2
-        shadow: false
-        fill: !tile.latched && hover.containsMouse ? SuperTheme.mix(SuperTheme.tile, SuperTheme.withAlpha(SuperTheme.ink, SuperTheme.tile.a), SuperTheme.glassRaised.a) : SuperTheme.tile
-        Behavior on fill { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
+        id: panel
+        width: tile.width
+        height: tile.height
+        radius: 5
+        fill: SuperTheme.ground
+        innerHighlight: false
+        opacity: tile.listOpen
+        visible: opacity > 0.01
 
-        // circle: 22 @.90 centred · bar: 20 @.70 at x 16
-        Icon {
-            readonly property real s: 22 - 2 * tile.p
-            x: 13 + 3 * tile.p
-            y: (48 - s) / 2
-            size: Math.round(s)
-            width: s
-            height: s
-            name: tile.p > 0 && tile.shown === "clipboard" ? "clipboard"
-                : tile.p > 0 && tile.shown === "emoji" ? "smile"
-                : tile.p > 0 && tile.shown === "symbols" ? "shapes" : "search"
-            color: SuperTheme.withAlpha(SuperTheme.ink, 0.9 - 0.2 * tile.p)
-            opacity: tile.p > 0 ? tile.swap : 1
-        }
+        Row {
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 0
 
-        Item {
-            id: field
-            x: 56
-            width: Math.max(0, bar.width - 56 - 20)
-            height: 48
-            clip: true
-            opacity: Math.max(0, (tile.p - 0.5) * 2) * tile.swap
-            visible: opacity > 0
+            // Wallpaper preview, flush with the panel's left edge: the mask
+            // rect runs off the right side, so only the left corners round.
+            Item {
+                id: previewPane
+                width: tile.previewWidth
+                height: parent.height
 
-            Text {
-                id: queryText
-                x: Math.min(0, field.width - implicitWidth - 6)
-                anchors.verticalCenter: parent.verticalCenter
-                text: tile.query
-                font.family: SuperTheme.sans
-                font.pixelSize: SuperTheme.textLg
-                color: SuperTheme.ink
-            }
+                Rectangle {
+                    anchors.fill: parent
+                    color: SuperTheme.ground
+                }
 
-            Rectangle {
-                id: caret
-                x: queryText.x + queryText.implicitWidth + (tile.query.length > 0 ? 2 : 0)
-                anchors.verticalCenter: parent.verticalCenter
-                width: 2
-                height: 22
-                radius: 1
-                color: SuperTheme.ink
-                visible: tile.searching && tile.latched
-                onVisibleChanged: if (visible) { opacity = 1; blink.restart(); }
+                Image {
+                    anchors.fill: parent
+                    source: tile.wallpaperPath.length > 0 ? "file://" + tile.wallpaperPath : ""
+                    asynchronous: true
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: width * 2
+                    sourceSize.height: height * 2
 
-                SequentialAnimation on opacity {
-                    id: blink
-                    running: caret.visible
-                    loops: Animation.Infinite
-                    PauseAnimation { duration: 500 }
-                    NumberAnimation { to: 0; duration: 120 }
-                    PauseAnimation { duration: 380 }
-                    NumberAnimation { to: 1; duration: 120 }
+                    layer.enabled: status === Image.Ready
+                    layer.effect: OpacityMask {
+                        maskSource: Rectangle {
+                            x: -8
+                            width: previewPane.width + 16
+                            height: previewPane.height
+                            radius: 8
+                        }
+                    }
+                }
+
+                // The search field, overlaid at the top of the wallpaper.
+                Rectangle {
+                    id: searchPill
+                    x: 12
+                    y: 12
+                    width: parent.width - 24
+                    height: 44
+                    radius: 5
+                    color: SuperTheme.field
+                    border.width: 1
+                    border.color: SuperTheme.lineStrong
+
+                    Icon {
+                        x: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: 20
+                        name: tile.shown === "clipboard" ? "clipboard"
+                            : tile.shown === "emoji" ? "smile"
+                            : tile.shown === "symbols" ? "shapes" : "search"
+                        color: SuperTheme.withAlpha(SuperTheme.ink, 0.7)
+                        opacity: tile.swap
+                    }
+
+                    Item {
+                        id: field
+                        x: 42
+                        width: Math.max(0, parent.width - 54)
+                        height: parent.height
+                        clip: true
+                        opacity: tile.swap
+
+                        Text {
+                            id: queryText
+                            x: Math.min(0, field.width - implicitWidth - 6)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: tile.query
+                            font.family: SuperTheme.sans
+                            font.pixelSize: SuperTheme.textLg
+                            color: SuperTheme.ink
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: tile.placeholder
+                            font.family: SuperTheme.sans
+                            font.pixelSize: SuperTheme.textLg
+                            color: SuperTheme.inkFaint
+                            visible: tile.query.length === 0
+                        }
+
+                        Rectangle {
+                            id: caret
+                            x: queryText.x + queryText.implicitWidth + (tile.query.length > 0 ? 2 : 0)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 2
+                            height: 22
+                            radius: 1
+                            color: SuperTheme.ink
+                            visible: tile.searching && tile.latched
+                            onVisibleChanged: if (visible) { opacity = 1; blink.restart(); }
+
+                            SequentialAnimation on opacity {
+                                id: blink
+                                running: caret.visible
+                                loops: Animation.Infinite
+                                PauseAnimation { duration: 500 }
+                                NumberAnimation { to: 0; duration: 120 }
+                                PauseAnimation { duration: 380 }
+                                NumberAnimation { to: 1; duration: 120 }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        onClicked: tile.searching = true
+                    }
+                }
+
+                // APPS / SESSION at the bottom of the preview.
+                Row {
+                    x: 12
+                    y: parent.height - 56
+                    width: parent.width - 24
+                    height: 44
+                    spacing: 10
+
+                    Rectangle {
+                        id: appsButton
+                        width: (parent.width - parent.spacing) / 2
+                        height: parent.height
+                        radius: 5
+                        readonly property bool active: tile.shown === "launcher" && !apps.themes
+                        color: active ? SuperTheme.activeFill : SuperTheme.field
+                        border.width: 1
+                        border.color: active ? "transparent" : SuperTheme.lineStrong
+                        Behavior on color { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "APPS"
+                            font.family: SuperTheme.sans
+                            font.pixelSize: SuperTheme.textSm
+                            font.weight: Font.DemiBold
+                            color: parent.active ? SuperTheme.onActive : SuperTheme.ink
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                tile.searching = true;
+                                if (apps.themes) tile.reset("launcher");
+                                else if (!appsButton.active)
+                                    tile.modeRequested("launcher");
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: (parent.width - parent.spacing) / 2
+                        height: parent.height
+                        radius: 5
+                        color: SuperTheme.field
+                        border.width: 1
+                        border.color: SuperTheme.lineStrong
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "SESSION"
+                            font.family: SuperTheme.sans
+                            font.pixelSize: SuperTheme.textSm
+                            font.weight: Font.DemiBold
+                            color: SuperTheme.ink
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: tile.sessionRequested()
+                        }
+                    }
                 }
             }
-        }
 
-        MouseArea {
-            id: hover
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: tile.latched ? Qt.IBeamCursor : Qt.PointingHandCursor
-            onClicked: {
-                if (tile.latched)
-                    tile.searching = true;
-                else
-                    tile.openRequested();
+            Results {
+                id: results
+                framed: false
+                width: tile.width - tile.previewWidth
+                open: tile.listOpen
+                fade: tile.swap
+                rows: tile.rows
+                thumbs: clips.thumbs
+                currentIndex: tile.current
+                emphasis: !tile.searching
+                onActivated: index => {
+                    tile.current = index;
+                    tile.activate(index);
+                }
             }
-        }
-    }
-
-    // ─── results ─────────────────────────────────────────────────────
-
-    Results {
-        id: results
-        x: 0
-        y: 60
-        width: 600
-        rows: tile.rows
-        thumbs: clips.thumbs
-        currentIndex: tile.current
-        emphasis: !tile.searching
-        open: tile.listOpen
-        fade: tile.swap
-        onActivated: index => {
-            tile.current = index;
-            tile.activate(index);
         }
     }
 }

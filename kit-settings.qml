@@ -1058,8 +1058,7 @@ ApplicationWindow {
             id: look
             spacing: 0
 
-            readonly property string folder: Config.options.wallpaperSelector.userPath.length > 0
-                ? Config.options.wallpaperSelector.userPath : `${FileUtils.trimFileProtocol(Directories.pictures)}/Wallpapers`
+            readonly property string folder: Wallpapers.themeDirectory
             readonly property string wallPath: Config.options.background.wallpaperPath
             // where a pick starts: the folder the last picture came from (Discord, Axy: it always went back to Pictures)
             readonly property string pickFrom: Config.options.wallpaperSelector.userPath.length > 0
@@ -1068,38 +1067,11 @@ ApplicationWindow {
             readonly property string stillPath: /\.(mp4|webm|mkv|mov|avi)$/i.test(look.wallPath)
                 ? Config.options.background.thumbnailPath : look.wallPath
             property bool showAll: false
-            // The accent eyedropper is hyprpicker, run by switchwall.sh. Without it Pick ended at once and said
-            // nothing, so the button is shown only where it is installed (as the control panel's picker is), and a
-            // second press waits for the first picker to end instead of stacking another.
-            property bool pickerFound: false
-            Process {
-                running: true
-                command: ["bash", "-c", "command -v hyprpicker"]
-                onExited: code => look.pickerFound = code === 0
-            }
-            Process {
-                id: accentPicker
-                command: [Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"]
-            }
-            FolderListModel {
-                id: wallFiles
-                // each part encoded: a # or % in the folder's name would cut or change the url
-                folder: "file://" + look.folder.split("/").map(encodeURIComponent).join("/")
-                nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.avif"]
-                caseSensitive: false
-                showDirs: false
-                sortField: FolderListModel.Time
-            }
-            // the picture in use first, then the folder's; the last tile adds one from elsewhere.
-            // Only files inside the folder: for a folder that does not exist FolderListModel lists
-            // the working directory instead, which offered stray PNGs from ~ as wallpapers.
+            // The current picture first, then matches for the selected theme.
             readonly property var pictures: {
-                const out = look.stillPath.length > 0 ? [look.stillPath] : [];
-                for (let i = 0; i < wallFiles.count; i++) {
-                    const f = wallFiles.get(i, "filePath");
-                    if (f && f.startsWith(`${look.folder}/`) && f !== look.wallPath && f !== look.stillPath)
-                        out.push(f);
-                }
+                const out = Wallpapers.themedWallpapers.filter(path => path !== look.wallPath);
+                if (Wallpapers.themedWallpapers.includes(look.wallPath) && look.stillPath)
+                    out.unshift(look.stillPath);
                 return out;
             }
             // 14 pictures and the add tile make five full rows of three: the Horizons Tacit gives every account (14) show in
@@ -1174,11 +1146,7 @@ ApplicationWindow {
                                     activeFocusOnTab: true
                                     function choose() {
                                         if (tile.adds)
-                                            root.pickFile("A picture for the desktop", look.pickFrom, path => {
-                                                // its folder is the wallpaper folder from now on: the pictures here, the rotation
-                                                Config.options.wallpaperSelector.userPath = path.replace(/\/[^/]*$/, "");
-                                                root.applyWallpaper(path);
-                                            });
+                                            root.pickFile("A picture for the desktop", look.pickFrom, path => root.applyWallpaper(path));
                                         else if (!tile.inUse)
                                             root.applyWallpaper(tile.modelData);
                                     }
@@ -1222,10 +1190,9 @@ ApplicationWindow {
                             }
                         }
                         StyledText {
-                            visible: look.pictures.length <= 1
+                            visible: look.pictures.length === 0
                             width: parent.width
-                            // the folder by its name, not its path
-                            text: `Your ${look.folder.split("/").filter(x => x).pop() ?? "wallpaper"} folder has no pictures yet`
+                            text: `No wallpapers for ${MaterialThemeLoader.presetName}`
                             font.pixelSize: 13
                             color: Tacit.inkMeta
                             wrapMode: Text.Wrap
@@ -1258,8 +1225,8 @@ ApplicationWindow {
                         TextButton {
                             x: -10
                             glyph: "folder_open"
-                            label: "Change the folder"
-                            onPressed: root.pickFolder("Your wallpaper folder", look.pickFrom, path => Config.options.wallpaperSelector.userPath = path)
+                            label: "Choose a folder to organize"
+                            onPressed: root.pickFolder("Move pictures in this folder into theme folders", Wallpapers.libraryDirectory, path => Config.options.wallpaperSelector.organizedPath = path)
                         }
                     }
                 }
@@ -1267,55 +1234,42 @@ ApplicationWindow {
 
             Group {
                 title: "Colour and light"
-                SettingRow {
-                    label: "Colours from the wallpaper"
-                    clickable: false
-                    control: Row {
-                        spacing: 8
-                        Repeater {
-                            model: [Appearance.colors.colPrimary, Appearance.colors.colSecondary, Appearance.m3colors.m3tertiary,
-                                Appearance.m3colors.m3primaryContainer, Appearance.colors.colSecondaryContainer, Appearance.m3colors.m3surfaceContainerHighest]
-                            Rectangle {
-                                required property var modelData
-                                width: 22
-                                height: 22
-                                radius: 11
-                                color: modelData
-                                border.width: 1
-                                border.color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
-                            }
-                        }
+                ChoiceRow {
+                    label: "Colour scheme"
+                    description: MaterialThemeLoader.themeError
+                    asList: true
+                    options: MaterialThemeLoader.presets.map(p => ({
+                        value: p.value, label: p.displayName, disabled: !Wallpapers.themeCounts[p.value]
+                    }))
+                    current: MaterialThemeLoader.selectedPreset
+                    onPicked: value => root.callShell(["wallpapers", "theme", value])
+                }
+                SwitchRow {
+                    label: "Link colour scheme and wallpaper"
+                    description: "Choose a scheme to change the wallpaper, or pick a wallpaper to use its scheme. Shared pictures keep the current colours."
+                    checked: Config.options.wallpaperSelector.linkTheme
+                    onToggled: value => {
+                        Config.options.wallpaperSelector.linkTheme = value;
+                        Config.writeNow();
                     }
                 }
+                ChoiceRow {
+                    label: "Wallpaper group"
+                    description: "Change an automatic match for the current wallpaper"
+                    enabled: look.wallPath.length > 0 && !Wallpapers.sorting
+                    options: [...MaterialThemeLoader.presets.map(p => ({ value: p.value, label: p.displayName })),
+                        { value: "shared", label: "Shared" }]
+                    current: Wallpapers.groupFor(look.wallPath)
+                    onPicked: value => Wallpapers.sortWallpapers(look.wallPath, value)
+                }
                 SettingRow {
-                    label: "Accent"
-                    description: accentPicker.running ? "Click any colour on the screen, or press Esc"
-                        : (Config.options.appearance.palette.accentColor ?? "").length > 0 ? "Picked by you" : "Taken from the wallpaper"
+                    label: "Wallpaper folders"
+                    description: Wallpapers.sortingError || "Images move into By Theme folders automatically"
                     clickable: false
-                    control: Row {
-                        spacing: 4
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 22
-                            height: 22
-                            radius: 11
-                            color: (Config.options.appearance.palette.accentColor ?? "").length > 0
-                                ? Config.options.appearance.palette.accentColor : Appearance.colors.colPrimary
-                            border.width: 1
-                            border.color: ColorUtils.transparentize(Appearance.m3colors.m3onSurface, 0.9)
-                        }
-                        Item { width: 4; height: 1 }
-                        TextButton {
-                            visible: look.pickerFound
-                            enabled: !accentPicker.running
-                            label: "Pick"
-                            onPressed: accentPicker.running = true
-                        }
-                        TextButton {
-                            visible: (Config.options.appearance.palette.accentColor ?? "").length > 0
-                            label: "Use the wallpaper's"
-                            onPressed: Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", "clear"])
-                        }
+                    control: TextButton {
+                        label: Wallpapers.sorting ? "Sorting…" : "Sort now"
+                        enabled: !Wallpapers.sorting
+                        onPressed: Wallpapers.sortWallpapers()
                     }
                 }
                 Item {

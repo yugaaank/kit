@@ -8,21 +8,87 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Automatically reloads generated material colors.
+ * Loads preset colours through the shared Material role names.
  * It is necessary to run reapplyTheme() on startup because Singletons are lazily loaded.
  */
 Singleton {
     id: root
     property string filePath: Directories.generatedMaterialThemePath
+    // Only the desktop writes palettes and exports app themes. Other apps just watch the result.
+    property bool managesPalette: false
+    property var presets: []
+    readonly property string selectedPreset: presets.some(p => p.value === Config.options.appearance.palette.preset)
+        ? Config.options.appearance.palette.preset : "catppuccin-mocha"
+    readonly property string presetName: presets.find(p => p.value === selectedPreset)?.displayName ?? "Catppuccin Mocha"
+    property string themeError: ""
+    property bool palettePending: false
+    onManagesPaletteChanged: requestPalette()
+    onSelectedPresetChanged: requestPalette()
+
+    function requestPalette() {
+        if (!root.managesPalette || !Config.ready || root.presets.length === 0) return;
+        root.palettePending = true;
+        paletteLater.restart();
+    }
+
+    FileView {
+        path: `${Directories.assetsPath}/color-schemes.json`
+        onLoaded: {
+            try {
+                const catalog = JSON.parse(text());
+                root.presets = Object.keys(catalog).map(key => {
+                    const scheme = catalog[key];
+                    const c = scheme.colors;
+                    return { value: key, displayName: scheme.name,
+                        swatches: [c.primary, c.secondary, c.tertiary, c.background] };
+                });
+                root.requestPalette();
+            } catch (error) {
+                root.themeError = "Could not read the colour schemes";
+                console.error(error);
+            }
+        }
+    }
+
+    Connections {
+        target: Config
+        function onReadyChanged() { root.requestPalette(); }
+    }
+    Connections {
+        target: Config.options.appearance.wallpaperTheming
+        function onEnableAppsAndShellChanged() { root.requestPalette(); }
+        function onEnableQtAppsChanged() { root.requestPalette(); }
+        function onEnableTerminalChanged() { root.requestPalette(); }
+    }
+    Timer {
+        id: paletteLater
+        interval: 50
+        onTriggered: {
+            if (paletteProc.running || !root.palettePending) return;
+            root.palettePending = false;
+            paletteProc.exec([Directories.wallpaperSwitchScriptPath, "--theme", root.selectedPreset]);
+        }
+    }
+    Process {
+        id: paletteProc
+        stderr: StdioCollector { id: paletteErrors }
+        onExited: code => {
+            root.themeError = code === 0 ? "" : "Could not apply the colour scheme";
+            if (code !== 0) {
+                console.error(paletteErrors.text);
+                Quickshell.execDetached(["notify-send", "Could not apply the colour scheme", root.presetName]);
+            }
+            themeFileView.reload();
+            delayedFileRead.restart();
+            if (root.palettePending) paletteLater.restart();
+        }
+    }
 
     function reapplyTheme() {
         themeFileView.reload()
     }
 
-    // matugen writes colors.json by truncating and rewriting it, not by renaming one into place, so
-    // the read 100 ms after the watcher fires can land on a partial or empty file. JSON.parse then
-    // threw out of the Timer handler and nothing ever re-read: bar, notch and panels stayed on the
-    // previous wallpaper's colours until the wallpaper was changed again.
+    // Retry a temporarily missing file while a preset is first being written.
     property int readAttempts: 0
     // the m3keys Appearance actually declares (error_dim in the file has none;
     // reading a missing QML property warns, so membership is tested against
@@ -91,9 +157,7 @@ Singleton {
         }
     }
 
-    // A colors.json that is not there yet (a new account's first session: matugen makes its folder on its first run) has
-    // no file to watch, and the re-arm above waits for a wallpaper change that an accent change never makes, so the
-    // desktop kept the built-in colours until a relogin (Discord, Noid). Look again every 2 s until it loads.
+    // A new account has no generated palette to watch yet. Re-arm the watcher until it exists.
     property string missingPath: ""
     // a different file starts again at the quick retry
     onMissingPathChanged: missingRetry.tries = 0
@@ -143,11 +207,10 @@ Singleton {
         // filePath for one tick to force a reload, from firing a false alarm.
         onLoadFailed: error => {
             if (root.filePath.length > 0 && root.missingPath !== root.filePath) {
-                console.error("[MaterialThemeLoader] COULD NOT LOAD THE GENERATED MATERIAL COLOUR SCHEME.");
+                console.error("[MaterialThemeLoader] Could not load the selected colour scheme.");
                 console.error(`[MaterialThemeLoader]   missing or unreadable file: ${root.filePath}`);
                 console.error(`[MaterialThemeLoader]   FileView error code: ${error}`);
-                console.error("[MaterialThemeLoader]   The shell WILL still start. Every colour now falls back to the literal defaults hard-coded in modules/common/Appearance.qml (m3colors.m3background \"#141313\", m3onBackground \"#e6e1e1\", m3primary \"#cbc4cb\", and the rest), so the desktop will look wrong - untinted, not matched to the wallpaper - but nothing has crashed.");
-                console.error(`[MaterialThemeLoader]   Regenerate it by running ${Directories.wallpaperSwitchScriptPath}, or by picking a wallpaper.`);
+                console.error(`[MaterialThemeLoader]   Apply it again with ${Directories.wallpaperSwitchScriptPath}.`);
             }
             root.resetFilePathNextTime();
             if (root.filePath.length > 0)

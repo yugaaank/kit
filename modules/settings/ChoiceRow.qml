@@ -217,7 +217,7 @@ SettingRow {
                             // Enter takes the first match
                             Keys.onReturnPressed: {
                                 const first = list.model[0];
-                                if (first) {
+                                if (first && !first.disabled) {
                                     root.picked(first.value);
                                     menu.close();
                                 }
@@ -244,7 +244,7 @@ SettingRow {
                         keyNavigationEnabled: true
                         function pickCurrent() {
                             const o = list.model[list.currentIndex];
-                            if (o) {
+                            if (o && !o.disabled) {
                                 root.picked(o.value);
                                 menu.close();
                             }
@@ -261,6 +261,7 @@ SettingRow {
                         delegate: Item {
                             id: item
                             required property var modelData
+                            enabled: !item.modelData.disabled
                             readonly property bool isCurrent: root.current === item.modelData.value
                             width: ListView.view.width
                             height: 36
@@ -281,7 +282,7 @@ SettingRow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: item.modelData.label
                                 font.pixelSize: 15
-                                color: Appearance.colors.colInkMain
+                                color: item.enabled ? Appearance.colors.colInkMain : Tacit.inkFaint
                                 elide: Text.ElideRight
                             }
                             MaterialSymbol {
