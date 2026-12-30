@@ -96,9 +96,6 @@ GlassTile {
             width: view.width
             size: "regular"
             radius: panel.rowRadius
-            enabled: !modelData.disabled
-            dim: !enabled
-            swatches: modelData.swatches ?? []
             lead: modelData.lead
             icon: modelData.icon
             thumb: modelData.lead === "thumb" ? (panel.thumbs[modelData.thumb] || "") : ""

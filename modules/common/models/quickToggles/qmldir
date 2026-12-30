@@ -4,7 +4,7 @@ AudioToggle 1.0 AudioToggle.qml
 BluetoothToggle 1.0 BluetoothToggle.qml
 CloudflareWarpToggle 1.0 CloudflareWarpToggle.qml
 ColorPickerToggle 1.0 ColorPickerToggle.qml
-ColorSchemeToggle 1.0 ColorSchemeToggle.qml
+DarkModeToggle 1.0 DarkModeToggle.qml
 EasyEffectsToggle 1.0 EasyEffectsToggle.qml
 GameModeToggle 1.0 GameModeToggle.qml
 IdleInhibitorToggle 1.0 IdleInhibitorToggle.qml

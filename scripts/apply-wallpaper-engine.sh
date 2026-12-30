@@ -59,10 +59,7 @@ fi
 
 case "${IMAGE##*.}" in
   jpg|jpeg|png|webp|avif|bmp|svg)
-    colors_dir="$(dirname "$0")/colors"
-    colors_file="${XDG_STATE_HOME:-$HOME/.local/state}/quickshell/kit/user/generated/colors.json"
-    bash "$colors_dir/image-python.sh" "$colors_dir/seethrough.py" "$IMAGE" "$colors_file" >/dev/null 2>&1 || true
-    bash "$colors_dir/image-python.sh" "$colors_dir/bar_luminance.py" "$IMAGE" >/dev/null 2>&1 || true
+    "$(dirname "$0")/colors/switchwall.sh" --mode "$MODE" --image "$IMAGE" || true
     ;;
   mp4|webm|mkv|mov)
     # Keep a still frame for surfaces that cannot embed the video layer (eswm overview).

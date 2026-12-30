@@ -38,7 +38,7 @@ Item {
     readonly property string placeholder: shown === "clipboard" ? "Search clipboard…"
         : shown === "emoji" ? "Search emoji…"
         : shown === "symbols" ? "Search symbols…"
-        : apps.themes ? "Search themes…" : "Search apps…"
+        : "Search apps…"
     readonly property int previewWidth: 540
 
     // Displayed kind; swaps mid cross-fade when switching while latched.
@@ -55,11 +55,6 @@ Item {
 
     AppSource {
         id: apps
-        onOpenThemes: {
-            apps.themes = true;
-            tile.setQuery("");
-            tile.searching = true;
-        }
         query: tile.shown === "launcher" ? tile.query : ""
     }
     ClipSource {
@@ -76,7 +71,6 @@ Item {
     }
 
     function reset(k) {
-        apps.themes = false;
         shown = k;
         query = "";
         current = 0;
@@ -121,10 +115,6 @@ Item {
         const alt = (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) !== 0;
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter;
 
-        if (apps.themes && (k === Qt.Key_Escape || (k === Qt.Key_Backspace && !query.length))) {
-            reset("launcher");
-            return true;
-        }
         if (k !== Qt.Key_D)
             pendingD = false;
 
@@ -248,12 +238,12 @@ Item {
     ParallelAnimation {
         id: enterAnim
         PropertyAction { target: tile; property: "listOpen"; value: 0 }
-        NumberAnimation { target: tile; property: "listOpen"; to: 1; duration: 300; easing.type: Easing.OutCubic }
+        NumberAnimation { target: tile; property: "listOpen"; to: 1; duration: 180; easing.type: Easing.OutCubic }
     }
 
     ParallelAnimation {
         id: exitAnim
-        NumberAnimation { target: tile; property: "listOpen"; to: 0; duration: SuperTheme.latchOut; easing.type: Easing.OutCubic }
+        NumberAnimation { target: tile; property: "listOpen"; to: 0; duration: 180; easing.type: Easing.OutCubic }
     }
 
     SequentialAnimation {
@@ -273,8 +263,11 @@ Item {
         height: tile.height
         radius: 5
         fill: SuperTheme.ground
+        borderColor: Appearance.colors.colOutlineVariant
         innerHighlight: false
         opacity: tile.listOpen
+        scale: 0.97 + 0.03 * tile.listOpen
+        transformOrigin: Item.Center
         visible: opacity > 0.01
 
         Row {
@@ -406,7 +399,7 @@ Item {
                         width: (parent.width - parent.spacing) / 2
                         height: parent.height
                         radius: 5
-                        readonly property bool active: tile.shown === "launcher" && !apps.themes
+                        readonly property bool active: tile.shown === "launcher"
                         color: active ? SuperTheme.activeFill : SuperTheme.field
                         border.width: 1
                         border.color: active ? "transparent" : SuperTheme.lineStrong
@@ -426,20 +419,22 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 tile.searching = true;
-                                if (apps.themes) tile.reset("launcher");
-                                else if (!appsButton.active)
+                                if (!appsButton.active)
                                     tile.modeRequested("launcher");
                             }
                         }
                     }
 
                     Rectangle {
+                        id: sessionButton
                         width: (parent.width - parent.spacing) / 2
                         height: parent.height
                         radius: 5
-                        color: SuperTheme.field
+                        color: sessionArea.containsMouse ? SuperTheme.activeFill : SuperTheme.field
                         border.width: 1
-                        border.color: SuperTheme.lineStrong
+                        border.color: sessionArea.containsMouse ? "transparent" : SuperTheme.lineStrong
+                        Behavior on color { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
+                        Behavior on border.color { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
 
                         Text {
                             anchors.centerIn: parent
@@ -447,11 +442,14 @@ Item {
                             font.family: SuperTheme.sans
                             font.pixelSize: SuperTheme.textSm
                             font.weight: Font.DemiBold
-                            color: SuperTheme.ink
+                            color: sessionArea.containsMouse ? SuperTheme.onActive : SuperTheme.ink
+                            Behavior on color { ColorAnimation { duration: SuperTheme.motionFast; easing.type: Easing.OutCubic } }
                         }
 
                         MouseArea {
+                            id: sessionArea
                             anchors.fill: parent
+                            hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: tile.sessionRequested()
                         }
@@ -463,7 +461,7 @@ Item {
                 id: results
                 framed: false
                 width: tile.width - tile.previewWidth
-                open: tile.listOpen
+                open: 1
                 fade: tile.swap
                 rows: tile.rows
                 thumbs: clips.thumbs

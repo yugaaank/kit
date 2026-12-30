@@ -10,7 +10,8 @@ pragma Singleton
 pragma ComponentBehavior: Bound
 
 /**
- * Keeps the wallpaper library grouped by preset, and applies pictures through the renderer.
+ * Provides a list of wallpapers and an "apply" action that calls the existing
+ * switchwall.sh script. Pretty much a limited file browsing service.
  */
 Singleton {
     id: root
@@ -19,235 +20,9 @@ Singleton {
     property string generateThumbnailsMagickScriptPath: `${FileUtils.trimFileProtocol(Directories.scriptPath)}/thumbnails/generate-thumbnails-magick.sh`
     property alias directory: folderModel.folder
     readonly property string effectiveDirectory: FileUtils.trimFileProtocol(folderModel.folder.toString())
-    readonly property string libraryDirectory: {
-        const settings = Config.options.wallpaperSelector;
-        if (settings.organizedPath) return settings.organizedPath;
-        if (/\/Wallpapers\/?$/i.test(settings.userPath)) return settings.userPath;
-        return `${FileUtils.trimFileProtocol(Directories.pictures)}/Wallpapers`;
-    }
-    readonly property string themeDirectory: `${root.libraryDirectory}/By Theme/${MaterialThemeLoader.selectedPreset}`
-    property url defaultFolder: FileUtils.fileUrl(root.themeDirectory)
-    property var wallpaperGroups: ({})
-    // Shared pictures belong to no individual preset.
-    readonly property var themeCounts: {
-        const counts = {};
-        for (const [path, file] of Object.entries(root.wallpaperGroups)) {
-            if (!root.hiddenByWorkSafety(path))
-                counts[file.group] = (counts[file.group] ?? 0) + 1;
-        }
-        return counts;
-    }
-    readonly property var availablePresets: MaterialThemeLoader.presets.filter(p => root.themeCounts[p.value] > 0)
-    readonly property var themedWallpapers: Object.keys(root.wallpaperGroups).filter(path => {
-        const group = root.wallpaperGroups[path].group;
-        return group === MaterialThemeLoader.selectedPreset && !root.hiddenByWorkSafety(path);
-    })
-    property bool managesLibrary: false
-    property bool sortPending: false
-    property var assignments: []
-    readonly property bool sorting: sortProc.running || root.sortPending
-    property string sortingError: ""
-    property bool indexMissing: false
-    onLibraryDirectoryChanged: {
-        if (!root.managesLibrary) return;
-        if (libraryWatch.running) {
-            libraryWatch.stopping = true;
-            libraryWatch.running = false;
-        }
-        watchRestart.restart();
-        root.sortWallpapers();
-    }
-    onThemeDirectoryChanged: root.directory = FileUtils.fileUrl(root.themeDirectory)
-
-    // Only explicit choices start a switch. Loading saved settings or moving a
-    // picture during sorting must never pick a second wallpaper.
-    property string pendingPicture: ""
-    property string pendingTheme: ""
-
-    function nextPreset() {
-        const presets = root.availablePresets;
-        if (!presets.length) return;
-        const index = presets.findIndex(p => p.value === MaterialThemeLoader.selectedPreset);
-        root.selectPreset(presets[(index + 1) % presets.length].value);
-    }
-
-    function selectPreset(value) {
-        if (!root.availablePresets.some(p => p.value === value)
-                || value === MaterialThemeLoader.selectedPreset) return;
-        root.pendingPicture = "";
-        root.pendingTheme = "";
-        Config.options.appearance.palette.preset = value;
-        if (Config.options.wallpaperSelector.linkTheme) {
-            root.pendingTheme = value;
-            root.sortWallpapers();
-        }
-        Config.writeNow();
-    }
-
-    function matchPicture(group) {
-        if (Config.options.wallpaperSelector.linkTheme
-                && MaterialThemeLoader.presets.some(p => p.value === group))
-            Config.options.appearance.palette.preset = group;
-    }
-
-    function finishMatch(result) {
-        if (!Config.options.wallpaperSelector.linkTheme) {
-            root.pendingPicture = root.pendingTheme = "";
-            return;
-        }
-        const current = Config.options.background.wallpaperPath;
-        if (root.pendingPicture && root.pendingPicture === current && result.groups[current]) {
-            root.pendingPicture = "";
-            root.matchPicture(result.groups[current]);
-            Config.writeNow();
-        }
-        if (!root.pendingTheme || root.pendingTheme !== MaterialThemeLoader.selectedPreset) return;
-        const theme = root.pendingTheme;
-        root.pendingTheme = "";
-        const available = Object.keys(result.groups).filter(path => path !== current && !root.hiddenByWorkSafety(path));
-        const matches = available.filter(path => result.groups[path] === theme);
-        if (matches.length) root.apply(matches[Math.floor(Math.random() * matches.length)], true, false);
-    }
-
-    function followMoves(moved, groups) {
-        if (!Object.keys(moved).length) return;
-        const background = Config.options.background;
-        const focus = Object.assign({}, background.wallpaperFocus ?? {});
-        for (const [from, to] of Object.entries(moved)) {
-            if (focus[from]) {
-                focus[to] = focus[from];
-                delete focus[from];
-            }
-        }
-        background.wallpaperFocus = focus;
-        if (moved[background.lockWall]) background.lockWall = moved[background.lockWall];
-        if (moved[root.previewPath]) root.previewPath = moved[root.previewPath];
-        root.used = [...new Set(root.used.map(path => moved[path] ?? path))];
-        usedFile.setText(JSON.stringify(root.used));
-        const current = moved[background.wallpaperPath];
-        if (moved[root.pendingPicture]) root.pendingPicture = moved[root.pendingPicture];
-        if (current) {
-            if (!root.pendingTheme) root.matchPicture(groups[current]);
-            root.apply(current, true, false);
-        }
-        else Config.writeNow();
-    }
-
-    function groupFor(path) {
-        const record = root.wallpaperGroups[path];
-        if (record) return record.group;
-        const prefix = `${root.libraryDirectory}/By Theme/`;
-        return path.startsWith(prefix) ? path.slice(prefix.length).split("/")[0] : "shared";
-    }
-    function sortWallpapers(path = "", group = "") {
-        if (!Config.ready) return;
-        if (path.length > 0 && group.length > 0)
-            root.assignments.push([path, group]);
-        root.sortPending = true;
-        sortLater.restart();
-    }
-    FileView {
-        id: sortedIndex
-        path: `${root.libraryDirectory}/By Theme/.index.json`
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            root.indexMissing = false;
-            try { root.wallpaperGroups = JSON.parse(text()).files ?? {}; }
-            catch (error) { root.sortingError = "Could not read the wallpaper groups"; }
-        }
-        onLoadFailed: {
-            root.indexMissing = true;
-            root.wallpaperGroups = ({});
-        }
-    }
-    Timer {
-        interval: 2000
-        repeat: true
-        running: root.indexMissing && Config.ready
-        // An app opened during the first scan has no index file to watch yet.
-        onTriggered: sortedIndex.reload()
-    }
-    Timer {
-        id: sortLater
-        interval: 100
-        onTriggered: {
-            if (sortProc.running || !root.sortPending) return;
-            root.sortPending = false;
-            const command = ["bash", `${Directories.scriptPath}/colors/image-python.sh`,
-                `${Directories.scriptPath}/colors/sort_wallpapers.py`, "--source", root.libraryDirectory];
-            const current = Config.options.background.wallpaperPath;
-            if (current.length > 0) command.push("--include", current);
-            const assignment = root.assignments.shift();
-            if (assignment) command.push("--assign", assignment[0], assignment[1]);
-            sortProc.library = root.libraryDirectory;
-            sortProc.exec(command);
-        }
-    }
-    Process {
-        id: sortProc
-        property string library
-        stdout: StdioCollector { id: sortOutput }
-        stderr: StdioCollector { id: sortErrors }
-        onExited: code => {
-            root.sortingError = code === 0 ? "" : "Could not sort the wallpapers";
-            if (code === 0) {
-                try {
-                    const result = JSON.parse(sortOutput.text);
-                    root.followMoves(result.moved, result.groups);
-                    if (sortProc.library === root.libraryDirectory && !root.sortPending)
-                        root.finishMatch(result);
-                    if (result.errors.length > 0)
-                        root.sortingError = `${result.errors.length} wallpaper(s) could not be sorted`;
-                } catch (error) { root.sortingError = "Could not read the sorting result"; }
-            } else console.error(sortErrors.text);
-            sortedIndex.reload();
-            if (root.assignments.length > 0) root.sortPending = true;
-            if (root.sortPending) sortLater.restart();
-        }
-    }
-    Process {
-        id: libraryWatch
-        property bool stopping: false
-        command: ["bash", `${Directories.scriptPath}/colors/image-python.sh`,
-            `${Directories.scriptPath}/colors/watch_wallpapers.py`, "--source", root.libraryDirectory]
-        stdout: SplitParser {
-            onRead: line => {
-                if (line === "changed") root.sortWallpapers();
-            }
-        }
-        stderr: StdioCollector { id: watchErrors }
-        onExited: code => {
-            if (!libraryWatch.stopping && code !== 0)
-                console.error(watchErrors.text.trim() || `Wallpaper watcher exited with code ${code}`);
-            libraryWatch.stopping = false;
-            watchRestart.restart();
-        }
-    }
-    Timer {
-        id: watchRestart
-        interval: 1000
-        onTriggered: {
-            if (root.managesLibrary && Config.ready) libraryWatch.running = true;
-        }
-    }
-    Timer {
-        interval: 60000
-        repeat: true
-        running: root.managesLibrary && Config.ready
-        // Recover from missed notifications, including a temporarily unavailable folder.
-        onTriggered: root.sortWallpapers()
-    }
-    Connections {
-        target: Config
-        function onReadyChanged() {
-            if (Config.ready && root.managesLibrary) {
-                root.sortWallpapers();
-                watchRestart.restart();
-            }
-        }
-    }
+    // the folder Settings > Wallpaper shows and the rotation picks from (it was always ~/Pictures/Wallpapers here)
+    property url defaultFolder: Config.options.wallpaperSelector.userPath.length > 0
+        ? Qt.resolvedUrl(`file://${Config.options.wallpaperSelector.userPath}`) : Qt.resolvedUrl(`${Directories.pictures}/Wallpapers`)
     property alias folderModel: folderModel // Expose for direct binding when needed
     property string searchQuery: ""
     readonly property list<string> extensions: [
@@ -274,9 +49,6 @@ Singleton {
     signal thumbnailGeneratedFile(filePath: string)
 
     function load() {
-        root.managesLibrary = true;
-        root.sortWallpapers();
-        watchRestart.restart();
         if (!Config.ready) {
             Config.readyChanged.connect(root.restoreVideo);
             return;
@@ -442,7 +214,7 @@ Singleton {
         const lower = url.toLowerCase().split("?")[0];
         const ext = lower.includes(".png") ? "png" : lower.includes(".webp") ? "webp" : "jpg";
         const id = String(item.id).replace(/[^A-Za-z0-9_-]/g, "_");
-        const target = `${root.libraryDirectory}/${item.provider}-${id}.${ext}`;
+        const target = `${FileUtils.trimFileProtocol(Directories.pictures)}/Wallpapers/${item.provider}-${id}.${ext}`;
         downloadProc.target = target;
         downloadProc.darkMode = darkMode;
         downloadProc.command = ["bash", "-c",
@@ -462,20 +234,12 @@ Singleton {
         }
     }
 
-    function apply(path, darkMode = Appearance.m3colors.darkmode, userChoice = true) {
+    function apply(path, darkMode = Appearance.m3colors.darkmode) {
         if (!path || path.length === 0) return;
         // A picker preview is only temporary. Clear it before changing the saved picture, or
         // Background.qml will keep preferring the preview over the picture we just chose.
         root.stopPreview();
         root.remember(path);
-        if (userChoice) {
-            root.pendingTheme = "";
-            root.pendingPicture = "";
-            if (Config.options.wallpaperSelector.linkTheme) {
-                if (root.wallpaperGroups[path]) root.matchPicture(root.wallpaperGroups[path].group);
-                else root.pendingPicture = path;
-            }
-        }
         // into the shell's own settings first, as the first run does: switchwall.sh writes the same path later, and a
         // write of its lost under the shell's left the old path on disk while confirmedPath kept the new picture on
         // screen, so it came back after a restart and Settings showed no preview (Discord 2026-10-22, Axy)
@@ -483,7 +247,6 @@ Singleton {
         Config.writeNow();
         root.confirmedPath = path;
         Quickshell.execDetached([`${Directories.scriptPath}/apply-wallpaper-engine.sh`, "--mode", darkMode ? "dark" : "light", "--image", path]);
-        root.sortWallpapers();
         root.changed()
     }
 
@@ -544,14 +307,12 @@ Singleton {
         ]);
     }
 
-    function randomFromTheme(darkMode = Appearance.m3colors.darkmode) {
-        const available = root.themedWallpapers;
-        const others = available.filter(path => path !== Config.options.background.wallpaperPath);
-        const candidates = others.length > 0 ? others : available;
+    function randomFromCurrentFolder(darkMode = Appearance.m3colors.darkmode) {
+        const candidates = root.imagesInCurrentFolder();
         if (candidates.length === 0) {
             Quickshell.execDetached(["notify-send",
                 Translation.tr("No wallpaper to pick from"),
-                root.themeDirectory, "-a", "Wallpaper switcher"
+                root.effectiveDirectory, "-a", "Wallpaper switcher"
             ]);
             return;
         }
@@ -559,8 +320,15 @@ Singleton {
     }
 
     function getRandomWallpaperPath(excludePath = "") {
+        if (folderModel.count === 0) return "";
         const excludeClean = FileUtils.trimFileProtocol(excludePath);
-        const candidates = root.themedWallpapers.filter(path => path !== excludeClean);
+        const candidates = [];
+        for (let i = 0; i < folderModel.count; i++) {
+            const path = folderModel.get(i, "filePath") || FileUtils.trimFileProtocol(folderModel.get(i, "fileURL"));
+            if (path && path.length && FileUtils.trimFileProtocol(path) !== excludeClean) {
+                candidates.push(path);
+            }
+        }
         if (candidates.length === 0) return "";
         return candidates[Math.floor(Math.random() * candidates.length)];
     }
@@ -691,18 +459,14 @@ Singleton {
     // tick started one switchwall.sh per monitor at the same instant, all writing config.json.
     Timer {
         interval: Config.options.wallpaperSelector.changeInterval
-        running: root.managesLibrary && Config.ready && Config.options.wallpaperSelector.changeInterval > 0
+        running: Config.options.wallpaperSelector.changeInterval > 0
         repeat: true
         // Silent when there is nothing to pick: an unattended tick must not notify every time.
-        onTriggered: if (root.themedWallpapers.length > 0) root.randomFromTheme()
+        onTriggered: if (root.imagesInCurrentFolder().length > 0) root.randomFromCurrentFolder()
     }
 
     IpcHandler {
         target: "wallpapers"
-
-        function theme(value: string): void {
-            root.selectPreset(value);
-        }
 
         function apply(path: string): void {
             root.apply(path);

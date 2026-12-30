@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs
 import qs.services
 import qs.modules.common
@@ -606,7 +607,28 @@ ContentPage {
                         Config.options.wallpaperSelector.showSearchbar = value;
                     }
                 }
+                ConfigTextArea {
+                    id: userPathField
+                    Layout.fillWidth: true
+                    buttonIcon: "folder"
+                    text: Translation.tr("Custom Wallpaper Folder")
+                    placeholderText: Translation.tr("e.g., /home/user/Pictures")
+                    fieldWidth: 300
+                    value: Config.options.wallpaperSelector.userPath ?? ""
 
+                    onValueChanged: {
+                        userPathDebounceTimer.restart()
+                    }
+
+                    Timer {
+                        id: userPathDebounceTimer
+                        interval: 1000
+                        running: false
+                        onTriggered: {
+                            Config.options.wallpaperSelector.userPath = userPathField.value
+                        }
+                    }
+                }
             }
         }
 
@@ -760,16 +782,34 @@ ContentPage {
 
         ContentSection {
             icon: "colors"
-            title: Translation.tr("Colour scheme")
+            title: Translation.tr("Color generation")
             shape: MaterialShape.Shape.VerySunny
 
             GroupedList {
                 ConfigComboBox {
-                    text: Translation.tr("Preset")
                     buttonIcon: "palette"
-                    model: Wallpapers.availablePresets
-                    currentValue: MaterialThemeLoader.selectedPreset
-                    onSelected: value => Wallpapers.selectPreset(value)
+                    text: Translation.tr("Palette style")
+                    description: Translation.tr("Material scheme used to draw colours from the wallpaper")
+                    model: [
+                        { displayName: Translation.tr("Vibrant"), value: "scheme-vibrant" },
+                        { displayName: Translation.tr("Fidelity"), value: "scheme-fidelity" },
+                        { displayName: Translation.tr("Tonal spot"), value: "scheme-tonal-spot" },
+                        { displayName: Translation.tr("Expressive"), value: "scheme-expressive" },
+                        { displayName: Translation.tr("Content"), value: "scheme-content" },
+                        { displayName: Translation.tr("Rainbow"), value: "scheme-rainbow" },
+                        { displayName: Translation.tr("Fruit salad"), value: "scheme-fruit-salad" },
+                        { displayName: Translation.tr("Neutral"), value: "scheme-neutral" },
+                        { displayName: Translation.tr("Monochrome"), value: "scheme-monochrome" },
+                        { displayName: Translation.tr("Auto"), value: "auto" }
+                    ]
+                    currentValue: Config.options.appearance.palette.type
+                    onSelected: (value) => {
+                        Config.options.appearance.palette.type = value;
+                        Config.writeNow();
+                        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath,
+                            "--mode", Appearance.m3colors.darkmode ? "dark" : "light",
+                            "--type", value]);
+                    }
                 }
                 ConfigSwitch {
                     buttonIcon: "hardware"
@@ -788,6 +828,42 @@ ContentPage {
                     text: Translation.tr("Terminal")
                     checked: Config.options.appearance.wallpaperTheming.enableTerminal
                     onSwitched: (value) => { Config.options.appearance.wallpaperTheming.enableTerminal = value }
+                }
+                ConfigRow {
+                    uniform: true
+                    ConfigSwitch {
+                        buttonIcon: "dark_mode"
+                        text: Translation.tr("Force dark mode in terminal")
+                        checked: Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode
+                        onSwitched: (value) => { Config.options.appearance.wallpaperTheming.terminalGenerationProps.forceDarkMode = value }
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "invert_colors"
+                    text: Translation.tr("Terminal: Harmony (%)")
+                    value: Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100)
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: {
+                        if (value === Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony * 100)) return;
+                        Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmony = value / 100;
+                    }
+                }
+                ConfigSpinBox {
+                    icon: "gradient"
+                    text: Translation.tr("Terminal: Harmonize threshold")
+                    value: Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: { Config.options.appearance.wallpaperTheming.terminalGenerationProps.harmonizeThreshold = value }
+                }
+                ConfigSpinBox {
+                    icon: "format_color_text"
+                    text: Translation.tr("Terminal: Foreground boost (%)")
+                    value: Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100)
+                    from: 0; to: 100; stepSize: 10
+                    onValueChanged: {
+                        if (value === Math.round(Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost * 100)) return;
+                        Config.options.appearance.wallpaperTheming.terminalGenerationProps.termFgBoost = value / 100;
+                    }
                 }
             }
         }

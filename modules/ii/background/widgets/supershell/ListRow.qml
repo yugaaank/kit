@@ -10,7 +10,6 @@ Item {
     id: root
 
     property string size: "regular"   // regular | compact
-    property var swatches: []
     property string lead: "icon"      // icon | thumb
     property string icon: ""
     property url thumb: ""
@@ -60,7 +59,7 @@ Item {
 
             Icon {
                 id: leadIcon
-                visible: root.compact || root.lead === "icon"
+                visible: root.compact || root.lead !== "thumb"
                 anchors.centerIn: parent
                 name: root.busy ? "loader-circle" : root.icon
                 size: root.compact ? 18 : 20
@@ -72,22 +71,6 @@ Item {
                     duration: 900
                     loops: Animation.Infinite
                     onRunningChanged: if (!running) leadIcon.rotation = 0
-                }
-            }
-
-            Grid {
-                anchors.centerIn: parent
-                columns: 2
-                spacing: 2
-                Repeater {
-                    model: root.swatches
-                    Rectangle {
-                        required property string modelData
-                        width: 13
-                        height: 13
-                        radius: 3
-                        color: modelData
-                    }
                 }
             }
 

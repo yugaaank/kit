@@ -352,7 +352,7 @@ Item {
         ["screenRecord", screenRecordComp, ""],
         ["screenSnip", screenSnipComp, ""],
         ["colorPicker", colorPickerComp, ""],
-        ["darkMode", colorSchemeComp, ""], // Keep the stored toggle ID; it now cycles presets.
+        ["darkMode", darkModeComp, ""],
         ["powerProfiles", powerProfilesComp, ""],
         ["osk", oskComp, ""],
         ["wallpaper", wallpaperComp, ""]
@@ -1451,8 +1451,8 @@ Item {
         ColorPickerToggle {}
     }
     Component {
-        id: colorSchemeComp
-        ColorSchemeToggle {}
+        id: darkModeComp
+        DarkModeToggle {}
     }
     Component {
         id: powerProfilesComp

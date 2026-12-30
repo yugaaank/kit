@@ -30,7 +30,7 @@ Singleton {
     // declares, so without a stamp on the file there is no way to tell a value that was never
     // set from one this build no longer knows the name of - and the next settings change writes
     // the loss to disk. migrate() carries a file with a lower stamp forward.
-    readonly property int currentConfigVersion: 10
+    readonly property int currentConfigVersion: 9
 
     function setNestedValue(nestedKey, value) {
         let keys = nestedKey.split(".");
@@ -158,9 +158,6 @@ Singleton {
             const stale = ["praxis", "org.quickshell", "foot", "thyris", "graphis", "settings"];
             root.options.bar.pinnedApps = (root.options.bar.pinnedApps ?? []).filter(id => !stale.includes(id.toLowerCase()));
         }
-        // v10: colours are fixed presets; wallpaper accents and terminal harmonization are retired.
-        if (from < 10)
-            root.options.appearance.palette.preset = "catppuccin-mocha";
         if (from >= root.currentConfigVersion) return;
         root.options.configVersion = root.currentConfigVersion;
         root.writeNow();
@@ -315,9 +312,17 @@ Singleton {
                     property bool enableAppsAndShell: true
                     property bool enableQtApps: true
                     property bool enableTerminal: true
+                    property JsonObject terminalGenerationProps: JsonObject {
+                        property real harmony: 0.25
+                        property real harmonizeThreshold: 45
+                        property real termFgBoost: 0.08
+                        property bool forceDarkMode: false
+                    }
                 }
                 property JsonObject palette: JsonObject {
-                    property string preset: "catppuccin-mocha"
+                    // Vibrant keeps wallpaper-derived roles lively; Settings offers every Material style.
+                    property string type: "scheme-vibrant"
+                    property string accentColor: ""
                 }
             }
 
@@ -1016,9 +1021,6 @@ Singleton {
                 property bool useSystemFileDialog: false
                 property bool showBlurBackground: false
                 property bool showHomePath: true
-                // Older versions also saved the parent of a single picked image in userPath.
-                property bool linkTheme: true
-                property string organizedPath: ""
                 property string userPath: "" // This can be set to any path and it will show up as a quick access in the wallpaper selector"
                 property bool showSearchbar: true
                 property int columns: 4

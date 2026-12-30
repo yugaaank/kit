@@ -93,7 +93,7 @@ Scope {
         }
 
         function random(): void {
-            Wallpapers.randomFromTheme();
+            Wallpapers.randomFromCurrentFolder();
         }
     }
 
@@ -109,7 +109,7 @@ Scope {
         name: "wallpaperSelectorRandom"
         description: "Select random wallpaper in current folder"
         onPressed: {
-            Wallpapers.randomFromTheme();
+            Wallpapers.randomFromCurrentFolder();
         }
     }
 }

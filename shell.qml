@@ -35,7 +35,6 @@ ShellRoot {
         Audio.handsOver = true // ... and alone hands the output to a headset and back
         // ... and alone clears the cache and runtime folders of what the last session left
         Directories.cleanTemporary()
-        MaterialThemeLoader.managesPalette = true
         MaterialThemeLoader.reapplyTheme()
         Hyprsunset.load()
         Cliphist.refresh()

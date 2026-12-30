@@ -5,6 +5,7 @@
 import argparse
 import math
 import json
+import re
 from PIL import Image
 from materialyoucolor.quantize import QuantizeCelebi
 from materialyoucolor.score.score import Score
@@ -85,7 +86,13 @@ if args.path is not None:
     if wsize_new < wsize or hsize_new < hsize:
         image = image.resize((wsize_new, hsize_new), Image.Resampling.BICUBIC)
     colors = QuantizeCelebi(list(image.getdata()), 128)
-    argb = Score.score(colors)[0]
+    scored = Score.score(colors, desired=4)
+    # Dark/minimal wallpapers often have a huge low-chroma background that wins
+    # Score.score()[0]; for colorful schemes, prefer the highest-ranked vivid
+    # accent candidate when one is present.
+    argb = scored[0]
+    if args.scheme not in ('scheme-monochrome', 'scheme-neutral') and Hct.from_int(argb).chroma < 18:
+        argb = next((c for c in scored if Hct.from_int(c).chroma >= 18), argb)
 
     if args.cache is not None:
         with open(args.cache, 'w') as file:
@@ -130,27 +137,61 @@ for color in vars(MaterialDynamicColors).keys():
         rgba = color_name.get_hct(scheme).to_rgba()
         material_colors[color] = rgba_to_hex(rgba)
 
-# Keep the wallpaper's hue in the ground, but make the dark shell read like
-# macOS: near-black surfaces with only a trace of the wallpaper hue instead of
-# Material's brighter tonal ladder. Accent and text roles stay wallpaper-based.
-dark_surface_tones = {
-    'background': 5.0,
-    'surface': 6.0,
-    'surfaceDim': 5.0,
-    'surfaceBright': 18.0,
-    'surfaceContainerLowest': 3.0,
-    'surfaceContainerLow': 7.0,
-    'surfaceContainer': 9.0,
-    'surfaceContainerHigh': 12.0,
-    'surfaceContainerHighest': 16.0,
-    'surfaceVariant': 14.0,
-}
-for color, tone in dark_surface_tones.items():
-    if color not in material_colors:
-        continue
-    surface = Hct.from_int(hex_to_argb(material_colors[color]))
-    tinted = Hct.from_hct(surface.hue, min(surface.chroma * 0.06, 1.5), tone)
-    material_colors[color] = argb_to_hex(tinted.to_int())
+def camel_to_snake(name: str) -> str:
+    return re.sub(r'([A-Z])', r'_\1', name).lower()
+
+# Keep the dark shell grounded in near-black surfaces, while carrying enough of
+# the wallpaper's hue that the palette reads as themed rather than flat grey.
+# MaterialDynamicColors emits both camelCase and snake_case keys, and
+# MaterialThemeLoader loads snake_case later, so update both spellings.
+if darkmode:
+    surface_scale = 0.0 if args.scheme == 'scheme-monochrome' else 0.16 if args.scheme == 'scheme-neutral' else 0.32
+    surface_cap = 0.0 if args.scheme == 'scheme-monochrome' else 3.0 if args.scheme == 'scheme-neutral' else 7.0
+    dark_surface_tones = {
+        'background': 5.0,
+        'surface': 6.0,
+        'surfaceDim': 5.0,
+        'surfaceBright': 18.0,
+        'surfaceContainerLowest': 3.0,
+        'surfaceContainerLow': 7.0,
+        'surfaceContainer': 9.0,
+        'surfaceContainerHigh': 12.0,
+        'surfaceContainerHighest': 16.0,
+        'surfaceVariant': 14.0,
+    }
+    for color, tone in dark_surface_tones.items():
+        source_key = color if color in material_colors else camel_to_snake(color)
+        if source_key not in material_colors:
+            continue
+        surface = Hct.from_int(hex_to_argb(material_colors[source_key]))
+        tinted = Hct.from_hct(surface.hue, min(surface.chroma * surface_scale, surface_cap), tone)
+        hex_val = argb_to_hex(tinted.to_int())
+        for key in (color, camel_to_snake(color)):
+            if key in material_colors:
+                material_colors[key] = hex_val
+
+# Give non-neutral, non-monochrome palettes a modest HCT chroma lift on accent
+# and container roles; HCT keeps hue and tone fixed for contrast.
+if args.scheme not in ('scheme-monochrome', 'scheme-neutral'):
+    vibrant_roles = (
+        'primary', 'primaryDim', 'primaryContainer', 'inversePrimary',
+        'primaryFixed', 'primaryFixedDim',
+        'secondary', 'secondaryDim', 'secondaryContainer',
+        'secondaryFixed', 'secondaryFixedDim',
+        'tertiary', 'tertiaryDim', 'tertiaryContainer',
+        'tertiaryFixed', 'tertiaryFixedDim',
+        'surfaceTint',
+    )
+    for role in vibrant_roles:
+        source_key = role if role in material_colors else camel_to_snake(role)
+        if source_key not in material_colors:
+            continue
+        hct_role = Hct.from_int(hex_to_argb(material_colors[source_key]))
+        boosted = Hct.from_hct(hct_role.hue, hct_role.chroma * 1.22, hct_role.tone)
+        hex_val = argb_to_hex(boosted.to_int())
+        for key in (role, camel_to_snake(role)):
+            if key in material_colors:
+                material_colors[key] = hex_val
 
 # Extended material
 if darkmode == True:
@@ -183,9 +224,9 @@ if args.termscheme is not None:
     primary_color_argb = argb
     for color, val in term_source_colors.items():
         if args.blend_bg_fg and color == "term0":
-            harmonized = boost_chroma_tone(hex_to_argb(term_role('surface_container_low')), 1.2, 0.95)
+            harmonized = hex_to_argb(material_colors.get('surface_container_low', term_role('surface_container_low')) if term_darkmode == darkmode else term_role('surface_container_low'))
         elif args.blend_bg_fg and color == "term15":
-            harmonized = boost_chroma_tone(hex_to_argb(term_role('on_surface')), 3, 1)
+            harmonized = hex_to_argb(material_colors.get('on_surface', term_role('on_surface')) if term_darkmode == darkmode else term_role('on_surface'))
         else:
             harmonized = harmonize(hex_to_argb(val), primary_color_argb, args.harmonize_threshold, args.harmony)
             harmonized = boost_chroma_tone(harmonized, 1, 1 + (args.term_fg_boost * (1 if term_darkmode else -1)))
